@@ -1,29 +1,36 @@
-%% Modelo de dominio - botsquad-studio (cuatro fases)
+%% Modelo de dominio — botsquad-studio
+%% Fuente de verdad: AGENTS.md § Core domain entities
+%% Última actualización: Abril 2026
 classDiagram
   direction TB
 
+  %% ─────────────────────────────────────────
+  %% CANAL APLICACIÓN — escritura vía API Backend
+  %% ─────────────────────────────────────────
+
   class Proyecto {
-    id
-    nombre
-    descripcion
-    creadoPor
-    creadoEn
-    actualizadoEn
+    +UUID id
+    +string nombre
+    +string descripcion
+    +UUID propietarioId
+    +timestamp creadoEn
+    +timestamp actualizadoEn
   }
 
   class Feature {
-    id
-    proyectoId
-    ltResponsableId
-    tituloIdea
-    descripcionIdea
-    estadoFlujo
-    giArtefactoId
-    creadoEn
-    actualizadoEn
+    +UUID id
+    +UUID proyectoId
+    +UUID ltResponsableId
+    +string tituloIdea
+    +text descripcionIdea
+    +EstadoFlujoFeature estadoFlujoFeature
+    +UUID giArtefactoId
+    +timestamp creadoEn
+    +timestamp actualizadoEn
   }
 
   class EstadoFlujoFeature {
+    <<enumeration>>
     BORRADOR
     DIAGNOSTICANDO
     ELICITANDO
@@ -38,227 +45,294 @@ classDiagram
   }
 
   class Usuario {
-    id
-    nombre
-    email
-    rol
+    +UUID id
+    +string nombre
+    +string email
+    +RolUsuario rol
   }
 
+  class RolUsuario {
+    <<enumeration>>
+    PO
+    LT
+    ADMIN
+  }
+
+  class InterruptHITL {
+    +UUID id
+    +UUID featureId
+    +string grafoId
+    +string threadId
+    +TipoInterruptHITL tipo
+    +EstadoInterruptHITL estado
+    +jsonb payload
+    +jsonb respuesta
+    +timestamp creadoEn
+    +timestamp respondidoEn
+  }
+
+  class TipoInterruptHITL {
+    <<enumeration>>
+    DIAGNOSTICO_REVISION
+    COMPRENSION_REVISION
+    TANDA_PREGUNTAS
+    PLAN_REVISION
+    HU_REVISION
+    PRD_REVISION
+  }
+
+  class EstadoInterruptHITL {
+    <<enumeration>>
+    PENDIENTE
+    RESPONDIDO
+  }
+
+  %% ─────────────────────────────────────────
+  %% CANAL AGENTE — escritura vía MCP Server
+  %% ─────────────────────────────────────────
+
   class SesionElicitacion {
-    id
-    featureId
-    tipo
-    estadoSesion
-    ultimaSintesis
-    rondaActual
-    creadoEn
-    cerradaEn
+    +UUID id
+    +UUID featureId
+    +EstadoSesion estado
+    +int numeroRondas
+    +timestamp iniciadaEn
+    +timestamp cerradaEn
+  }
+
+  class EstadoSesion {
+    <<enumeration>>
+    ACTIVA
+    CERRADA
   }
 
   class TandaPreguntas {
-    id
-    sesionId
-    subagente
-    orden
-    preguntasJson
-    respondidaEn
-    creadoEn
+    +UUID id
+    +UUID sesionId
+    +int numeroRonda
+    +jsonb preguntasPorWorker
+    +EstadoTanda estado
+    +timestamp creadaEn
+  }
+
+  class EstadoTanda {
+    <<enumeration>>
+    PENDIENTE
+    RESPONDIDA
   }
 
   class RespuestaHumano {
-    id
-    tandaId
-    autorRol
-    contenido
-    registradoEn
+    +UUID id
+    +UUID tandaId
+    +UUID actorId
+    +jsonb respuestas
+    +timestamp respondidaEn
   }
 
   class ComponenteTecnico {
-    id
-    featureId
-    nombre
-    tipo
-    responsabilidades
-    patron
-    tablaDb
-  }
-
-  class Tecnologia {
-    id
-    featureId
-    nombre
-    version
-    justificacion
+    +UUID id
+    +UUID featureId
+    +string nombre
+    +text responsabilidad
+    +string[] tecnologias
+    +timestamp creadoEn
   }
 
   class ADR {
-    id
-    featureId
-    titulo
-    contexto
-    decision
-    consecuencias
-    alternativasJson
-    owner
-    deadline
-    estado
-    creadoEn
+    +UUID id
+    +UUID featureId
+    +string titulo
+    +text contexto
+    +jsonb alternativas
+    +text decisionElegida
+    +text consecuencias
+    +EstadoADR estado
+    +timestamp creadoEn
+  }
+
+  class AlternativaADR {
+    +string titulo
+    +string[] pros
+    +string[] contras
+  }
+
+  class EstadoADR {
+    <<enumeration>>
+    BORRADOR
+    APROBADO
   }
 
   class NFR {
-    id
-    featureId
-    metrica
-    valor
-    unidad
-    tipo
-    estado
+    +UUID id
+    +UUID featureId
+    +string metrica
+    +float valor
+    +string unidad
+    +TipoNFR tipo
+    +EstadoNFR estado
+    +timestamp creadoEn
+  }
+
+  class TipoNFR {
+    <<enumeration>>
+    LATENCIA
+    DISPONIBILIDAD
+    THROUGHPUT
+    SEGURIDAD
   }
 
   class EstadoNFR {
-    EN_REVISION
+    <<enumeration>>
+    BORRADOR
     CONFIRMADO
-    PENDIENTE
   }
 
   class ArtefactoMemoriaAgente {
-    id
-    featureId
-    sesionId
-    tipoArtefacto
-    payload
-    metadatosGobierno
-    version
+    +UUID id
+    +UUID featureId
+    +string grafoId
+    +TipoArtefacto tipoArtefacto
+    +jsonb contenido
+    +int version
+    +timestamp creadoEn
+  }
+
+  class TipoArtefacto {
+    <<enumeration>>
+    SE_DIAG
+    SE_COMP
+    GI_BORRADOR
+    GI_FINAL
+    SESION_ELICITACION
+    PLAN_DESARROLLO
+    HISTORIA_USUARIO
+    PRD
   }
 
   class PlanDesarrollo {
-    id
-    featureId
-    objetivosJson
-    componentesJson
-    aprobadoPor
-    aprobadoEn
-    version
+    +UUID id
+    +UUID featureId
+    +jsonb componentesDesarrollo
+    +int totalHusEstimadas
+    +EstadoPlan estado
+    +UUID aprobadoPor
+    +timestamp aprobadoEn
+    +int version
+  }
+
+  class EstadoPlan {
+    <<enumeration>>
+    BORRADOR
+    APROBADO
   }
 
   class HistoriaUsuario {
-    id
-    featureId
-    planDesarrolloId
-    titulo
-    rol
-    accion
-    beneficio
-    criteriosAceptacion: CriterioGherkin[]
-    dependenciasJson
-    componente
-    estado
-    comentarioPO
-    workerResponsable
-    prdId
-    version
-    creadoEn
+    +UUID id
+    +UUID planDesarrolloId
+    +string titulo
+    +text descripcion
+    +string workerResponsable
+    +string componenteDesarrollo
+    +EstadoHU estado
+    +string comentarioPO
+    +timestamp creadaEn
   }
 
   class CriterioGherkin {
-    id
-    huId
-    escenario: EXITOSO | ERROR | REGLA_NEGOCIO
-    dado
-    cuando
-    entonces
+    +UUID id
+    +UUID huId
+    +EscenarioGherkin escenario
+    +text dado
+    +text cuando
+    +text entonces
+  }
+
+  class EscenarioGherkin {
+    <<enumeration>>
+    EXITOSO
+    ERROR
+    REGLA_NEGOCIO
   }
 
   class EstadoHU {
-    PENDIENTE_REVISION
+    <<enumeration>>
+    BORRADOR
+    EN_REVISION
     APROBADA
     EN_ITERACION
     CON_PRD
   }
 
   class PRD {
-    id
-    featureId
-    huIdsJson
-    titulo
-    contenidoMarkdown
-    feedbackRevision
-    conflictosJson
-    estadoFeedback
-    version
-    estado
-    aprobadoPor
-    aprobadoEn
-    creadoEn
+    +UUID id
+    +UUID featureId
+    +text contenidoMarkdown
+    +jsonb conflictosDetectados
+    +jsonb feedbackRevision
+    +EstadoPRD estado
+    +EstadoFeedback estadoFeedback
+    +int version
+    +UUID aprobadoPor
+    +timestamp aprobadoEn
+    +timestamp creadoEn
   }
 
   class EstadoPRD {
+    <<enumeration>>
     EN_CONSTRUCCION
     EN_REVISION_LT
     APROBADO
   }
 
   class EstadoFeedback {
+    <<enumeration>>
     REVISION_PUNTUAL
     RECONSTRUIR
   }
 
-  class InterruptHITL {
-    id
-    featureId
-    grafo
-    tipo
-    estadoGrafo
-    payloadPregunta
-    respuestaHumana
-    creadoEn
-    respondidoEn
-  }
+  %% ─────────────────────────────────────────
+  %% RELACIONES
+  %% ─────────────────────────────────────────
 
-  class GrafoHITL {
-    GRAFO_1
-    GRAFO_2
-    GRAFO_3
-    GRAFO_4
-  }
-
-  class TipoInterruptHITL {
-    DIAGNOSTICO
-    COMPRENSION
-    TANDA_PREGUNTAS
-    PLAN
-    REVISION_HU
-    REVISION_PRD
-  }
-
-  class EstadoGrafoHITL {
-    ESPERANDO_RESPUESTA
-    REANUDADO
-    TIMEOUT
-  }
-
+  %% Proyecto y Feature
   Proyecto "1" *-- "*" Feature : contiene
-  Feature --> EstadoFlujoFeature : estadoFlujo
+  Feature --> EstadoFlujoFeature : estadoFlujoFeature
   Feature --> Usuario : ltResponsable
+  Usuario --> RolUsuario : rol
+
+  %% HITL
+  Feature "1" *-- "0..1" InterruptHITL : interrupt activo
+  InterruptHITL --> TipoInterruptHITL : tipo
+  InterruptHITL --> EstadoInterruptHITL : estado
+
+  %% Canal agente — sesión de elicitación
   Feature "1" *-- "*" SesionElicitacion : sesiones
+  SesionElicitacion --> EstadoSesion : estado
   SesionElicitacion "1" *-- "*" TandaPreguntas : genera
+  TandaPreguntas --> EstadoTanda : estado
   TandaPreguntas "1" *-- "0..1" RespuestaHumano : recibe
+
+  %% Canal agente — artefactos técnicos
   Feature "1" *-- "*" ComponenteTecnico : define
-  Feature "1" *-- "*" Tecnologia : usa
   Feature "1" *-- "*" ADR : documenta
-  ADR --> alternativasJson
+  ADR "1" *-- "2..*" AlternativaADR : alternativas
+  ADR --> EstadoADR : estado
   Feature "1" *-- "*" NFR : especifica
+  NFR --> TipoNFR : tipo
   NFR --> EstadoNFR : estado
+
+  %% Canal agente — memoria gobernada
+  Feature "1" ..> "*" ArtefactoMemoriaAgente : memoria via MCP
+  ArtefactoMemoriaAgente --> TipoArtefacto : tipoArtefacto
+
+  %% Canal agente — HUs y PRDs
   Feature "1" *-- "0..1" PlanDesarrollo : planifica
+  PlanDesarrollo --> EstadoPlan : estado
   PlanDesarrollo "1" *-- "*" HistoriaUsuario : descompone
-  HistoriaUsuario "1" *-- "*" CriterioGherkin : criteriosAceptacion
+  HistoriaUsuario "1" *-- "3..*" CriterioGherkin : criteriosAceptacion
+  CriterioGherkin --> EscenarioGherkin : escenario
   HistoriaUsuario --> EstadoHU : estado
   Feature "1" *-- "*" PRD : genera
   PRD --> EstadoPRD : estado
   PRD --> EstadoFeedback : estadoFeedback
-  PRD "1" ..> "*" HistoriaUsuario : cubre via huIdsJson
-  Feature "1" ..> "*" ArtefactoMemoriaAgente : memoria agente via MCP
-  Feature --> "0..1" InterruptHITL : interrupt activo
-  InterruptHITL --> GrafoHITL : grafo
-  InterruptHITL --> TipoInterruptHITL : tipo
-  InterruptHITL --> EstadoGrafoHITL : estadoGrafo
+  PRD "*" ..> "*" HistoriaUsuario : cubre (via prd_historia)
