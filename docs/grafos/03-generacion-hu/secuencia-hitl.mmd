@@ -1,0 +1,144 @@
+%% Secuencia: generacion de HU con PO HITL — Sub Planificador + 7 workers + Sub Critico
+%% Dos puntos de interrupcion: (1) aprobacion del plan, (2) revision iterativa de HU en JSON.
+%% Canal HITL: el grafo escribe un InterruptHITL via MCP → SSE notifica al portal → PO responde via API → API envia REANUDAR_GRAFO.
+sequenceDiagram
+  autonumber
+  actor PO as PO
+  participant UI as Portal
+  participant API as API backend
+  participant SSE as SSE / Cola eventos
+  participant ORQ as Orquestador Generacion HU
+  participant PLAN as Sub Planificador
+  participant WK as Workers IA (x7 paralelo)
+  participant CRIT as Sub Critico
+  participant MCP as MCP
+  participant PG as PostgreSQL
+
+  Note over WK: Dev Backend · Dev Frontend · QA · UX · Seguridad · DevOps · Datos
+  Note over WK: Sub QA es responsable de generar criterios Gherkin (Dado/Cuando/Entonces)\npor cada HU — minimo 3 escenarios: flujo exitoso + error + regla de negocio
+
+  Note over UI,PG: Precondicion: feature con estado REQ_TECNICOS_APROBADOS
+
+  PO->>UI: Pulsa boton Generar Historias de Usuario
+  UI->>API: PATCH estado a GENERANDO_HU
+  API->>PG: UPDATE estado
+  API->>SSE: Encola evento INICIAR_GRAFO_3 con featureId
+  SSE->>ORQ: Dispara Grafo 3
+
+  ORQ->>MCP: Tool TOOL_GI — leer GI final (componentes, ADRs, ACs)
+  MCP->>PG: SELECT gobernado
+  PG-->>MCP: GI final completa
+  MCP-->>ORQ: Payload GI
+
+  Note over ORQ,PLAN: Paso secuencial: Sub Planificador antes de los workers
+
+  ORQ->>PLAN: Delega creacion del plan con GI completa
+  PLAN->>MCP: Tool TOOL_GI — lee GI y contexto de la feature
+  MCP->>PG: SELECT gobernado
+  PLAN-->>ORQ: Plan estructurado (objetivos y componentes)
+  ORQ->>MCP: Tool TOOL_PLAN_HU — persistir plan via MCP
+  MCP->>PG: INSERT gobernado
+
+  ORQ->>MCP: Tool TOOL_INTERRUPT — escribir InterruptHITL\n(tipo REVISION_PLAN, grafo GRAFO_3,\nestado PENDIENTE, payload plan estructurado)
+  MCP->>PG: INSERT InterruptHITL
+  MCP->>SSE: Emite evento SSE interrupt_activo al portal
+  SSE->>UI: Notifica interrupt activo (revision plan)
+  UI->>PO: Muestra plan de desarrollo estructurado
+
+  alt PO solicita ajustes al plan
+    PO->>UI: Indica ajustes al plan
+    UI->>API: POST /features/{fid}/hitl/responder (ajustes plan)
+    API->>MCP: Tool TOOL_INTERRUPT — marcar InterruptHITL respondido
+    MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
+    API->>SSE: Encola REANUDAR_GRAFO con ajustes
+    SSE->>ORQ: Reanuda Grafo 3 con ajustes del PO
+    ORQ->>PLAN: Refina plan con indicaciones del PO
+    PLAN-->>ORQ: Plan ajustado
+    ORQ->>MCP: Tool TOOL_PLAN_HU — actualizar plan via MCP
+    MCP->>PG: UPDATE gobernado
+    ORQ->>MCP: Tool TOOL_INTERRUPT — escribir nuevo InterruptHITL\n(plan ajustado, estado PENDIENTE)
+    MCP->>PG: INSERT InterruptHITL
+    MCP->>SSE: Emite evento SSE interrupt_activo
+    SSE->>UI: Notifica nuevo interrupt (plan ajustado)
+    UI->>PO: Muestra plan ajustado
+  end
+
+  PO->>UI: Aprueba plan
+  UI->>API: POST /features/{fid}/hitl/responder (plan_aprobado: true)
+  API->>MCP: Tool TOOL_INTERRUPT — marcar InterruptHITL respondido
+  MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
+  API->>MCP: Tool TOOL_PLAN_HU — marcar plan como aprobado
+  MCP->>PG: UPDATE gobernado
+  API->>SSE: Encola REANUDAR_GRAFO con plan_aprobado=true
+  SSE->>ORQ: Reanuda Grafo 3 con plan aprobado
+
+  loop Generacion y refinamiento de HU hasta que todo este aprobado
+
+    Note over ORQ,WK: Workers en paralelo: cada uno genera HU para su dominio por cada componente del plan
+    ORQ->>WK: Despacha 7 workers con plan aprobado y GI completa
+
+    WK->>MCP: Cada worker — Tool TOOL_PLAN_HU lee plan, GI y contexto previo
+    MCP->>PG: SELECT gobernado
+    PG-->>MCP: Contexto completo
+    MCP-->>WK: Payload
+
+    WK-->>ORQ: HU propuestas por dominio (sin limite de cantidad)\ncada HU incluye workerResponsable y criteriosAceptacion Gherkin[]
+
+    ORQ->>CRIT: Envia todas las HU propuestas para validacion
+    CRIT->>MCP: Tool TOOL_GI — lee GI y plan para verificar cobertura
+    MCP->>PG: SELECT gobernado
+    CRIT-->>ORQ: Validacion: HU con cobertura completa / brechas detectadas\n(verifica minimo 3 Gherkin por HU: EXITOSO + ERROR + REGLA_NEGOCIO)
+
+    alt Brechas de cobertura en la GI o Gherkin incompletos
+      Note over ORQ,WK: Workers generan HU adicionales o completan Gherkin
+      ORQ->>WK: Despacha workers relevantes para cubrir brechas
+      WK-->>ORQ: HU adicionales o Gherkin completados
+      ORQ->>CRIT: Revalida cobertura completa
+      CRIT-->>ORQ: Cobertura completa confirmada
+    end
+
+    ORQ->>MCP: Tool TOOL_PLAN_HU — persistir JSON de HU\n(payload incluye criteriosAceptacion: CriterioGherkin[])
+    MCP->>PG: INSERT gobernado
+
+    ORQ->>MCP: Tool TOOL_INTERRUPT — escribir InterruptHITL\n(tipo REVISION_HU_JSON, grafo GRAFO_3,\nestado PENDIENTE, payload HU[])
+    MCP->>PG: INSERT InterruptHITL
+    MCP->>SSE: Emite evento SSE interrupt_activo al portal
+    SSE->>UI: Notifica interrupt activo (revision JSON de HU)
+    UI->>PO: Muestra lista interactiva de HU con estado PENDIENTE_REVISION
+
+    PO->>UI: Marca cada HU como APROBADA o EN_ITERACION con comentario
+    Note over PO,UI: PO puede marcar EN_ITERACION si los criterios Gherkin\nno son verificables o estan incompletos
+
+    UI->>API: POST /features/{fid}/hitl/responder\n(interruptId, revisiones[]{huId, estado, comentario})
+    API->>MCP: Tool TOOL_INTERRUPT — marcar InterruptHITL respondido
+    MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
+    API->>SSE: Encola REANUDAR_GRAFO con revisiones del PO
+    SSE->>ORQ: Reanuda Grafo 3 con seleccion del PO
+
+    alt Hay HU marcadas EN_ITERACION
+      ORQ->>MCP: Tool TOOL_PLAN_HU — persistir comentarios del PO por HU
+      MCP->>PG: UPDATE gobernado
+      Note over ORQ,WK: Solo los workers de las HU marcadas vuelven a correr
+      ORQ->>WK: Despacha workers con workerResponsable coincidente\nHU marcadas + comentarios del PO
+      WK->>MCP: Tool TOOL_PLAN_HU — lee HU marcada y comentario del PO
+      MCP-->>WK: Payload
+      Note over WK: Sub QA re-genera criterios Gherkin para HU en EN_ITERACION\nsegun comentario del PO (flujo exitoso + error + regla de negocio)
+      WK-->>ORQ: HU refinadas con Gherkin actualizado
+      ORQ->>MCP: Tool TOOL_PLAN_HU — actualizar version de HU refinadas
+      MCP->>PG: UPDATE gobernado
+    else Todas las HU aprobadas
+      ORQ->>MCP: Tool TOOL_INTERRUPT — escribir InterruptHITL\n(tipo HU_SET_LISTO, estado PENDIENTE)
+      MCP->>PG: INSERT InterruptHITL
+      MCP->>SSE: Emite evento SSE interrupt_activo
+      SSE->>UI: Notifica set final de HU listo para aprobacion
+    end
+
+  end
+
+  PO->>UI: Aprueba set final de HU
+  UI->>API: POST /features/{fid}/hitl/responder (set_aprobado: true)\n+ PATCH HU_APROBADAS
+  API->>MCP: Tool TOOL_INTERRUPT — marcar InterruptHITL respondido
+  MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
+  API->>PG: UPDATE estadoFlujo=HU_APROBADAS
+
+  Note over ORQ,MCP: Agentes nunca acceden a PG sin MCP

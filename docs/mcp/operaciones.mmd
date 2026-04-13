@@ -1,0 +1,154 @@
+flowchart TB
+%% MCP Server — operaciones de cada herramienta por fase y grafo
+%% Lee esta diagrama junto con docs/dominio/modelo-dominio.mmd y los grafos en docs/grafos/.
+%%
+%% Regla de canal: MCP es el UNICO que escribe artefactos de agente en PostgreSQL.
+%% La API NUNCA escribe aqui. Los grafos NUNCA van a SQL directamente.
+%%
+%% Gobierno es transversal: toda operacion pasa por ACL + auditoria + versionado.
+%% Los nodos de cada subgrafo muestran: GRAFO que lo invoca → operacion → estructura de datos.
+
+  %% ── TOOL GI ──────────────────────────────────────────────────────────────
+  %% El artefacto GI es el eje central del sistema.
+  %% Nace como GI_BORRADOR (Grafo 1) y evoluciona a GI_FINAL (Grafo 2).
+  %% Grafos 3 y 4 solo leen GI_FINAL.
+
+  subgraph TOOL_GI["Tool GI — artefacto GI borrador y GI final"]
+    direction TB
+
+    GI_R0["Grafo 1 — lee idea inicial al arrancar (parametro del disparo, NO llamada API)\nEl GrafoDispatcher incluye en el evento de disparo:\n{ featureId, tituloIdea, descripcionIdea, proyectoId, ltResponsableId }\n— estos datos viajan como payload del evento, no se consultan por HTTP\n— el Orquestador los persiste en MCP como contexto base al inicio del grafo"]
+
+    GI_W1["Grafo 1 — escribe GI borrador al cierre de la sesion de elicitacion\nPOST ArtefactoMemoriaAgente {\n  featureId,\n  tipoArtefacto: GI_BORRADOR,\n  version: 1,\n  payload: {\n    tituloIdea, descripcionIdea,\n    contextoFuncional,\n    reglasNegocio: [ { id, descripcion, prioridad } ],\n    criteriosAceptacion: [ { id, texto, verificable } ],\n    entidadesAfectadas: [ { nombre, cambio } ],\n    impactoModulos: [ { modulo, descripcion } ],\n    dependenciasExternas: [ { nombre, tipo } ]\n  }\n}"]
+
+    GI_R2["Grafo 2 — lee GI borrador al inicio (todos los workers + Orquestador)\nGET ArtefactoMemoriaAgente\n  WHERE featureId=? AND tipoArtefacto=GI_BORRADOR\nRetorna: payload completo como contexto base para el analisis tecnico"]
+
+    GI_W2["Grafo 2 — escribe GI final tras consolidacion tecnica\nPUT ArtefactoMemoriaAgente {\n  tipoArtefacto: GI_FINAL,\n  version: N,\n  payload: {\n    ...GI_BORRADOR (sin modificar parte funcional),\n    componentesTecnicos: [ { id, nombre, tipo, descripcion } ],\n    tecnologias: [ { nombre, version, justificacion } ],\n    adrs: [ { id, titulo, contexto, decision, consecuencias, estado } ],\n    nfrs: [ { metrica, valor, unidad, tipo } ],\n    notasArquitectura: texto_libre\n  }\n}"]
+
+    GI_R3["Grafo 3 — lee GI final (Sub Planificador al inicio + workers por ronda)\nGET ArtefactoMemoriaAgente\n  WHERE featureId=? AND tipoArtefacto=GI_FINAL\nRetorna: GI completo con componentesTecnicos, adrs, nfrs y criteriosAceptacion\n— Sub Planificador usa componentesTecnicos para descomponer el plan\n— workers usan adrs y criteriosAceptacion para generar HU coherentes"]
+
+    GI_R4["Grafo 4 — lee GI final (workers + Sub Consistencia al inicio)\nGET ArtefactoMemoriaAgente\n  WHERE featureId=? AND tipoArtefacto=GI_FINAL\nRetorna: adrs, criteriosAceptacion, componentesTecnicos, nfrs\n— workers la usan como contexto para generar secciones del PRD\n— Sub Consistencia la usa como fuente de verdad para detectar contradicciones"]
+
+    GI_R0 --> GI_W1 --> GI_R2 --> GI_W2 --> GI_R3 --> GI_R4
+  end
+
+  %% ── TOOL SESION ELICITACION ───────────────────────────────────────────────
+  %% Solo opera en Fase 1 (Grafo 1).
+  %% Persiste el dialogo completo entre el grafo y el PO ronda por ronda.
+
+  subgraph TOOL_SESION["Tool Sesion Elicitacion — solo Fase 1 (Grafo 1)"]
+    direction TB
+
+    SE_W1["Grafo 1 — Orquestador crea sesion al inicio del grafo\nPOST SesionElicitacion {\n  featureId,\n  tipo: ELICITACION,\n  estadoSesion: ACTIVA,\n  rondaActual: 1,\n  creadoEn: now\n}"]
+
+    SE_DIAG["Grafo 1 — Orquestador escribe artefacto de diagnostico (Fase 0)\nPOST ArtefactoMemoriaAgente {\n  featureId,\n  tipoArtefacto: DIAGNOSTICO,\n  version: 1,\n  payload: {\n    vaciosDetectados: [ { area, descripcion } ],\n    supuestosImplicitos: [ { supuesto, riesgo } ],\n    contradiccionesDetectadas: [ { descripcion, elementos } ],\n    correccionesPO: texto_libre_nullable\n  }\n}"]
+
+    SE_COMP["Grafo 1 — Orquestador escribe artefacto de comprension (Fase 1)\nPOST ArtefactoMemoriaAgente {\n  featureId,\n  tipoArtefacto: COMPRENSION,\n  version: 1,\n  payload: {\n    queSeVaAConstruir: texto,\n    objetivoNegocio: texto,\n    valorEntregado: texto,\n    alcance: texto,\n    fueraDeAlcance: texto_libre_nullable,\n    correccionesPO: texto_libre_nullable\n  }\n}"]
+
+    SE_R_CTX["Grafo 1 — Orquestador y workers leen contexto al inicio de cada ronda\nGET SesionElicitacion + TandaPreguntas[] + RespuestaHumano[]\n  WHERE sesionId=sesionActiva\nRetorna: historial completo de la sesion\n— incluye todas las tandas y todas las respuestas del PO\n— cada worker recibe el contexto acumulado total, no solo la ultima ronda"]
+
+    SE_W2["Grafo 1 — Sub Critico escribe tanda de preguntas tras cada ronda\nPOST TandaPreguntas {\n  sesionId,\n  orden: N,\n  preguntasJson: [\n    { id, texto, subagente, categoria, prioridad }\n  ]\n}"]
+
+    SE_W3["Grafo 1 — Orquestador registra respuesta del PO tras el interrupt\nPOST RespuestaHumano {\n  tandaId,\n  autorRol: PO,\n  contenido: texto_libre_del_PO,\n  registradoEn: now\n}"]
+
+    SE_UPD["Grafo 1 — Orquestador avanza contador al inicio de cada nueva ronda\nPUT SesionElicitacion\n  SET rondaActual=rondaActual+1\n  WHERE id=sesionId"]
+
+    SE_W1 --> SE_DIAG --> SE_COMP --> SE_R_CTX --> SE_W2 --> SE_W3 --> SE_UPD
+    SE_UPD -->|"nueva ronda"| SE_R_CTX
+  end
+
+  %% ── TOOL PLAN Y HU ────────────────────────────────────────────────────────
+  %% Fase 3 (Grafo 3): ciclo de vida completo del PlanDesarrollo y HistoriaUsuario.
+  %% Fase 4 (Grafo 4): solo lectura de HUs + actualizacion de estado a CON_PRD al final.
+
+  subgraph TOOL_PLAN_HU["Tool Plan y HU — Fases 3 y 4 (Grafos 3 y 4)"]
+    direction TB
+
+    PH_W1["Grafo 3 — Sub Planificador escribe plan (paso secuencial inicial)\nPOST PlanDesarrollo {\n  featureId,\n  objetivosJson: [\n    { id, descripcion, prioridad }\n  ],\n  componentesJson: [\n    { id, nombre, tipo, subagente_responsable, trabajoEstimado }\n  ],\n  version: 1\n}"]
+
+    PH_R1["Grafo 3 — interrupt 1: Orquestador lee plan para mostrar al PO\nGET PlanDesarrollo\n  WHERE featureId=? ORDER BY version DESC LIMIT 1\nRetorna: objetivosJson y componentesJson para revision del PO"]
+
+    PH_APR["Grafo 3 — PO aprueba el plan (tras interrupt 1)\nPUT PlanDesarrollo\n  SET aprobadoPor=PO, aprobadoEn=now\n  WHERE id=planId\n— desbloquea la generacion paralela de HU"]
+
+    PH_W2["Grafo 3 — workers generan HU en paralelo por componente del plan\n(Sub QA es responsable de los criterios Gherkin en cada HU)\nPOST batch HistoriaUsuario[] {\n  featureId, planDesarrolloId,\n  titulo: Como [rol], quiero [accion], para [beneficio],\n  rol, accion, beneficio,\n  criteriosAceptacionJson: [\n    { id, escenario: EXITOSO,        dado, cuando, entonces },\n    { id, escenario: ERROR,          dado, cuando, entonces },\n    { id, escenario: REGLA_NEGOCIO,  dado, cuando, entonces }\n  ],\n  componente: nombre_del_componente_del_plan,\n  dependenciasJson: [ huId ],\n  estado: PENDIENTE_REVISION,\n  version: 1\n}"]
+
+    PH_R2["Grafo 3 — Sub Critico lee todas las HU para validar cobertura del GI\nGET HistoriaUsuario[] WHERE featureId=?\nRetorna: [ { id, titulo, componente, estado, criteriosAceptacionJson } ]\n— Sub Critico cruza contra GI_FINAL.criteriosAceptacion\n— detecta ACs sin HU, duplicados y ACs no verificables\n— verifica que cada HU tiene minimo 3 criterios Gherkin\n  (EXITOSO + ERROR + REGLA_NEGOCIO)"]
+
+    PH_IT["Grafo 3 — iteracion: workers refinan HU marcadas EN_ITERACION por el PO\nPUT HistoriaUsuario {\n  id, version: N+1,\n  criteriosAceptacionJson: [\n    { id, escenario: EXITOSO,        dado, cuando, entonces },\n    { id, escenario: ERROR,          dado, cuando, entonces },\n    { id, escenario: REGLA_NEGOCIO,  dado, cuando, entonces }\n  ],\n  titulo, accion, beneficio: ajustados segun comentarioPO\n}\nWHERE id IN (HUs con estado=EN_ITERACION)"]
+
+    PH_R4B["Grafo 4 — Orquestador y workers leen HUs del batch seleccionado por LT\nGET HistoriaUsuario[]\n  WHERE id IN (huIds del batch)\nRetorna: titulo, rol, accion, beneficio, criteriosAceptacionJson de cada HU\n— son las HUs que este PRD debe cubrir"]
+
+    PH_R4A["Grafo 4 — Sub Consistencia lee TODAS las HU del feature (no solo el batch)\nGET HistoriaUsuario[] WHERE featureId=?\nRetorna: todas las HU incluyendo las CON_PRD\n— Sub Consistencia busca solapamiento de alcance entre el nuevo batch\n  y los PRDs ya aprobados de batches anteriores"]
+
+    PH_CON_PRD["Grafo 4 — tras aprobacion del PRD por el LT\nPUT HistoriaUsuario\n  SET estado=CON_PRD, actualizadoEn=now\n  WHERE id IN (huIds cubiertos por el PRD aprobado)"]
+
+    PH_W1 --> PH_R1 --> PH_APR --> PH_W2 --> PH_R2 --> PH_IT
+    PH_IT -->|"nueva ronda de revision"| PH_R2
+    PH_R4B --> PH_R4A --> PH_CON_PRD
+  end
+
+  %% ── TOOL PRD ─────────────────────────────────────────────────────────────
+  %% Solo Fase 4 (Grafo 4). Se invoca N veces por feature, una por batch de HUs.
+  %% Sub Consistencia lee los PRDs existentes antes de que los workers empiecen.
+  %% Sub Redactor es quien escribe el PRD final (no los workers individualmente).
+
+  subgraph TOOL_PRD["Tool PRD — solo Fase 4 (Grafo 4, N invocaciones por feature)"]
+    direction TB
+
+    PRD_R["Grafo 4 — Sub Consistencia lee todos los PRDs existentes del feature al inicio\nGET PRD[] WHERE featureId=?\nRetorna: [ { id, huIdsJson, contenidoMarkdown } ]\n— busca: duplicacion de requisitos entre batches\n— busca: contradicciones de contratos API entre PRDs\n— busca: solapamiento de fronteras de componentes\n— produce: mapa de conflictos con referencias especificas a secciones"]
+
+    PRD_W["Grafo 4 — Sub Redactor escribe PRD (paso secuencial final tras Sub Critico)\nPOST PRD {\n  featureId,\n  huIdsJson: [ id1, id2, ... ],\n  titulo: PRD - [titulos de las HU del batch],\n  contenidoMarkdown: string (secciones revisadas y unificadas),\n  estado: EN_REVISION_LT,\n  version: 1,\n  creadoEn: now\n}"]
+
+    PRD_UPD["Grafo 4 — revision puntual: workers actualizan secciones marcadas por el LT\nPUT PRD {\n  id: prdId,\n  contenidoMarkdown: markdown_con_secciones_revisadas,\n  version: N+1,\n  estado: EN_REVISION_LT\n}\n— solo las secciones marcadas se regeneran\n— Sub Redactor hace nuevo paso de coherencia"]
+
+    PRD_APR["Grafo 4 — tras aprobacion del LT\nPUT PRD {\n  id: prdId,\n  estado: APROBADO,\n  aprobadoPor: LT,\n  aprobadoEn: now\n}"]
+
+    PRD_R --> PRD_W --> PRD_UPD
+    PRD_UPD -->|"revision puntual o reconstruir"| PRD_W
+    PRD_W --> PRD_APR
+  end
+
+  %% ── TOOL CONTEXTO ─────────────────────────────────────────────────────────
+  %% Transversal: todos los grafos lo usan en todas las fases.
+  %% Permite que cada worker lea el historial completo de la sesion activa.
+  %% En Grafo 2, tambien persiste ADRs y ComponenteTecnico como artefactos intermedios
+  %% para que otros workers los lean en la misma sesion y no contradigan decisiones ya tomadas.
+
+  subgraph TOOL_CTX["Tool Contexto — memoria activa del grafo (todos los grafos)"]
+    direction TB
+
+    CTX_W["Orquestador escribe estado de sesion al final de cada ronda\nUPSERT ArtefactoMemoriaAgente {\n  featureId, sesionId,\n  tipoArtefacto: CONTEXTO_SESION,\n  version: N,\n  payload: {\n    grafo: N,\n    rondaActual: N,\n    estadoItems: [\n      { worker, estado: CERRADO | ABIERTO | ESCALADO, pendientes: [] }\n    ],\n    ultimaSintesis: texto_consolidado,\n    historialRondas: [ { ronda, aportesWorkers, preguntasSub Critico, respuestasHumano } ]\n  }\n}"]
+
+    CTX_R["Workers leen contexto al inicio de cada ronda\nGET ArtefactoMemoriaAgente\n  WHERE featureId=? AND tipoArtefacto=CONTEXTO_SESION\nRetorna: historial completo de todas las rondas anteriores\n— cada worker recibe el contexto acumulado TOTAL, no solo la ultima ronda\n— esto garantiza coherencia entre los aportes de distintos workers"]
+
+    CTX_ADR["Grafo 2 — workers leen ADRs y componentes del Sub Arquitecto en la sesion activa\nGET ArtefactoMemoriaAgente\n  WHERE featureId=? AND tipoArtefacto IN (ADR, COMPONENTE_TECNICO)\nRetorna: ADRs [ { titulo, decision, consecuencias } ]\n         ComponenteTecnico [ { nombre, tipo, descripcion } ]\n— Sub Datos usa los ADRs para no proponer migraciones que contradigan decisiones de ADR\n— Sub Performance usa ComponenteTecnico para enfocarse en los componentes ya definidos\n— Sub Riesgos lee todos los ADRs para evaluar implicaciones de seguridad"]
+
+    CTX_W --> CTX_R
+    CTX_R -->|"nueva ronda"| CTX_W
+    CTX_ADR -.- CTX_R
+  end
+
+  %% ── TOOL INTERRUPT HITL ───────────────────────────────────────────────────
+  %% Canal formal portal <-> grafo en pausa.
+  %% Todos los grafos usan este tool cuando alcanzan un nodo de pausa HITL.
+
+  subgraph TOOL_INTERRUPT["Tool InterruptHITL — canal formal portal y grafo en pausa (todos los grafos)"]
+    direction TB
+
+    INT_W["Grafo (cualquiera) — escribe interrupt al alcanzar un nodo de pausa HITL\nPOST InterruptHITL {\n  featureId,\n  grafo: GRAFO_1 | GRAFO_2 | GRAFO_3 | GRAFO_4,\n  tipo: DIAGNOSTICO | COMPRENSION | TANDA_PREGUNTAS | PLAN | REVISION_HU | REVISION_PRD,\n  estadoGrafo: ESPERANDO_RESPUESTA,\n  payloadPregunta: {\n    para TANDA_PREGUNTAS: { tandaId, preguntas: [{texto, subagente}] },\n    para PLAN: { planId, objetivos[], componentes[] },\n    para REVISION_HU: { huIds: [], totalPendientes: N },\n    para REVISION_PRD: { prdId, contenidoMarkdown, conflictosJson },\n    para DIAGNOSTICO y COMPRENSION: { contenido: texto }\n  },\n  creadoEn: now\n}\n— el portal consulta GET /features/{fid}/hitl/activo para mostrar el interrupt al humano\n— SSE notifica al portal cuando se crea un nuevo interrupt"]
+
+    INT_R["Grafo (cualquiera) — lee la respuesta humana tras reanudar\nGET InterruptHITL\n  WHERE featureId=? AND estadoGrafo=REANUDADO\n  ORDER BY respondidoEn DESC LIMIT 1\nRetorna: respuestaHumana (texto libre del PO/LT)\n— el grafo usa esta respuesta para continuar la ronda o tomar decisiones\n— despues de leer, el grafo actualiza estadoGrafo=PROCESADO via MCP"]
+
+    INT_UPD["Grafo (cualquiera) — marca el interrupt como procesado\nPUT InterruptHITL\n  SET estadoGrafo=PROCESADO\n  WHERE id=interruptId\n— indica que la respuesta ya fue consumida por el grafo\n— permite al portal saber que el grafo esta corriendo de nuevo"]
+
+    INT_W --> INT_R --> INT_UPD
+  end
+
+  %% ── GOBIERNO ─────────────────────────────────────────────────────────────
+
+  subgraph GOB["Gobierno — transversal a todos los tools (ACL, Auditoria, Versionado)"]
+    direction LR
+
+    GOB_WRITE["Toda ESCRITURA pasa por Gobierno:\n1. ACL: verifica que el grafo emisor tiene permiso\n   de escribir ese tipoArtefacto en esa fase\n   — Grafo 1: puede escribir DIAGNOSTICO, COMPRENSION, GI_BORRADOR,\n     SESION_ELICITACION, CONTEXTO_SESION, INTERRUPT_HITL\n   — Grafo 2: puede escribir GI_FINAL, COMPONENTE_TECNICO,\n     ADR, NFR, CONTEXTO_SESION, INTERRUPT_HITL\n   — Grafo 3: puede escribir PLAN_DESARROLLO, HISTORIA_USUARIO,\n     CONTEXTO_SESION, INTERRUPT_HITL\n   — Grafo 4: puede escribir PRD, CONTEXTO_SESION, INTERRUPT_HITL\n   — Ningun grafo puede escribir tipoArtefacto fuera de su lista\n2. INSERT en tabla auditoria {\n     herramienta, grafo, featureId,\n     tipoArtefacto, accion: ESCRITURA,\n     usuarioAgente, timestamp\n   }\n3. version: asigna N+1 en cada PUT\n4. Rechaza si estadoFlujo del feature\n   no es compatible con el tipo de escritura"]
+
+    GOB_READ["LECTURAS SENSIBLES (GI_FINAL, PRD) pasan por Gobierno:\n1. Verifica que el grafo tiene permiso de lectura\n2. INSERT en tabla auditoria {\n     herramienta, grafo, featureId,\n     tipoArtefacto, accion: LECTURA, timestamp\n   }\nLecturas no sensibles (CONTEXTO_SESION, TandaPreguntas)\n— verificacion de ACL pero sin auditoria de lectura"]
+  end

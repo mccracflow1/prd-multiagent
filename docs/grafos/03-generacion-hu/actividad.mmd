@@ -1,0 +1,51 @@
+flowchart TD
+%% Diagrama de actividad: generacion de HU — Sub Planificador + 7 workers + Sub Critico (PO HITL)
+%% Dos interrupts: aprobacion del plan y revision iterativa de HU en JSON.
+  START([Feature en estado\nREQ_TECNICOS_APROBADOS])
+  BTN[PO pulsa boton Generar HU en portal]
+  PATCH_INI[Front PATCH estado a\nGENERANDO_HU via API]
+  DISPARO[Backend dispara grafo HU]
+  LEER[Orquestador lee GI final via MCP\ncomponentes, ADRs, criterios de aceptacion]
+
+  PLANIFICAR["Sub Planificador descompone GI\nen objetivos funcionales y componentes\nGenera plan estructurado de desarrollo"]
+  PERSIST_PLAN[Persistir plan via MCP]
+  INT_PLAN[interrupt: enviar plan al PO]
+  PO_PLAN{PO conforme\ncon el plan?}
+  AJUSTAR[Sub Planificador ajusta plan\nsegun indicaciones del PO]
+  PERSIST_PLAN2[Persistir plan ajustado via MCP]
+  APR_PLAN[Plan aprobado\npersistir aprobacion via MCP]
+
+  DELEGAR["Orquestador despacha 7 workers en paralelo\nDev Backend · Dev Frontend · QA · UX\nSeguridad · DevOps · Datos\nCada worker genera HU para su dominio\npor cada componente del plan"]
+  LEER_CTX[Cada worker lee plan, GI y contexto via MCP]
+  GENERAR[Workers generan HU sin limite de cantidad]
+  QA_GHERKIN["Sub QA genera criterios de aceptacion Gherkin\npor cada HU (minimo 3 escenarios):\n- Escenario de flujo exitoso\n- Escenario de error relevante\n- Escenario de regla de negocio\n(formato: Dado / Cuando / Entonces)"]
+  VERIF_GHERKIN{"Todos los criterios\nson verificables?"}
+  ITER_GHERKIN[Marcar HUs con criterios\nno verificables: EN_ITERACION]
+  VALIDA_CRIT["Sub Critico verifica cobertura total de la GI\nCada requisito tiene al menos una HU\nFormato HU correcto, ACs verificables\nCada HU tiene minimo 3 criterios Gherkin\n(flujo exitoso + error + regla de negocio)"]
+  BRECHAS{Brechas de\ncobertura?}
+  CUBRIR[Workers relevantes generan\nHU adicionales para cubrir brechas]
+  PERSIST_HU[Persistir JSON de HU via MCP\nestado: PENDIENTE_REVISION]
+
+  INT_HU[interrupt: enviar JSON de HU al PO\nlista interactiva con seleccion por historia]
+  PO_SEL[PO marca cada HU:\nAPROBADA o EN_ITERACION con comentario]
+  QUEDAN{HU en\nEN_ITERACION?}
+
+  REFINA["Workers relevantes refinan\nsolo las HU marcadas EN_ITERACION\nusando el comentario del PO como guia"]
+  PERSIST_ITER[Persistir HU refinadas via MCP\nActualizar version y estado]
+
+  APR_FINAL[PO aprueba set final en portal]
+  PATCH_FIN[Front PATCH estado a\nHU_APROBADAS via API]
+  FIN([Feature lista para siguiente fase])
+
+  START --> BTN --> PATCH_INI --> DISPARO --> LEER
+  LEER --> PLANIFICAR --> PERSIST_PLAN --> INT_PLAN --> PO_PLAN
+  PO_PLAN -->|no| AJUSTAR --> PERSIST_PLAN2 --> INT_PLAN
+  PO_PLAN -->|si| APR_PLAN
+
+  APR_PLAN --> DELEGAR --> LEER_CTX --> GENERAR --> QA_GHERKIN --> VERIF_GHERKIN
+  VERIF_GHERKIN -->|no| ITER_GHERKIN --> QA_GHERKIN
+  VERIF_GHERKIN -->|si| VALIDA_CRIT --> BRECHAS
+  BRECHAS -->|si| CUBRIR --> VALIDA_CRIT
+  BRECHAS -->|no| PERSIST_HU --> INT_HU --> PO_SEL --> QUEDAN
+  QUEDAN -->|si| REFINA --> PERSIST_ITER --> INT_HU
+  QUEDAN -->|no| APR_FINAL --> PATCH_FIN --> FIN

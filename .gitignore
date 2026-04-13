@@ -1,0 +1,12 @@
+﻿# Structurizr Lite — cache y logs internos
+structurizr/.structurizr/index/
+structurizr/.structurizr/logs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp

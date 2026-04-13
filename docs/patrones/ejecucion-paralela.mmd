@@ -1,0 +1,45 @@
+%% Patron de ejecucion por ronda: workers en paralelo + Sub Critico como validador de completitud.
+%% Este patron aplica identico en ambos grafos (Elicitacion y Def Tecnica).
+%% La diferencia entre fases es el roster de workers y el HITL actor (PO vs LT).
+flowchart TD
+  subgraph RONDA["Ciclo de ronda (se repite hasta completitud)"]
+    direction TB
+
+    ORQ["Orquestador\nDespacha workers con contexto acumulado\nde todas las rondas anteriores"]
+
+    subgraph PARALELO["Workers IA — ejecucion en paralelo"]
+      direction LR
+      W1["Worker A\n(perspectiva 1)"]
+      W2["Worker B\n(perspectiva 2)"]
+      WN["Worker N\n(perspectiva N)"]
+    end
+
+    MCP_R[(MCP\ncada worker lee\ncontexto previo)]
+
+    SYN["Orquestador\nConsolida N aportes en una sintesis"]
+
+    CRIT["Sub Critico\nRevisa contexto acumulado TOTAL\nno solo la ultima ronda\nProduce: cerrados ✓ / abiertos ✗"]
+
+    DEC{"Items\nabiertos?"}
+
+    PREG["Genera preguntas\ndirigidas SOLO a los items abiertos\nWorkers sin brechas no vuelven a correr"]
+
+    INT[["interrupt\ntanda al humano\n(PO en Fase 1 · LT en Fase 2)"]]
+
+    RESP["Humano responde"]
+
+    PERSIST["Persistir respuestas\ny estado via MCP"]
+  end
+
+  CIERRE(["Orquestador propone cierre\nal humano para confirmar"])
+
+  ORQ --> PARALELO
+  PARALELO --> MCP_R
+  MCP_R --> PARALELO
+  PARALELO --> SYN --> CRIT --> DEC
+  DEC -->|si| PREG --> INT --> RESP --> PERSIST --> ORQ
+  DEC -->|no — Sub Critico: todo cerrado| CIERRE
+
+  style CRIT fill:#f9f,stroke:#333
+  style DEC fill:#fff3cd,stroke:#856404
+  style INT fill:#d1ecf1,stroke:#0c5460

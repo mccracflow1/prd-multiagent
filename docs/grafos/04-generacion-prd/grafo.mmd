@@ -1,0 +1,100 @@
+%% Grafo 4: generacion de PRD (Product Requirements Document) — version con Sub Consistencia
+%% Entrada: HUs seleccionadas por LT + GI final + PRDs existentes del feature. HITL: LT.
+%% Salida: PRD en Markdown guardado en MCP. HUs cubiertas pasan a estado CON_PRD.
+%% Sub Consistencia corre en PARALELO con workers: detecta cruces con otras HUs y PRDs.
+%% Sub Critico valida implementabilidad + resolucion de conflictos detectados por Consistencia.
+%% Sub Redactor corre secuencialmente DESPUES de workers + Consistencia + Critico.
+%% El LT tiene dos rutas de feedback: revision puntual o devolver para reconstruir.
+flowchart TB
+
+  subgraph DISPARO["Disparo — puede ejecutarse N veces por feature"]
+    HU_SEL["LT selecciona 1 o mas HU\nen la vista de HU aprobadas"]
+    BTN["LT pulsa Generar PRD\nFront envia HU IDs seleccionados al grafo"]
+    HU_SEL --> BTN
+  end
+
+  subgraph UI_LT["Portal — Lider Tecnico"]
+    PANT_PRD[Pantalla revision de PRD Markdown\nmuestra conflictos detectados si los hay]
+    APR_PRD[Aprobar PRD]
+    REV_PNT[Revision puntual — con comentarios por seccion]
+    REBUILD[Devolver para reconstruir — con notas generales]
+  end
+
+  subgraph GRAFO["LangGraph — generacion PRD"]
+    direction TB
+
+    LEE["Leer HUs seleccionadas, GI final\ny PRDs existentes del feature via MCP"]
+    ORQ["Orquestador generacion PRD\nCoordin secciones, conflictos, iteracion\ngestiona interrupt y rutas de feedback"]
+
+    subgraph PARALELO["Ejecucion en paralelo"]
+      direction LR
+
+      subgraph WORKERS["Workers IA — generan secciones del PRD"]
+        direction TB
+        W_ARQ["Sub Arquitecto\nConsistencia arquitectural\nPuntos de integracion y dependencias"]
+        W_BK["Sub Backend\nSpec de API y schemas\nLogica de negocio y errores"]
+        W_FE["Sub Frontend\nSpec de componentes y flujos\nGestion de estado e interacciones"]
+        W_QA["Sub QA\nCriterios de aceptacion por HU\nEscenarios de prueba y DoD"]
+        W_UX["Sub UX\nFlujos de usuario y wireframes\nEstados de UI"]
+        W_DAT["Sub Datos\nEsquema, migraciones\nValidaciones e integridad"]
+        W_SEC["Sub Seguridad\nAuthn, authz, inputs\nDatos sensibles"]
+      end
+
+      W_CONS["Sub Consistencia\nLee TODOS los PRDs existentes del feature\nLee TODAS las HUs (no solo las seleccionadas)\nDetecta: duplicaciones entre PRDs\nDetecta: contradicciones de contratos o comportamiento\nDetecta: solapamiento de fronteras entre HUs\nProducce: mapa de conflictos con referencias especificas"]
+    end
+
+    MERGE["Orquestador combina secciones del PRD\ncon el mapa de conflictos de Sub Consistencia"]
+
+    SAVE_CONF["Persistir mapa de conflictos en PRD\nMCP Tool PRD: UPDATE prd\n  SET conflictosJson = { detectados: [...], resueltos: [] }\n  WHERE id=prdId\n— conflictosJson se actualiza en cada iteracion\n— Sub Critico verifica que todos los detectados pasen a resueltos o excluidos"]
+
+    CRIT["Sub Critico\nImplementabilidad: cero TBD, cero ambiguedades\nVerifica que todos los conflictos del mapa\nesten resueltos o explicitamente excluidos\nNo puede avanzar si hay conflictos sin resolver"]
+
+    REDR["Sub Redactor (secuencial — paso final)\nRevisa y reescribe el PRD completo\nCoherencia entre secciones, lenguaje preciso\nMarkdown bien estructurado, terminologia uniforme\nPersiste via MCP Tool PRD:\n  POST/PUT PRD { contenidoMarkdown, conflictosJson (todos resueltos), estado: EN_REVISION_LT }"]
+
+    INT[["interrupt LT — revisión PRD\nGrafo escribe InterruptHITL {\n  tipo: REVISION_PRD, grafo: GRAFO_4,\n  payloadPregunta: {\n    prdId, contenidoMarkdown,\n    conflictosJson: { detectados: [...], resueltos: [...] }\n  }\n}\nSSE notifica portal → muestra PRD completo + mapa de conflictos al LT\nLT elige una de 3 rutas via POST /prds/{prid}/feedback o POST /hitl/responder:\n  — APROBADO: PATCH /prds/{prid}/estado { estado: APROBADO }\n  — REVISION_PUNTUAL: POST /prds/{prid}/feedback { tipo: REVISION_PUNTUAL, comentarios }\n  — RECONSTRUIR: POST /prds/{prid}/feedback { tipo: RECONSTRUIR, comentarios }\nGrafoDispatcher publica REANUDAR_GRAFO con tipo de feedback\nGrafo lee tipo y comentarios via MCP Tool InterruptHITL"]]
+    FIN([PRD listo para aprobacion])
+
+    LEE --> ORQ
+    ORQ --> WORKERS & W_CONS
+    WORKERS & W_CONS --> MERGE
+    MERGE --> SAVE_CONF --> CRIT
+    CRIT -->|secciones ambiguas o conflictos sin resolver| WORKERS & W_CONS
+    CRIT -->|implementable y sin conflictos| REDR
+    REDR --> INT
+    INT -->|LT aprueba| FIN
+    INT -->|revision puntual — comentarios por seccion| ORQ
+    INT -->|reconstruir — notas generales del LT| ORQ
+  end
+
+  subgraph MCP_S["MCP unica memoria"]
+    TR[Tool leer HUs seleccionadas]
+    TGI[Tool leer GI final y ADRs]
+    TPRD[Tool leer PRDs existentes del feature]
+    THUS[Tool leer todas las HUs del feature]
+    TW[Tool escribir PRD Markdown]
+    TU[Tool actualizar estado HU a CON_PRD]
+    TM[Tools contexto sesion]
+    G[Gobierno]
+  end
+
+  subgraph API_S["API backend"]
+    API[REST dominio estados]
+  end
+
+  PG[(PostgreSQL)]
+
+  BTN -.->|dispara grafo con HU IDs| LEE
+  LEE --> TR & TGI & TPRD & THUS
+  FIN --> APR_PRD
+  APR_PRD -->|PATCH PRD aprobado + HUs a CON_PRD| API
+  API <-->|CRUD| PG
+
+  W_CONS --> TPRD & THUS
+  GRAFO --> TM
+  FIN --> TW
+  FIN --> TU
+  TR & TGI & TPRD & THUS & TW & TU & TM --> G --> PG
+
+  PANT_PRD <-->|HITL revision Markdown + conflictos| INT
+  REV_PNT -->|comentarios por seccion| INT
+  REBUILD -->|notas de reconstruccion| INT

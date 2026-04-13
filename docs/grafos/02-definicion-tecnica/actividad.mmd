@@ -1,0 +1,42 @@
+flowchart TD
+%% Diagrama de actividad: definicion de requerimientos tecnicos — 8 workers + Sub Critico (LT HITL)
+  START([GI en estado GI_BORRADOR])
+  INICIA[LT inicia fase tecnica en portal]
+  PATCH_INI[Front PATCH estado a\nDEFINIENDO_REQ_TECNICOS via API]
+  DISPARO[Backend dispara grafo tecnico]
+  LEER[Orquestador lee GI borrador via MCP]
+
+  DELEGAR["Orquestador despacha 8 workers en paralelo\nArquitecto · Funcional · Datos · Integraciones\nPerformance · DevOps · Riesgos · Deuda"]
+  LEER_CTX[Cada worker lee GI borrador y contexto via MCP]
+  APORTES[Aportes tecnicos por perspectiva]
+  SINTESIS[Orquestador consolida los 8 aportes]
+
+  EVALUA["Sub Critico evalua completitud del GI borrador\nsobre el contexto acumulado total"]
+  FALTAN{Items abiertos?}
+
+  PREGUNTAS[Genera preguntas tecnicas dirigidas\nsolos a los items abiertos]
+  PERSIST_PREG[Persistir preguntas via MCP]
+  INTERRUPT[interrupt: enviar preguntas al LT]
+  RESPONDE[LT responde]
+  PERSIST_RESP[Persistir respuestas via MCP]
+
+  CONSOLIDAR["Consolidar componentes\ntecnologias, ADRs y NFRs\n(Sub Arquitecto ya propuso NFRs numericos)"]
+  PERSIST_GI[Persistir GI actualizada via MCP]
+  REVISION[interrupt: enviar GI final al LT\npara revision incluyendo NFRs con valores numericos]
+  CONFORME{LT conforme?}
+
+  APROBAR["LT aprueba en portal\n(valida NFRs con valores numericos)"]
+  DSR_CHECK["LT completa DSR checklist — 6 items bloqueantes\n1. GI Final con NFRs numericos (p95, uptime, TPS, seguridad)\n2. ADRs con minimo 2 alternativas y tradeoffs explicitos\n3. ComponentesTecnicos con responsabilidades definidas\n4. Sin TBDs sin responsable y plazo asignado\n5. SesionElicitacion cerrada formalmente\n6. Sub Critico de Grafo 2 aprobo el cierre"]
+  DSR_OK{DSR aprobado?}
+  DSR_BLOQUEO["Portal bloquea transicion\nItem DSR fallido identificado\nLT debe corregir y reintentar"]
+  PATCH_FIN[Front PATCH GI FINAL y estado\nREQ_TECNICOS_APROBADOS via API\nbody: dsr_checklist aprobado]
+  FIN([Feature lista para siguiente fase])
+
+  START --> INICIA --> PATCH_INI --> DISPARO --> LEER
+  LEER --> DELEGAR --> LEER_CTX --> APORTES --> SINTESIS --> EVALUA --> FALTAN
+  FALTAN -->|si| PREGUNTAS --> PERSIST_PREG --> INTERRUPT --> RESPONDE --> PERSIST_RESP --> DELEGAR
+  FALTAN -->|no| CONSOLIDAR --> PERSIST_GI --> REVISION --> CONFORME
+  CONFORME -->|ajustes| DELEGAR
+  CONFORME -->|si| APROBAR --> DSR_CHECK --> DSR_OK
+  DSR_OK -->|no — item fallido| DSR_BLOQUEO --> DSR_CHECK
+  DSR_OK -->|si| PATCH_FIN --> FIN

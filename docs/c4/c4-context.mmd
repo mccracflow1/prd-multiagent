@@ -1,0 +1,15 @@
+C4Context
+title botsquad-studio — Contexto del sistema
+
+Person(po, "Product Owner", "Ingresa idea de feature e itera la elicitacion funcional como human-in-the-loop con el grafo LangGraph.")
+Person(lt, "Lider tecnico", "Recibe la GI en borrador, itera la definicion tecnica como human-in-the-loop: componentes, tecnologias, ADRs. Aprueba la GI final.")
+Person(bpa, "Equipo BPA", "Desarrolla, despliega y opera la plataforma.")
+
+System(botsquad, "botsquad-studio", "Plataforma de agentes IA con dos grafos LangGraph: (1) elicitacion funcional con PO, (2) definicion tecnica con LT. Memoria de agentes centralizada en MCP con gobierno. Portal web con API propia hacia PostgreSQL para CRUD y transiciones de estado.")
+
+System_Ext(llm, "Proveedor LLM", "Modelos de lenguaje consumidos por los grafos LangGraph y subagentes.")
+
+Rel(po, botsquad, "Idea de feature, elicitacion HITL, edicion dominio, transiciones de estado")
+Rel(lt, botsquad, "Definicion tecnica HITL, aprobacion GI final, transiciones de estado")
+Rel(bpa, botsquad, "Desarrollo y operacion")
+Rel(botsquad, llm, "Llamadas a modelo para orquestadores y subagentes")

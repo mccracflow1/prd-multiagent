@@ -1,0 +1,95 @@
+%% Grafo 0: Diagnostico y Comprension de Feature
+%% Precede al Grafo 1 (Elicitacion). Estado: DIAGNOSTICANDO.
+%% Actor unico: Orquestador — no hay workers paralelos en esta fase.
+%% HITL: PO. Dos puntos de interrupcion: confirmacion de diagnostico + aprobacion de comprension.
+%% Salida: ArtefactoMemoriaAgente { DIAGNOSTICO } + ArtefactoMemoriaAgente { COMPRENSION }
+%% Cuando PO aprueba comprension, el grafo senaliza PATCH ELICITANDO y cede control al Grafo 1.
+flowchart TB
+
+  subgraph DISPARO["Disparo del grafo"]
+    IDEA["Feature en estado DIAGNOSTICANDO\nPayload del evento de disparo:\n{ featureId, tituloIdea, descripcionIdea,\n  proyectoId, ltResponsableId }"]
+    ENTRA["API dispara Grafo 0 via cola de eventos\ncon payload completo de la idea\n— datos viajan en el evento, no via HTTP"]
+    IDEA --> ENTRA
+  end
+
+  subgraph UI_PO["Portal — Product Owner"]
+    P_DIAG["Pantalla S2 · DIAGNOSTICANDO\nMuestra diagnostico del agente:\nvacios · supuestos · contradicciones"]
+    R_DIAG["PO confirma el diagnostico\no envia correcciones puntuales"]
+    P_COMP["Pantalla S2 · DIAGNOSTICANDO\nMuestra comprension completa:\nque se construye · objetivo · valor · alcance"]
+    R_COMP["PO aprueba la comprension\nHabilita inicio de elicitacion"]
+  end
+
+  subgraph GRAFO["LangGraph — Grafo 0 Diagnostico"]
+    direction TB
+
+    LEE["Leer payload del evento:\ntituloIdea + descripcionIdea\nPersistir como contexto base\nvia MCP Tool Contexto"]
+
+    subgraph FASE0["Fase 0 — Diagnostico de idea"]
+      ANALIZA["Orquestador analiza la idea cruda:\n· Vacios de informacion: que falta para poder estimar\n· Supuestos implicitos: lo que se asume sin decirlo\n· Posibles contradicciones: inconsistencias internas\n· Alcance ambiguo: feature vs epico vs tarea"]
+      PERSIST_D["Persistir diagnostico via MCP\nTool Sesion { tipo: SE_DIAG }\nTool InterruptHITL { tipo: DIAGNOSTICO_REVISION }"]
+      INT_DIAG[["interrupt PO — revision diagnostico\nGrafo escribe InterruptHITL { tipo: DIAGNOSTICO_REVISION, estado: PENDIENTE }\nMCP emite SSE interrupt_activo al portal\nPortal muestra diagnostico en S2\nPO responde via POST /features/{fid}/hitl/responder\nAPI marca interrupt RESPONDIDO\nAPI publica REANUDAR_GRAFO via cola\nGrafo lee respuesta via MCP Tool InterruptHITL"]]
+      TIENE_CORR{"PO envio\ncorrecciones?"}
+      APLICA_CORR["Orquestador incorpora correcciones\nactualiza diagnostico via MCP Tool Sesion"]
+    end
+
+    subgraph FASE1["Fase 1 — Comprension y validacion"]
+      ELABORA["Orquestador elabora comprension completa\na partir del diagnostico confirmado:\n· Que se quiere construir (descripcion tecnica)\n· Objetivo de negocio (por que existe esta feature)\n· Valor que entrega (para quien y como)\n· Alcance definitivo (que incluye y que excluye)\n· Dependencias conocidas (sistemas, equipos, datos)"]
+      PERSIST_C["Persistir comprension via MCP\nTool Sesion { tipo: SE_COMP }\nTool InterruptHITL { tipo: COMPRENSION_REVISION }"]
+      INT_COMP[["interrupt PO — aprobacion comprension\nGrafo escribe InterruptHITL { tipo: COMPRENSION_REVISION, estado: PENDIENTE }\nMCP emite SSE interrupt_activo al portal\nPortal muestra comprension en S2\nPO aprueba o corrige via POST /features/{fid}/hitl/responder\nAPI marca interrupt RESPONDIDO\nAPI publica REANUDAR_GRAFO via cola"]]
+      TIENE_CORR_C{"PO envio\ncorrecciones?"}
+      APLICA_CORR_C["Orquestador incorpora correcciones\nactualiza comprension via MCP Tool Sesion"]
+      PATCH_ELIC["Grafo senaliza API:\nPATCH estado Feature a ELICITANDO\nvia cola interna con service token"]
+    end
+
+    FIN(["Grafo 0 completo\nControl cede a Grafo 1 — Elicitacion\nContexto { DIAGNOSTICO + COMPRENSION } disponible en MCP"])
+
+    LEE --> ANALIZA
+    ANALIZA --> PERSIST_D --> INT_DIAG --> TIENE_CORR
+    TIENE_CORR -->|"si"| APLICA_CORR --> INT_DIAG
+    TIENE_CORR -->|"no — diagnostico confirmado"| ELABORA
+    ELABORA --> PERSIST_C --> INT_COMP --> TIENE_CORR_C
+    TIENE_CORR_C -->|"si"| APLICA_CORR_C --> INT_COMP
+    TIENE_CORR_C -->|"no — comprension aprobada"| PATCH_ELIC --> FIN
+  end
+
+  subgraph MCP_S["MCP — memoria gobernada"]
+    TC["Tool Contexto\nleer payload idea inicial\npersistir contexto base"]
+    TSE["Tool Sesion\nescribir SE_DIAG (diagnostico)\nescribir SE_COMP (comprension)"]
+    TINT["Tool InterruptHITL\nescribir / leer / marcar respondido\ninterrupts HITL del grafo"]
+    G["Gobierno\nACL · auditoria · versionado"]
+  end
+
+  subgraph API_S["API backend + Cola"]
+    API["REST dominio\nPATCH estadoFlujo"]
+    COLA["Cola de eventos\nCelery / Redis\nREANUDAR_GRAFO\nPATCH_ESTADO_INTERNO"]
+  end
+
+  PG[("PostgreSQL")]
+
+  ENTRA -.->|"dispara grafo con payload"| LEE
+  ENTRA -->|"PATCH DIAGNOSTICANDO"| API
+  API --> PG
+
+  PERSIST_D --> TSE
+  PERSIST_D --> TINT
+  INT_DIAG -.->|"lee / marca respondido"| TINT
+  PERSIST_C --> TSE
+  PERSIST_C --> TINT
+  INT_COMP -.->|"lee / marca respondido"| TINT
+  LEE --> TC
+  PATCH_ELIC --> COLA
+  COLA -->|"PATCH ELICITANDO"| API
+
+  TSE & TC & TINT --> G --> PG
+
+  P_DIAG <-->|"SSE notifica — PO ve diagnostico"| INT_DIAG
+  R_DIAG -->|"POST /hitl/responder"| INT_DIAG
+  P_COMP <-->|"SSE notifica — PO ve comprension"| INT_COMP
+  R_COMP -->|"POST /hitl/responder"| INT_COMP
+
+  style FASE0 fill:#fef9e7,stroke:#856404
+  style FASE1 fill:#e8f8f5,stroke:#1a7a4a
+  style INT_DIAG fill:#fff3cd,stroke:#856404
+  style INT_COMP fill:#fff3cd,stroke:#856404
+  style TIENE_CORR fill:#f0f4ff,stroke:#4a5568
+  style TIENE_CORR_C fill:#f0f4ff,stroke:#4a5568

@@ -1,0 +1,33 @@
+flowchart TD
+%% Diagrama de actividad: Grafo 1 — Elicitacion funcional
+%% Entrada: feature en estado ELICITANDO; DIAGNOSTICO y COMPRENSION ya disponibles en MCP (producidos por Grafo 0).
+%% El loop arranca directamente con los 7 workers — Fase 0/1 (diagnostico y comprension) pertenecen al Grafo 0.
+  START([Feature en estado ELICITANDO\nGrafo 0 ya completo\nDIAGNOSTICO + COMPRENSION en MCP])
+  TRIGGER[API dispara Grafo 1 via cola de eventos]
+
+  LEE_CTX[Orquestador lee contexto via MCP:\nDIAGNOSTICO + COMPRENSION del Grafo 0\ny sesiones previas si las hay]
+
+  DELEGAR["Orquestador despacha 7 workers en paralelo\nFuncional · UX · Datos · Impacto\nLegal · PO · Contexto\nCada worker lee contexto acumulado via MCP"]
+  APORTES[Cada worker genera aportes desde su perspectiva]
+  SINTESIS[Orquestador consolida los 7 aportes]
+
+  EVALUA["Sub Critico evalua completitud\nsobre el contexto acumulado total\n(no solo la ultima ronda)"]
+  HAY_BRECHAS{Items abiertos?}
+
+  PREGUNTAS[Sub Critico genera preguntas dirigidas\nsolo a los items abiertos]
+  PERSIST_PREG[Persistir TandaPreguntas via MCP Tool Sesion]
+  INTERRUPT[["interrupt PO — tanda de preguntas\nMCP emite SSE interrupt_activo\nPortal S3 muestra tanda al PO"]]
+  RESPONDE[PO responde tanda\nvia POST /features/{fid}/hitl/responder]
+  PERSIST_RESP[Persistir RespuestaHumano via MCP Tool Sesion\nAPI publica REANUDAR_GRAFO via cola]
+
+  GI_DRAFT[Orquestador consolida GI borrador\nPersistir via MCP Tool GI { tipoArtefacto: GI_BORRADOR }]
+  LISTO[Sub Critico confirma completitud total\nOrquestador notifica elicitacion lista]
+  CONFIRM[PO confirma cierre en portal S4\nELICITACION_COMPLETADA]
+  PATCH[Portal PATCH ELICITACION_COMPLETADA + giArtefactoId via API]
+  GI_ESTADO[["Estado: GI_BORRADOR\n(auto-avance tras confirmar giArtefactoId)"]]
+  FIN([Feature en estado GI_BORRADOR\nGI borrador persistido en MCP])
+
+  START --> TRIGGER --> LEE_CTX --> DELEGAR
+  DELEGAR --> APORTES --> SINTESIS --> EVALUA --> HAY_BRECHAS
+  HAY_BRECHAS -->|si| PREGUNTAS --> PERSIST_PREG --> INTERRUPT --> RESPONDE --> PERSIST_RESP --> DELEGAR
+  HAY_BRECHAS -->|no| LISTO --> GI_DRAFT --> CONFIRM --> PATCH --> GI_ESTADO --> FIN

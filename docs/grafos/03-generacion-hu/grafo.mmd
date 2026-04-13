@@ -1,0 +1,95 @@
+%% Grafo 3: generacion de historias de usuario
+%% Entrada: GI final aprobada (REQ_TECNICOS_APROBADOS). HITL: PO. Salida: set de HU aprobadas.
+%% Dos interrupts: (1) aprobacion del plan, (2) revision iterativa del JSON de HU.
+flowchart TB
+
+  subgraph DISPARO["Disparo"]
+    GI_APR["GI final en estado\nREQ_TECNICOS_APROBADOS"]
+    BTN["PO pulsa boton en portal\nFront PATCH estado a GENERANDO_HU"]
+    GI_APR --> BTN
+  end
+
+  subgraph UI_PO["Portal — Product Owner"]
+    PANT_PLAN[Pantalla revision de plan]
+    PANT_HU[Pantalla revision de HU\nJSON interactivo con seleccion por historia]
+    APR_HU[Aprobar set final de HU]
+  end
+
+  subgraph GRAFO["LangGraph — generacion HU"]
+    direction TB
+
+    LEE["Leer GI final via MCP\n(componentes, ADRs, ACs)"]
+    PLAN_AGT["Sub Planificador\nDescompone GI en objetivos y componentes\nGenera plan estructurado de desarrollo"]
+    INT_PLAN[["interrupt PO — revisión de plan (interrupt 1)\nGrafo escribe InterruptHITL {\n  tipo: PLAN, grafo: GRAFO_3,\n  payloadPregunta: { planId, objetivos[], componentes[] }\n}\nSSE notifica portal → muestra plan al PO\nPO responde 'aprobado' o 'ajustar X' via POST /hitl/responder\nGrafoDispatcher publica REANUDAR_GRAFO\nGrafo lee respuesta via MCP Tool InterruptHITL:\n  — si aprobado: MCP actualiza PlanDesarrollo.aprobadoPor=PO, lanza workers\n  — si ajuste: Sub Planificador reescribe el plan"]]
+
+    subgraph WORKERS["Workers IA — ejecucion paralela por componente del plan"]
+      direction LR
+      W_BK["Sub Dev Backend\nEndpoints, logica de negocio\ncapa de datos, integraciones"]
+      W_FE["Sub Dev Frontend\nComponentes UI, navegacion\nestado, interacciones"]
+      W_QA["Sub QA\nEscenarios de prueba, casos borde\nCriterios de aceptacion en formato Gherkin\n(minimo 3 por HU: flujo exitoso + error + regla de negocio)"]
+      W_UX["Sub UX\nUsabilidad, accesibilidad\nestados de error y vacio"]
+      W_SEC["Sub Seguridad\nAutenticacion, autorizacion\nvalidaciones, cifrado"]
+      W_DO["Sub DevOps\nPipelines, configuracion infra\nmonitoreo, alertas"]
+      W_DAT["Sub Datos\nMigraciones, esquemas\nvalidacion, seeds"]
+    end
+
+    CRIT["Sub Critico\nVerifica cobertura total de la GI\nCada requisito tiene al menos una HU\nNo duplicados, formato HU correcto\nTodos los ACs son verificables\nCada HU tiene minimo 3 criterios Gherkin\n(flujo exitoso + error + regla de negocio)"]
+
+    GEN_JSON["Genera JSON de HU\ntitulo, como, quiero, para\ncriterios_aceptacion (Gherkin: Dado/Cuando/Entonces)\ncomponente, dependencias, estado: PENDIENTE_REVISION\nworkerResponsable: nombre del sub-agente (Sub Dev Backend / Sub Dev Frontend / etc.)"]
+
+    INT_HU[["interrupt PO — revisión JSON de HU (interrupt 2)\nGrafo escribe InterruptHITL {\n  tipo: REVISION_HU, grafo: GRAFO_3,\n  payloadPregunta: { huIds: [...], totalPendientes: N }\n}\nSSE notifica portal → muestra HUs al PO\nPO marca cada HU APROBADA o EN_ITERACION con comentario\n  via PATCH /historias/{hid} (API, no MCP)\nPortal llama POST /hitl/responder cuando termina la revisión\nGrafo lee estado de HUs via MCP Tool Plan y HU para saber cuáles re-generar"]]
+
+    DEC_HU{"HU en\nEN_ITERACION?"}
+
+    REFINA["Workers relevantes refinan\nsolo las HU marcadas\nusando comentario del PO"]
+
+    PERSIST_ITER["Persistir HU refinadas via MCP\nActualizar version y comentario"]
+
+    FIN([Set de HU listo para aprobacion final])
+  end
+
+  subgraph MCP_S["MCP unica memoria"]
+    TR[Tool leer GI final]
+    TP[Tool escribir y leer plan]
+    TH[Tool escribir y leer HU JSON]
+    TM[Tools contexto sesion]
+    G[Gobierno]
+  end
+
+  subgraph API_S["API backend"]
+    API[REST dominio estados]
+  end
+
+  PG[(PostgreSQL)]
+
+  BTN -->|PATCH| API
+  API --> PG
+  BTN -.->|dispara grafo| LEE
+
+  LEE --> TR --> G --> PG
+  LEE --> PLAN_AGT
+  PLAN_AGT --> TP
+  PLAN_AGT --> INT_PLAN
+
+  PANT_PLAN <-->|HITL revision plan| INT_PLAN
+  INT_PLAN -->|PO aprueba plan| WORKERS
+  INT_PLAN -->|PO ajusta plan| PLAN_AGT
+
+  WORKERS --> W_BK & W_FE & W_QA & W_UX & W_SEC & W_DO & W_DAT
+  W_BK & W_FE & W_QA & W_UX & W_SEC & W_DO & W_DAT --> CRIT
+  CRIT -->|brechas de cobertura| WORKERS
+  CRIT -->|cobertura completa| GEN_JSON
+
+  GEN_JSON --> TH
+  GEN_JSON --> INT_HU
+
+  PANT_HU <-->|HITL revision HU\nPO marca aprobada o en iteracion con comentario| INT_HU
+  INT_HU --> DEC_HU
+  DEC_HU -->|si — hay HU marcadas| REFINA --> PERSIST_ITER --> INT_HU
+  DEC_HU -->|no — todo aprobado| FIN
+
+  FIN --> APR_HU
+  APR_HU -->|PATCH HU_APROBADAS| API
+  API <-->|CRUD| PG
+
+  TP & TH & TM --> G

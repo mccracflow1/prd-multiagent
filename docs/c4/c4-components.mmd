@@ -1,0 +1,242 @@
+%% C4 Componentes: roster completo de subagentes por grafo.
+%% Grafo 0: Orquestador unico — diagnostico y comprension de la idea (sin workers paralelos).
+%% Grafo 1 (Elicitacion): 7 workers + Sub Critico. Arranca tras Grafo 0 completo.
+%% Grafo 2 (Def Tecnica): 8 workers + Sub Critico. GI_FINAL_PENDIENTE via cola (no humano).
+%% Grafo 3 (Generacion HU): Sub Planificador (secuencial) + 7 workers + Sub Critico.
+%% Grafo 4 (Generacion PRD): 7 workers + Sub Consistencia (paralelo) + Sub Critico + Sub Redactor.
+%% Roles IA se repiten entre fases pero tienen prompts y comportamientos distintos.
+%% Interrupts HITL: el MCP emite SSE al portal; portal llama POST /hitl/responder; API publica REANUDAR_GRAFO via cola.
+flowchart TB
+
+  subgraph PORTAL["Portal web"]
+    direction TB
+    subgraph ROL_PO["Vistas PO"]
+      IDEA[Registrar idea de feature]
+      DIAG_UI[Pantalla S2 — ver diagnostico y comprension HITL]
+      ELIC_UI[Pantalla S3 — sesion elicitacion HITL]
+      CIERRE_PO[S4 — confirmar cierre de elicitacion]
+      GEN_HU_BTN[S7 — solicitar generacion de HU]
+      HU_UI[S8 — revision plan y JSON de HU — HITL]
+      APR_HU_BTN[S8 — aprobar set final de HU]
+    end
+    subgraph ROL_LT["Vistas LT"]
+      VER_GI[Ver GI en borrador]
+      INICIO_TEC[S5 — iniciar definicion tecnica]
+      TEC_UI[S5 — sesion tecnica HITL]
+      APR_GI[S6 — revisar GI Final + DSR checklist]
+      HU_LIST[S9 — ver lista de HU aprobadas\nseleccionar HUs para PRD]
+      GEN_PRD_BTN[S9 — generar PRD para batch seleccionado]
+      PRD_UI[S10 — revision PRD Markdown — HITL]
+      APR_PRD_BTN[S10 — aprobar PRD]
+      CERRAR_PRD_BTN[S11 — marcar feature lista para desarrollo]
+    end
+    subgraph COMUN["Vistas comunes"]
+      CRUD_UI[S0 — listados y edicion de dominio]
+    end
+  end
+
+  subgraph GRAFO0["Grafo 0 — Diagnostico y Comprension  |  Estado: DIAGNOSTICANDO"]
+    direction TB
+    D_START([Recibe payload idea de feature])
+    D_ORQ["Orquestador Grafo 0\n— unico actor, sin workers paralelos —\nLee idea (titulo + descripcion) via MCP\nEscribe SE_DIAG y SE_COMP en MCP\nSenaliza PATCH ELICITANDO via cola interna"]
+    D_INT_DIAG[["interrupt PO — confirmar diagnostico\n(SSE → portal S2 → POST /hitl/responder)"]]
+    D_INT_COMP[["interrupt PO — aprobar comprension\n(SSE → portal S2 → POST /hitl/responder)"]]
+    D_FIN([DIAGNOSTICO + COMPRENSION en MCP\nControl cede a Grafo 1])
+    D_START --> D_ORQ
+    D_ORQ --> D_INT_DIAG
+    D_INT_DIAG -->|"PO corrige"| D_ORQ
+    D_INT_DIAG -->|"PO confirma"| D_INT_COMP
+    D_INT_COMP -->|"PO corrige"| D_ORQ
+    D_INT_COMP -->|"PO aprueba"| D_FIN
+  end
+
+  subgraph GRAFO1["Grafo 1 — Elicitacion funcional  |  Estado: ELICITANDO"]
+    direction TB
+    E_START([Recibe featureId — DIAGNOSTICO + COMPRENSION ya en MCP])
+    E_ORQ["Orquestador elicitacion\nLee DIAGNOSTICO + COMPRENSION de MCP\nCoordina flujo, sintesis, preguntas\ngestiona interrupts del PO via SSE"]
+    E_SYN[Sintesis funcional]
+    E_INT[[interrupt PO humano\nSSE → portal S3 → POST /hitl/responder\nAPI publica REANUDAR_GRAFO via cola]]
+    E_FIN([GI refinada lista])
+    E_START --> E_ORQ
+
+    subgraph E_SUBS["Workers IA — ejecucion paralela"]
+      direction LR
+      E_FUN["Sub Funcional\nReglas negocio, casos de uso\ncriterios aceptacion, ambiguedades"]
+      E_UX["Sub UX\nFlujos pantallas, estados\ninteracciones, accesibilidad"]
+      E_DATOS["Sub Datos\nEntidades, ownership del dato\nciclo de vida, que se almacena"]
+      E_IMP["Sub Impacto\nFeatures y modulos afectados\nsuperficie de regresion funcional"]
+      E_LEG["Sub Legal\nPrivacidad, consentimiento\nretencion, auditoria, regulaciones"]
+      E_PO["Sub PO\nCoherencia vision producto\nprioridad, MVP, alcance"]
+      E_CTX["Sub Contexto\nDependencias externas, integraciones\nflujos extremo a extremo, casos borde"]
+    end
+
+    E_CRIT["Sub Critico\nEvalua completitud tras cada ronda\nlista items cerrados vs abiertos\nbloquea cierre mientras haya items abiertos"]
+
+    E_ORQ --> E_FUN & E_UX & E_DATOS & E_IMP & E_LEG & E_PO & E_CTX
+    E_FUN & E_UX & E_DATOS & E_IMP & E_LEG & E_PO & E_CTX --> E_SYN
+    E_SYN --> E_CRIT
+    E_CRIT -->|items abiertos: genera preguntas| E_INT
+    E_INT -->|respuesta PO| E_ORQ
+    E_CRIT -->|todo cerrado| E_FIN
+  end
+
+  subgraph GRAFO2["Grafo 2 — Definicion requerimientos tecnicos"]
+    direction TB
+    T_START([Lee GI borrador via MCP])
+    T_ORQ["Orquestador def tecnica\nCoordin analisis tecnico, sintesis\nconsolida GI Final con NFRs numericos\ncomponentes techs y ADRs\ngestiona interrupts del LT via SSE\nSenaliza GI_FINAL_PENDIENTE via cola interna"]
+    T_SYN[Sintesis tecnica]
+    T_INT[[interrupt LT humano\nSSE → portal S5 → POST /hitl/responder\nAPI publica REANUDAR_GRAFO via cola]]
+    T_CONS[Consolidar GI Final: componentes\nNFRs con valores numericos\ntecnologias y ADRs]
+    T_REV[[revision GI final — interrupt LT\nSSE → portal S6 → POST /hitl/responder]]
+    T_FIN([GI final lista])
+    T_START --> T_ORQ
+
+    subgraph T_SUBS["Workers IA — ejecucion paralela"]
+      direction LR
+      T_ARQ["Sub Arquitecto\nComponentes, patrones, tecnologias\nADRs con tradeoffs explicitos"]
+      T_FUN["Sub Funcional\nNo contradecir reglas negocio\nvalidar cobertura de ACs"]
+      T_DATOS["Sub Datos\nEsquema, migraciones\ncompatibilidad, indices, queries"]
+      T_INTEG["Sub Integraciones\nContratos API y eventos\nesquemas mensajes, retrocompat"]
+      T_PERF["Sub Performance\nCarga, cache, queries lentos\ncuellos de botella"]
+      T_DEVOPS["Sub DevOps\nDeploy, infra, escalabilidad\nvars entorno, rollback"]
+      T_RIESG["Sub Riesgos\nSeguridad, modos de fallo\ntestabilidad, observabilidad"]
+      T_DEUDA["Sub Deuda\nRecortes diseno, refactoring pendiente\nurgencia deuda introducida"]
+    end
+
+    T_CRIT["Sub Critico\nCompletitud del GI borrador\ncada componente justificado, ADRs con tradeoffs\nsin interfaces indefinidas ni TBD sin owner"]
+
+    T_ORQ --> T_ARQ & T_FUN & T_DATOS & T_INTEG & T_PERF & T_DEVOPS & T_RIESG & T_DEUDA
+    T_ARQ & T_FUN & T_DATOS & T_INTEG & T_PERF & T_DEVOPS & T_RIESG & T_DEUDA --> T_SYN
+    T_SYN --> T_CRIT
+    T_CRIT -->|items abiertos: genera preguntas| T_INT
+    T_INT -->|respuesta LT| T_ORQ
+    T_CRIT -->|todo cerrado| T_CONS --> T_REV
+    T_REV -->|ajustes| T_ORQ
+    T_REV -->|conforme| T_FIN
+  end
+
+  subgraph GRAFO3["Grafo 3 — Generacion de Historias de Usuario"]
+    direction TB
+    H_START([Lee GI final via MCP])
+    H_ORQ["Orquestador generacion HU\nCoordin plan, generacion, iteracion\ngestiona interrupts del PO"]
+    H_INT_PLAN[[interrupt PO — revision plan\nSSE → portal S8 → POST /hitl/responder]]
+    H_INT_HU[[interrupt PO — revision JSON de HU\nSSE → portal S8 → POST /hitl/responder]]
+    H_FIN([Set de HU listo para aprobacion])
+    H_START --> H_ORQ
+
+    H_PLAN["Sub Planificador (secuencial)\nDescompone GI en objetivos y componentes\nGenera plan estructurado de desarrollo\nBase para la generacion de HU"]
+
+    subgraph H_SUBS["Workers IA — ejecucion paralela por componente del plan"]
+      direction LR
+      H_BK["Sub Dev Backend\nEndpoints, logica de negocio\ncapa de datos, integraciones"]
+      H_FE["Sub Dev Frontend\nComponentes UI, navegacion\nestado, interacciones de usuario"]
+      H_QA["Sub QA\nEscenarios de prueba, casos borde\ncriterios de aceptacion verificables"]
+      H_UX["Sub UX\nUsabilidad, accesibilidad\nestados de error, carga y vacio"]
+      H_SEC["Sub Seguridad\nAutenticacion, autorizacion\nvalidaciones de seguridad, cifrado"]
+      H_DO["Sub DevOps\nPipelines, configuracion infra\nmonitoreo y alertas"]
+      H_DAT["Sub Datos\nMigraciones, esquemas\nvalidacion de datos, seeds"]
+    end
+
+    H_CRIT["Sub Critico\nCobertura total de la GI en el set de HU\ncada requisito tiene al menos una HU\nno duplicados, formato correcto, ACs verificables"]
+
+    H_ORQ --> H_PLAN
+    H_PLAN --> H_INT_PLAN
+    H_INT_PLAN -->|plan aprobado| H_BK & H_FE & H_QA & H_UX & H_SEC & H_DO & H_DAT
+    H_INT_PLAN -->|ajustes| H_PLAN
+    H_BK & H_FE & H_QA & H_UX & H_SEC & H_DO & H_DAT --> H_CRIT
+    H_CRIT -->|brechas de cobertura| H_BK & H_FE & H_QA & H_UX & H_SEC & H_DO & H_DAT
+    H_CRIT -->|cobertura completa| H_INT_HU
+    H_INT_HU -->|HU en iteracion con comentario PO| H_BK & H_FE & H_QA & H_UX & H_SEC & H_DO & H_DAT
+    H_INT_HU -->|todo aprobado| H_FIN
+  end
+
+  subgraph GRAFO4["Grafo 4 — Generacion de PRD (invocable N veces por feature)"]
+    direction TB
+    P_START([Recibe HU IDs seleccionadas por LT])
+    P_ORQ["Orquestador PRD\nCoordin secciones, iteracion\ngestiona interrupt del LT"]
+    P_INT[[interrupt LT — revision PRD Markdown\nSSE → portal S10 → POST /hitl/responder\nAPI publica REANUDAR_GRAFO via cola]]
+    P_FIN([PRD listo y guardado en MCP])
+    P_START --> P_ORQ
+
+    subgraph P_SUBS["Workers IA — generan secciones del PRD en paralelo"]
+      direction LR
+      P_ARQ["Sub Arquitecto\nConsistencia arquitectural\nPuntos de integracion y dependencias"]
+      P_BK["Sub Backend\nSpec de API y schemas\nLogica de negocio y errores"]
+      P_FE["Sub Frontend\nSpec de componentes y flujos\nGestion de estado e interacciones"]
+      P_QA["Sub QA\nCriterios de aceptacion por HU\nEscenarios de prueba y DoD"]
+      P_UX["Sub UX\nFlujos de usuario detallados\nEstados UI, wireframe descriptions"]
+      P_DAT["Sub Datos\nCambios de esquema y migraciones\nValidaciones y restricciones"]
+      P_SEC["Sub Seguridad\nReglas de authn y authz\nValidaciones de entrada, datos sensibles"]
+    end
+
+    P_CONS["Sub Consistencia (paralelo con workers)\nLee TODOS los PRDs existentes del feature\nLee TODAS las HUs del feature\nDetecta duplicaciones, contradicciones, solapamientos\nProduce mapa de conflictos con referencias"]
+
+    P_CRIT["Sub Critico\nImplementabilidad: cero TBD\ncero ambiguedades, cero interfaces sin definir\nConflictos del mapa todos resueltos o excluidos"]
+
+    P_REDR["Sub Redactor (secuencial — paso final)\nRevisa y reescribe el PRD completo\nCoherencia, estructura, lenguaje preciso\nMarkdown bien formateado, terminologia uniforme"]
+
+    P_ORQ --> P_ARQ & P_BK & P_FE & P_QA & P_UX & P_DAT & P_SEC & P_CONS
+    P_ARQ & P_BK & P_FE & P_QA & P_UX & P_DAT & P_SEC & P_CONS --> P_CRIT
+    P_CRIT -->|secciones ambiguas o conflictos sin resolver| P_ARQ & P_BK & P_FE & P_QA & P_UX & P_DAT & P_SEC & P_CONS
+    P_CRIT -->|implementabilidad confirmada| P_REDR
+    P_REDR --> P_INT
+    P_INT -->|LT aprueba| P_FIN
+    P_INT -->|revision puntual o reconstruir| P_ORQ
+  end
+
+  subgraph BACKEND["API backend"]
+    API[REST/GraphQL + ORM]
+    COLA_API["Cola de eventos (Celery/Redis)\nREANUDAR_GRAFO\nPATCH_ESTADO_INTERNO\ndisparo de grafos"]
+    HITL_ROUTER["Router HITL\nGET /hitl/activo\nPOST /hitl/responder"]
+    API --- COLA_API
+    API --- HITL_ROUTER
+  end
+
+  subgraph MCP_SRV["Servidor MCP — unica memoria agentes"]
+    MCP_TOOLS[Tools: contexto proyecto\nGI borrador y GI final con NFRs\nADRs · sesion elicitacion (SE_DIAG SE_COMP)\nplan desarrollo · HU JSON con CriterioGherkin\nPRD Markdown · InterruptHITL]
+    MCP_SSE["SSE endpoint\nEmite interrupt_activo al portal\ncuando un grafo escribe un InterruptHITL"]
+    MCP_GOB[Gobierno: ACL auditoria versionado]
+    MCP_TOOLS --- MCP_SSE
+    MCP_TOOLS --> MCP_GOB
+  end
+
+  PG[(PostgreSQL)]
+  LLM{{Proveedor LLM}}
+
+  IDEA --> E_START
+  ELIC_UI <-->|HITL| E_INT
+  CIERRE_PO -->|PATCH estado| API
+
+  INICIO_TEC -->|PATCH transicion| API
+  API -.->|dispara grafo| T_START
+  TEC_UI <-->|HITL| T_INT
+  TEC_UI <-->|revision| T_REV
+  T_FIN --> APR_GI
+  APR_GI -->|PATCH GI final y estado| API
+
+  GEN_HU_BTN -->|PATCH estado GENERANDO_HU| API
+  API -.->|dispara grafo| H_START
+  HU_UI <-->|HITL plan| H_INT_PLAN
+  HU_UI <-->|HITL HU JSON| H_INT_HU
+  H_FIN --> APR_HU_BTN
+  APR_HU_BTN -->|PATCH HU_APROBADAS| API
+
+  GEN_PRD_BTN -.->|dispara grafo con HU IDs| P_START
+  PRD_UI <-->|HITL revision Markdown| P_INT
+  P_FIN --> APR_PRD_BTN
+  APR_PRD_BTN -->|PATCH PRD aprobado + HUs a CON_PRD| API
+  CERRAR_PRD_BTN -->|PATCH LISTA_PARA_DESARROLLO| API
+
+  CRUD_UI <-->|CRUD dominio| API
+  API <-->|SQL| PG
+
+  E_ORQ & E_FUN & E_UX & E_DATOS & E_IMP & E_LEG & E_PO & E_CTX & E_CRIT --> MCP_TOOLS
+  T_ORQ & T_ARQ & T_FUN & T_DATOS & T_INTEG & T_PERF & T_DEVOPS & T_RIESG & T_DEUDA & T_CRIT --> MCP_TOOLS
+  H_ORQ & H_PLAN & H_BK & H_FE & H_QA & H_UX & H_SEC & H_DO & H_DAT & H_CRIT --> MCP_TOOLS
+  P_ORQ & P_ARQ & P_BK & P_FE & P_QA & P_UX & P_DAT & P_SEC & P_CONS & P_CRIT & P_REDR --> MCP_TOOLS
+  MCP_TOOLS --> MCP_GOB --> PG
+
+  E_ORQ & E_FUN & E_UX & E_DATOS & E_IMP & E_LEG & E_PO & E_CTX & E_CRIT --> LLM
+  T_ORQ & T_ARQ & T_FUN & T_DATOS & T_INTEG & T_PERF & T_DEVOPS & T_RIESG & T_DEUDA & T_CRIT --> LLM
+  H_ORQ & H_PLAN & H_BK & H_FE & H_QA & H_UX & H_SEC & H_DO & H_DAT & H_CRIT --> LLM
+  P_ORQ & P_ARQ & P_BK & P_FE & P_QA & P_UX & P_DAT & P_SEC & P_CONS & P_CRIT & P_REDR --> LLM

@@ -1,0 +1,206 @@
+%% Flujo global end-to-end: desde gestion de proyectos hasta LISTA_PARA_DESARROLLO
+%% Cubre gestion de proyectos/features, Grafo 0 + 4 fases y el visor de artefactos final.
+%% Dos canales separados: Canal Aplicacion (Portal -> API -> PostgreSQL)
+%%                         Canal Agente   (LangGraph -> MCP -> PostgreSQL)
+%% GI_FINAL_PENDIENTE: transicion disparada por el grafo via cola interna (no por humano).
+flowchart LR
+
+  %% ── GESTION DE PROYECTOS Y FEATURES ─────────────────────────────────────
+  subgraph GESTION["Gestion de Proyectos y Features"]
+    G0([Usuario accede\nal portal])
+    G1{"Proyecto\nexistente?"}
+    G2["Crear proyecto\nPOST /proyectos"]
+    G3["Seleccionar proyecto\nGET /proyectos/{pid}/features"]
+    G4{"Feature\nexistente\npara continuar?"}
+    G5["Abrir feature activa\nretoma en estado actual"]
+    G6["Agregar nueva feature\nPOST /proyectos/{pid}/features"]
+  end
+
+  %% ── ENTRADA ──────────────────────────────────────────────────────────────
+  subgraph ENTRADA["Entrada"]
+    E0([PO registra\nidea de feature])
+    E1[["Estado: BORRADOR"]]
+  end
+
+  %% ── GRAFO 0 — DIAGNOSTICO Y COMPRENSION ─────────────────────────────────
+  subgraph GRAFO0["Grafo 0 — Diagnostico y Comprension  |  HITL: PO  |  Estado: DIAGNOSTICANDO"]
+    D_trigger["Portal PATCH DIAGNOSTICANDO\n→ API Backend\nAPI dispara Grafo 0 via cola"]
+    D_estado[["Estado: DIAGNOSTICANDO"]]
+    D_fase0["Fase 0 — Diagnostico:\nOrquestador analiza idea cruda\nvacios · supuestos · contradicciones\nPersiste SE_DIAG en MCP"]
+    D_hitl0{{"HITL — PO\nConfirma o corrige\ndiagnostico\nSSE interrupt"}}
+    D_fase1["Fase 1 — Comprension:\nOrquestador elabora comprension completa\nobjetivo · valor · alcance · dependencias\nPersiste SE_COMP en MCP"]
+    D_hitl1{{"HITL — PO\nAprueba comprension\nde la feature\nSSE interrupt ⏸"}}
+    D_cola["Grafo 0 senaliza via cola interna:\nPATCH estado a ELICITANDO\nservice token — no HTTP directo"]
+    D_trigger --> D_estado --> D_fase0 --> D_hitl0
+    D_hitl0 -->|"correccion"| D_fase0
+    D_hitl0 -->|"diagnostico confirmado"| D_fase1 --> D_hitl1
+    D_hitl1 -->|"comprension aprobada"| D_cola
+  end
+
+  %% ── GRAFO 1 — ELICITACION ────────────────────────────────────────────────
+  subgraph GRAFO1["Grafo 1 — Elicitacion funcional  |  HITL: PO  |  Estado: ELICITANDO"]
+    F1_trigger["API dispara Grafo 1 via cola\nGrafo lee DIAGNOSTICO + COMPRENSION de MCP"]
+    F1_estado[["Estado: ELICITANDO"]]
+    F1_grafo["LangGraph:\n7 workers en paralelo\nSub Critico tras cada ronda"]
+    F1_hitl{{"HITL — PO\nResponde tandas de preguntas\nSSE interrupt por ronda"}}
+    F1_cierre["Sub Critico confirma completitud\nPO confirma cierre en S4"]
+    F1_patch["Portal PATCH ELICITACION_COMPLETADA\n+ giArtefactoId → API Backend"]
+    F1_estado1[["Estado: ELICITACION_COMPLETADA"]]
+    F1_gi["GI borrador persistido en MCP\nTool GI { tipoArtefacto: GI_BORRADOR }"]
+    F1_estado2[["Estado: GI_BORRADOR\n(auto-avance tras giArtefactoId)"]]
+  end
+
+  %% ── GRAFO 2 — DEFINICION TECNICA ─────────────────────────────────────────
+  subgraph GRAFO2["Grafo 2 — Definicion Tecnica  |  HITL: LT  |  Estado: DEFINIENDO_REQ_TECNICOS"]
+    F2_trigger["LT inicia fase\nPortal PATCH DEFINIENDO_REQ_TECNICOS\n→ API Backend\nAPI dispara Grafo 2 via cola"]
+    F2_grafo["LangGraph:\n8 workers en paralelo\nSub Critico tras cada ronda\nlee GI borrador via MCP"]
+    F2_hitl{{"HITL — LT\nResponde preguntas tecnicas\nSSE interrupt por ronda"}}
+    F2_consolida["Agentes consolidan:\nGI Final · NFRs con valores numericos\nComponenteTecnico · ADR\n→ MCP Tool GI { tipoArtefacto: GI_FINAL }"]
+    F2_cola["Grafo 2 senaliza via cola interna:\nPATCH GI_FINAL_PENDIENTE\n⚠ NO lo hace un humano"]
+    F2_estado1[["Estado: GI_FINAL_PENDIENTE"]]
+    F2_revision{{"HITL — LT\nRevisa GI Final en S6\nSSE interrupt"}}
+    F2_dsr{{"DSR — Definition of Spec Ready\n6 items bloqueantes\nportal valida via PATCH\nHTTP 422 si falla alguno"}}
+    F2_dsr_fail["Portal bloquea:\nitem DSR fallido identificado\nLT corrige y reintenta"]
+    F2_patch["LT aprueba DSR\nPortal PATCH REQ_TECNICOS_APROBADOS\n+ dsr_checklist completo → API Backend"]
+    F2_estado2[["Estado: REQ_TECNICOS_APROBADOS"]]
+    F2_trigger --> F2_grafo
+    F2_grafo --> F2_hitl
+    F2_hitl -->|"nueva ronda"| F2_grafo
+    F2_hitl -->|"brechas cerradas"| F2_consolida
+    F2_consolida --> F2_cola --> F2_estado1
+    F2_estado1 --> F2_revision
+    F2_revision -->|"solicita ajustes"| F2_grafo
+    F2_revision -->|"conforme"| F2_dsr
+    F2_dsr -->|"DSR aprobado"| F2_patch --> F2_estado2
+    F2_dsr -->|"item falla"| F2_dsr_fail -->|"LT corrige y reintenta"| F2_dsr
+  end
+
+  %% ── GRAFO 3 — GENERACION HU ──────────────────────────────────────────────
+  subgraph GRAFO3["Grafo 3 — Generacion HU  |  HITL: PO  |  Estado: GENERANDO_HU"]
+    F3_trigger["PO pulsa boton en S7\nPortal PATCH GENERANDO_HU\n→ API Backend\nAPI dispara Grafo 3 via cola"]
+    F3_planificador["Sub Planificador (secuencial)\nDescompone GI Final en plan de desarrollo"]
+    F3_plan_hitl{{"HITL — PO\nRevisa y aprueba PlanDesarrollo\nSSE interrupt"}}
+    F3_workers["7 workers en paralelo\nGeneran HistoriaUsuario[] con Gherkin\npor componente del plan"]
+    F3_critico["Sub Critico\nValida cobertura total GI\ny ≥3 criterios Gherkin por HU"]
+    F3_hu_hitl{{"HITL — PO\nRevisa JSON de HU\nAprueba o marca EN_ITERACION\nSSE interrupt"}}
+    F3_patch["PO aprueba set final\nPortal PATCH HU_APROBADAS → API Backend"]
+    F3_estado[["Estado: HU_APROBADAS"]]
+    F3_trigger --> F3_planificador
+    F3_planificador --> F3_plan_hitl
+    F3_plan_hitl -->|"ajusta plan"| F3_planificador
+    F3_plan_hitl -->|"plan aprobado"| F3_workers
+    F3_workers --> F3_critico
+    F3_critico --> F3_hu_hitl
+    F3_hu_hitl -->|"itera HUs marcadas EN_ITERACION"| F3_workers
+    F3_hu_hitl -->|"todas APROBADAS"| F3_patch --> F3_estado
+  end
+
+  %% ── GRAFO 4 — GENERACION PRD (invocable N veces) ─────────────────────────
+  subgraph GRAFO4["Grafo 4 — Generacion PRD  |  HITL: LT  |  Invocable N veces  |  Estado: HU_APROBADAS"]
+    F4_trigger["LT selecciona 1+ HUs en S9\nPortal POST /prds/generar\n→ LangGraph Grafo 4 (no PATCH estado)"]
+    F4_workers["7 workers en paralelo\nGeneran secciones del PRD\nleen HUs + GI Final via MCP"]
+    F4_consistencia["Sub Consistencia (paralelo)\nDetecta cruces entre PRDs\nproduce mapa de conflictos"]
+    F4_critico["Sub Critico\nVerifica implementabilidad\ncero TBD, cero ambiguedad"]
+    F4_redactor["Sub Redactor (secuencial, ultimo)\nPaso final: Markdown coherente"]
+    F4_revision{{"HITL — LT\nRevisa PRD en S10\nSSE interrupt"}}
+    F4_aprueba["LT aprueba\nPRD guardado en MCP\nHUs cubiertas → CON_PRD"]
+    F4_loop(["Quedan HUs\nsin CON_PRD?"])
+    F4_trigger --> F4_workers
+    F4_trigger --> F4_consistencia
+    F4_workers --> F4_critico
+    F4_consistencia --> F4_critico
+    F4_critico --> F4_redactor
+    F4_redactor --> F4_revision
+    F4_revision -->|"revision puntual\no reconstruir"| F4_workers
+    F4_revision -->|"aprobado"| F4_aprueba
+    F4_aprueba --> F4_loop
+    F4_loop -->|"si — nuevo batch"| F4_trigger
+    F4_loop -->|"no — todas CON_PRD"| SALIDA_PATCH
+  end
+
+  %% ── SALIDA ───────────────────────────────────────────────────────────────
+  subgraph SALIDA["Salida"]
+    SALIDA_PATCH["LT hace PATCH manual\nLISTA_PARA_DESARROLLO\n→ API Backend\n(valida: todas HU.estado = CON_PRD)"]
+    SALIDA_FIN[["Estado: LISTA_PARA_DESARROLLO\nFeature lista para\nasignacion a desarrollo"]]
+  end
+
+  %% ── VISOR DE ARTEFACTOS ──────────────────────────────────────────────────
+  subgraph VISOR["Visor de Artefactos S12 (solo lectura)"]
+    V1["Ver GI Final con NFRs\nGET /features/{fid}/gi"]
+    V2["Ver HUs agrupadas por componente\nGET /features/{fid}/historias"]
+    V3["Ver PRDs con HUs cubiertas\nGET /features/{fid}/prds"]
+    V4["Navegar PRD ↔ HU\n(enlace bidireccional via huIdsJson)"]
+  end
+
+  %% ── CANAL APLICACION ─────────────────────────────────────────────────────
+  subgraph CANAL_APP["Canal Aplicacion  (Portal → API Backend → PostgreSQL)"]
+    APP_API["API Backend\n+ Cola eventos (Celery/Redis)"]
+    APP_PG[("PostgreSQL\n(dominio)")]
+    APP_API --> APP_PG
+  end
+
+  %% ── CANAL AGENTE ─────────────────────────────────────────────────────────
+  subgraph CANAL_AGENTE["Canal Agente  (LangGraph → MCP Server → PostgreSQL)"]
+    AG_MCP["MCP Server\n(memoria gobernada)\n+ SSE al portal para interrupts HITL"]
+    AG_PG[("PostgreSQL\n(memoria)")]
+    AG_MCP --> AG_PG
+  end
+
+  %% ── FLUJO PRINCIPAL ──────────────────────────────────────────────────────
+  G0 --> G1
+  G1 -->|"no"| G2
+  G1 -->|"si"| G3
+  G2 --> G3
+  G3 --> G4
+  G4 -->|"si — retomar"| G5
+  G4 -->|"no — nueva feature"| G6
+  G5 -.->|"retoma en estado actual"| E1
+  G6 --> E0
+  E0 --> E1
+  E1 --> D_trigger
+  D_cola -->|"PATCH ELICITANDO via cola"| F1_trigger
+  F1_trigger --> F1_estado --> F1_grafo
+  F1_grafo --> F1_hitl
+  F1_hitl -->|"nueva ronda"| F1_grafo
+  F1_hitl -->|"sesion cerrada"| F1_cierre
+  F1_cierre --> F1_patch
+  F1_patch --> F1_estado1
+  F1_estado1 --> F1_gi
+  F1_gi --> F1_estado2
+
+  F1_estado2 --> F2_trigger
+  F2_estado2 --> F3_trigger
+  F3_estado --> F4_trigger
+  SALIDA_PATCH --> SALIDA_FIN
+  SALIDA_FIN --> V1
+  V1 --> V2
+  V2 --> V3
+  V3 --> V4
+
+  %% ── ENLACES CANAL APLICACION ─────────────────────────────────────────────
+  G2 -.->|"POST proyecto"| APP_API
+  G6 -.->|"POST feature"| APP_API
+  G3 -.->|"GET features"| APP_API
+  D_trigger -.->|"PATCH DIAGNOSTICANDO"| APP_API
+  D_cola -.->|"PATCH ELICITANDO via cola"| APP_API
+  F1_patch -.->|"PATCH ELICITACION_COMPLETADA"| APP_API
+  F2_trigger -.->|"PATCH DEFINIENDO_REQ_TECNICOS"| APP_API
+  F2_cola -.->|"PATCH GI_FINAL_PENDIENTE via cola\n⚠ no humano"| APP_API
+  F2_patch -.->|"PATCH REQ_TECNICOS_APROBADOS\n+ dsr_checklist"| APP_API
+  F3_trigger -.->|"PATCH GENERANDO_HU"| APP_API
+  F3_patch -.->|"PATCH HU_APROBADAS"| APP_API
+  SALIDA_PATCH -.->|"PATCH LISTA_PARA_DESARROLLO"| APP_API
+
+  %% ── ENLACES CANAL AGENTE ─────────────────────────────────────────────────
+  D_fase0 -.->|"escribe SE_DIAG\nInterruptHITL DIAGNOSTICO_REVISION"| AG_MCP
+  D_fase1 -.->|"escribe SE_COMP\nInterruptHITL COMPRENSION_REVISION"| AG_MCP
+  F1_grafo -.->|"lee DIAGNOSTICO + COMPRENSION\nescribe TandaPreguntas RespuestaHumano\nGI borrador"| AG_MCP
+  F2_grafo -.->|"lee GI borrador\nescribe GI final NFRs\nComponenteTecnico ADR"| AG_MCP
+  F3_planificador -.->|"lee GI final\nescribe PlanDesarrollo"| AG_MCP
+  F3_workers -.->|"escribe HistoriaUsuario[]\ncon CriterioGherkin[]"| AG_MCP
+  F4_workers -.->|"lee HUs GI final PRDs"| AG_MCP
+  F4_consistencia -.->|"lee todos los PRDs del feature"| AG_MCP
+  F4_aprueba -.->|"escribe PRD Markdown aprobado\nactualiza HUs a CON_PRD"| AG_MCP
+  V1 -.->|"lee GI final via API"| APP_API
+  V2 -.->|"lee HUs via API"| APP_API
+  V3 -.->|"lee PRDs via API"| APP_API

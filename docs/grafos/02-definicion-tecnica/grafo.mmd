@@ -1,0 +1,82 @@
+%% Grafo 2: definicion de requerimientos tecnicos — 8 workers + Sub Critico
+%% Entrada: GI borrador tras cambio de estado. HITL: LT. Salida: GI final.
+flowchart TB
+  subgraph DISPARO["Disparo"]
+    GI_BOR["GI o feature en borrador\npost elicitacion"]
+    CAMBIO["LT cambia estado en portal\nAPI persiste transicion en BD"]
+    GI_BOR --> CAMBIO
+  end
+
+  subgraph UI_LT["Portal — Lider Tecnico"]
+    PANT[Pantalla sesion tecnica]
+    APR[Aprobar GI final y cerrar fase]
+  end
+
+  subgraph GRAFO["LangGraph — definicion req tecnicos"]
+    direction TB
+    LEE["Leer GI borrador via MCP"]
+    ORQ[Orquestador coordina rondas]
+    SYN[Sintesis tecnica]
+
+    subgraph WORKERS["Workers IA — ejecucion paralela"]
+      direction LR
+      ARQ["Sub Arquitecto\nComponentes, patrones, tecnologias\nADRs con tradeoffs\nNFRs con valores numericos\n(p95 latencia, uptime %, TPS, seguridad)"]
+      FUN["Sub Funcional\nNo contradecir reglas negocio\ncobertura de ACs"]
+      DAT["Sub Datos\nEsquema, migraciones\nindices, queries"]
+      INT["Sub Integraciones\nContratos API y eventos\nretrocompatibilidad"]
+      PER["Sub Performance\nCarga, cache\ncuellos de botella"]
+      DEV["Sub DevOps\nDeploy, infra, rollback\nvars entorno"]
+      RIE["Sub Riesgos\nSeguridad, modos de fallo\ntestabilidad, observabilidad"]
+      DEU["Sub Deuda\nRecortes de diseno\nrefactoring pendiente"]
+    end
+
+    CRIT["Sub Critico\nCompletitud del GI borrador\ncomponentes justificados, ADRs con tradeoffs\nsin TBD sin owner"]
+
+    PREG[Genera preguntas dirigidas\na items abiertos]
+
+    INT2[["interrupt LT — tanda de preguntas tecnicas\nGrafo escribe InterruptHITL { tipo: TANDA_PREGUNTAS, grafo: GRAFO_2 }\nSSE notifica portal y muestra preguntas al LT\nLT responde via POST /hitl/responder\nGrafoDispatcher publica REANUDAR_GRAFO\nGrafo lee respuesta via MCP Tool InterruptHITL"]]
+
+    CONS["Consolidar y persistir en MCP:\n— GI_FINAL con nfrs[], adrs[], componentesTecnicos[]\n— Publicar evento interno { tipo: GI_CONSOLIDADA }\n→ Worker de cola ejecuta PATCH /features/{fid}/estado\n   { estadoFlujo: GI_FINAL_PENDIENTE }\n   usando service token (no JWT de usuario)"]
+
+    REV[["interrupt LT — revision GI final\nGrafo escribe InterruptHITL { tipo: REVISION_GI, grafo: GRAFO_2 }\nLT revisa GI final en el portal\nLT responde conforme o solicita ajustes via POST /hitl/responder\nSi conforme: grafo valida DSR y avanza\nSi ajustes: grafo vuelve a ronda de workers"]]
+
+    LEE --> ORQ
+    ORQ --> ARQ & FUN & DAT & INT & PER & DEV & RIE & DEU
+    ARQ & FUN & DAT & INT & PER & DEV & RIE & DEU --> SYN
+    SYN --> CRIT
+    CRIT -->|items abiertos| PREG --> INT2
+    INT2 -->|respuesta LT| ORQ
+    CRIT -->|todo cerrado| CONS --> REV
+    REV -->|ajustes| ORQ
+    REV -->|conforme| FIN([GI final lista])
+  end
+
+  subgraph MCP_S["MCP unica memoria"]
+    TR[Tool leer GI]
+    TW[Tool escribir GI componentes ADRs NFRs]
+    TM[Tools contexto sesion]
+    TINT[Tool InterruptHITL\nescribir y leer interrupts HITL]
+    G[Gobierno]
+  end
+
+  subgraph API_S["API backend"]
+    API[REST dominio estados]
+  end
+
+  PG[(PostgreSQL)]
+
+  CAMBIO -->|PATCH| API
+  API --> PG
+  CAMBIO -.->|dispara grafo| LEE
+  LEE --> TR
+  GRAFO --> TM
+  CONS --> TW
+  INT2 -.-> TINT
+  REV -.-> TINT
+  TR & TW & TM & TINT --> G --> PG
+
+  PANT <-->|HITL preguntas| INT2
+  PANT <-->|HITL revision| REV
+  FIN --> APR
+  APR -->|PATCH GI final y estado| API
+  API <-->|CRUD| PG

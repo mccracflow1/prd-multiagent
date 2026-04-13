@@ -1,0 +1,3110 @@
+{
+  "configuration" : { },
+  "description" : "Plataforma de agentes IA con cinco grafos LangGraph para la especificacion completa de features: diagnostico y comprension de idea (Grafo 0), elicitacion funcional (Grafo 1), definicion tecnica (Grafo 2), generacion de HU (Grafo 3) y generacion de PRD (Grafo 4). Memoria de agentes gobernada via MCP. Interrupts HITL via SSE; reanudacion de grafos via cola Celery/Redis.",
+  "documentation" : { },
+  "id" : 1,
+  "lastModifiedDate" : "2026-04-13T20:33:23Z",
+  "model" : {
+    "people" : [ {
+      "description" : "Ingresa idea de feature. Confirma diagnostico y aprueba comprension (Grafo 0). Itera elicitacion funcional (Grafo 1) y revision de historias de usuario (Grafo 3) como human-in-the-loop.",
+      "id" : "1",
+      "name" : "Product Owner",
+      "properties" : {
+        "structurizr.dsl.identifier" : "po"
+      },
+      "relationships" : [ {
+        "description" : "Idea de feature, diagnostico HITL, elicitacion HITL, revision HU, transiciones de estado",
+        "destinationId" : "5",
+        "id" : "84",
+        "sourceId" : "1",
+        "tags" : "Relationship"
+      }, {
+        "description" : "HTTPS",
+        "destinationId" : "6",
+        "id" : "88",
+        "sourceId" : "1",
+        "tags" : "Relationship"
+      } ],
+      "tags" : "Element,Person"
+    }, {
+      "description" : "Itera definicion tecnica (Grafo 2) y revision de PRDs (Grafo 4) como human-in-the-loop. Aprueba GI final via DSR checklist. Aprueba PRDs y cierra feature.",
+      "id" : "2",
+      "name" : "Lider Tecnico",
+      "properties" : {
+        "structurizr.dsl.identifier" : "lt"
+      },
+      "relationships" : [ {
+        "description" : "Definicion tecnica HITL, revision PRD, aprobacion GI final (DSR), cierre de feature",
+        "destinationId" : "5",
+        "id" : "85",
+        "sourceId" : "2",
+        "tags" : "Relationship"
+      }, {
+        "description" : "HTTPS",
+        "destinationId" : "6",
+        "id" : "89",
+        "sourceId" : "2",
+        "tags" : "Relationship"
+      } ],
+      "tags" : "Element,Person"
+    }, {
+      "description" : "Desarrolla, despliega y opera la plataforma.",
+      "id" : "3",
+      "name" : "Equipo BPA",
+      "properties" : {
+        "structurizr.dsl.identifier" : "bpa"
+      },
+      "relationships" : [ {
+        "description" : "Desarrollo y operacion",
+        "destinationId" : "5",
+        "id" : "86",
+        "sourceId" : "3",
+        "tags" : "Relationship"
+      } ],
+      "tags" : "Element,Person"
+    } ],
+    "softwareSystems" : [ {
+      "description" : "Modelos de lenguaje consumidos por los cinco grafos LangGraph y sus subagentes.",
+      "documentation" : { },
+      "id" : "4",
+      "name" : "Proveedor LLM",
+      "properties" : {
+        "structurizr.dsl.identifier" : "llm"
+      },
+      "tags" : "Element,Software System,External"
+    }, {
+      "containers" : [ {
+        "components" : [ {
+          "description" : "Enrutamiento por rol (PO / LT), lazy-loading de modulos de feature, guards de autenticacion.",
+          "documentation" : { },
+          "id" : "7",
+          "name" : "AppModule + RouterModule",
+          "properties" : {
+            "structurizr.dsl.identifier" : "ui_router"
+          },
+          "tags" : "Element,Component",
+          "technology" : "Angular Module"
+        }, {
+          "description" : "CRUD de Proyecto y Feature. Tablero de estado de flujo. Boton de transicion de estado.",
+          "documentation" : { },
+          "id" : "8",
+          "name" : "Modulo Proyectos",
+          "properties" : {
+            "structurizr.dsl.identifier" : "ui_mod_proy"
+          },
+          "relationships" : [ {
+            "description" : "HTTP calls",
+            "destinationId" : "14",
+            "id" : "112",
+            "sourceId" : "8",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "Angular Feature Module"
+        }, {
+          "description" : "Pantalla S2: muestra diagnostico (Fase 0) y comprension (Fase 1) generados por Grafo 0. PO confirma o corrige cada uno via HITL.",
+          "documentation" : { },
+          "id" : "9",
+          "name" : "Modulo Diagnostico",
+          "properties" : {
+            "structurizr.dsl.identifier" : "ui_mod_diag"
+          },
+          "relationships" : [ {
+            "description" : "HTTP calls",
+            "destinationId" : "14",
+            "id" : "113",
+            "sourceId" : "9",
+            "tags" : "Relationship"
+          }, {
+            "description" : "recibe SSE interrupt — muestra diagnostico o comprension",
+            "destinationId" : "15",
+            "id" : "114",
+            "sourceId" : "9",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "Angular Feature Module"
+        }, {
+          "description" : "Pantalla S3: sesion HITL con PO. Muestra tandas de preguntas del Sub Critico y recoge respuestas en tiempo real via SSE.",
+          "documentation" : { },
+          "id" : "10",
+          "name" : "Modulo Elicitacion",
+          "properties" : {
+            "structurizr.dsl.identifier" : "ui_mod_elic"
+          },
+          "relationships" : [ {
+            "description" : "HTTP calls",
+            "destinationId" : "14",
+            "id" : "115",
+            "sourceId" : "10",
+            "tags" : "Relationship"
+          }, {
+            "description" : "recibe SSE interrupt — muestra tanda de preguntas",
+            "destinationId" : "15",
+            "id" : "116",
+            "sourceId" : "10",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "Angular Feature Module"
+        }, {
+          "description" : "Pantalla S5: sesion HITL con LT. Muestra preguntas tecnicas y revision de GI final. S6: DSR checklist.",
+          "documentation" : { },
+          "id" : "11",
+          "name" : "Modulo Definicion Tecnica",
+          "properties" : {
+            "structurizr.dsl.identifier" : "ui_mod_def"
+          },
+          "relationships" : [ {
+            "description" : "HTTP calls",
+            "destinationId" : "14",
+            "id" : "117",
+            "sourceId" : "11",
+            "tags" : "Relationship"
+          }, {
+            "description" : "recibe SSE interrupt — muestra preguntas tecnicas o GI final",
+            "destinationId" : "15",
+            "id" : "118",
+            "sourceId" : "11",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "Angular Feature Module"
+        }, {
+          "description" : "Pantalla S8: sesion HITL con PO. Aprobacion de plan y revision iterativa de HU con criterios Gherkin.",
+          "documentation" : { },
+          "id" : "12",
+          "name" : "Modulo Generacion HU",
+          "properties" : {
+            "structurizr.dsl.identifier" : "ui_mod_hu"
+          },
+          "relationships" : [ {
+            "description" : "HTTP calls",
+            "destinationId" : "14",
+            "id" : "119",
+            "sourceId" : "12",
+            "tags" : "Relationship"
+          }, {
+            "description" : "recibe SSE interrupt — muestra plan o HU JSON",
+            "destinationId" : "15",
+            "id" : "120",
+            "sourceId" : "12",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "Angular Feature Module"
+        }, {
+          "description" : "Pantalla S10: sesion HITL con LT. Revision de PRD Markdown con rutas aprobar, revision puntual y reconstruir.",
+          "documentation" : { },
+          "id" : "13",
+          "name" : "Modulo Generacion PRD",
+          "properties" : {
+            "structurizr.dsl.identifier" : "ui_mod_prd"
+          },
+          "relationships" : [ {
+            "description" : "HTTP calls",
+            "destinationId" : "14",
+            "id" : "121",
+            "sourceId" : "13",
+            "tags" : "Relationship"
+          }, {
+            "description" : "recibe SSE interrupt — muestra PRD Markdown",
+            "destinationId" : "15",
+            "id" : "122",
+            "sourceId" : "13",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "Angular Feature Module"
+        }, {
+          "description" : "Cliente HTTP centralizado. Encapsula llamadas REST al API backend. Expone observables reactivos.",
+          "documentation" : { },
+          "id" : "14",
+          "name" : "ApiService",
+          "properties" : {
+            "structurizr.dsl.identifier" : "ui_api_svc"
+          },
+          "relationships" : [ {
+            "description" : "JSON / HTTPS",
+            "destinationId" : "17",
+            "id" : "124",
+            "sourceId" : "14",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "Angular Service"
+        }, {
+          "description" : "Suscribe SSE del MCP Server. Enruta cada interrupt_activo al modulo activo segun tipo (DIAGNOSTICO_REVISION, COMPRENSION_REVISION, TANDA_PREGUNTAS). Llama POST /hitl/responder al API cuando el actor responde.",
+          "documentation" : { },
+          "id" : "15",
+          "name" : "HitlService",
+          "properties" : {
+            "structurizr.dsl.identifier" : "ui_hitl_svc"
+          },
+          "relationships" : [ {
+            "description" : "suscribe SSE",
+            "destinationId" : "80",
+            "id" : "125",
+            "sourceId" : "15",
+            "tags" : "Relationship",
+            "technology" : "SSE"
+          }, {
+            "description" : "suscribe SSE",
+            "destinationId" : "73",
+            "id" : "126",
+            "linkedRelationshipId" : "125",
+            "sourceId" : "15",
+            "technology" : "SSE"
+          }, {
+            "description" : "POST /hitl/responder con respuesta del actor",
+            "destinationId" : "17",
+            "id" : "129",
+            "sourceId" : "15",
+            "tags" : "Relationship",
+            "technology" : "HTTPS"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "Angular Service"
+        }, {
+          "description" : "Autenticacion, sesion de usuario, adjunta JWT en cada peticion HTTP.",
+          "documentation" : { },
+          "id" : "16",
+          "name" : "AuthService + JWT Interceptor",
+          "properties" : {
+            "structurizr.dsl.identifier" : "ui_auth_svc"
+          },
+          "relationships" : [ {
+            "description" : "adjunta JWT",
+            "destinationId" : "14",
+            "id" : "123",
+            "sourceId" : "16",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "Angular Service"
+        } ],
+        "description" : "Vistas por rol: PO gestiona diagnostico, elicitacion y HU; LT gestiona definicion tecnica y PRDs. CRUD de dominio y transiciones de estado via API. Recibe interrupts HITL via SSE del MCP.",
+        "documentation" : { },
+        "id" : "6",
+        "name" : "Portal web",
+        "properties" : {
+          "structurizr.dsl.identifier" : "ui"
+        },
+        "relationships" : [ {
+          "description" : "JSON / HTTPS — consultas, edicion, transiciones de estado",
+          "destinationId" : "17",
+          "id" : "90",
+          "sourceId" : "6",
+          "tags" : "Relationship"
+        }, {
+          "description" : "POST /hitl/responder — actor envia respuesta",
+          "destinationId" : "17",
+          "id" : "93",
+          "sourceId" : "6",
+          "tags" : "Relationship",
+          "technology" : "HTTPS"
+        }, {
+          "description" : "suscribe SSE",
+          "destinationId" : "80",
+          "id" : "127",
+          "linkedRelationshipId" : "125",
+          "sourceId" : "6",
+          "technology" : "SSE"
+        }, {
+          "description" : "suscribe SSE",
+          "destinationId" : "73",
+          "id" : "128",
+          "linkedRelationshipId" : "125",
+          "sourceId" : "6",
+          "technology" : "SSE"
+        } ],
+        "tags" : "Element,Container,UI",
+        "technology" : "Angular"
+      }, {
+        "components" : [ {
+          "description" : "PATCH /features/{fid}/estado para todas las transiciones de EstadoFlujoFeature. GET/POST de proyectos y features. Valida transicion de estado previa y delega a FeatureService.",
+          "documentation" : { },
+          "id" : "18",
+          "name" : "Router Features",
+          "properties" : {
+            "structurizr.dsl.identifier" : "api_router_feat"
+          },
+          "relationships" : [ {
+            "description" : "Depends()",
+            "destinationId" : "26",
+            "id" : "130",
+            "sourceId" : "18",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega logica",
+            "destinationId" : "22",
+            "id" : "134",
+            "sourceId" : "18",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "FastAPI Router"
+        }, {
+          "description" : "GET /features/{fid}/historias y PATCH /historias/{hid} con { estado, comentarioPO }. PO usa este router para marcar HU como APROBADA o EN_ITERACION durante Grafo 3.",
+          "documentation" : { },
+          "id" : "19",
+          "name" : "Router HU",
+          "properties" : {
+            "structurizr.dsl.identifier" : "api_router_hu"
+          },
+          "relationships" : [ {
+            "description" : "Depends()",
+            "destinationId" : "26",
+            "id" : "131",
+            "sourceId" : "19",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega logica",
+            "destinationId" : "22",
+            "id" : "135",
+            "sourceId" : "19",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "FastAPI Router"
+        }, {
+          "description" : "GET /features/{fid}/historias?estado=APROBADA para seleccion de batch. POST /features/{fid}/prds/generar con huIds. PATCH /prds/{prid}/estado para aprobar PRD y transicionar HUs a CON_PRD.",
+          "documentation" : { },
+          "id" : "20",
+          "name" : "Router PRD",
+          "properties" : {
+            "structurizr.dsl.identifier" : "api_router_prd"
+          },
+          "relationships" : [ {
+            "description" : "Depends()",
+            "destinationId" : "26",
+            "id" : "132",
+            "sourceId" : "20",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega logica",
+            "destinationId" : "22",
+            "id" : "136",
+            "sourceId" : "20",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "FastAPI Router"
+        }, {
+          "description" : "GET /features/{fid}/hitl/activo — portal lee el interrupt pendiente para mostrarlo al actor. POST /features/{fid}/hitl/responder — actor envia respuesta; API marca el InterruptHITL como RESPONDIDO en MCP y publica REANUDAR_GRAFO en la cola.",
+          "documentation" : { },
+          "id" : "21",
+          "name" : "Router HITL",
+          "properties" : {
+            "structurizr.dsl.identifier" : "api_router_hitl"
+          },
+          "relationships" : [ {
+            "description" : "Depends()",
+            "destinationId" : "26",
+            "id" : "133",
+            "sourceId" : "21",
+            "tags" : "Relationship"
+          }, {
+            "description" : "GET interrupt pendiente; PUT marcar respondido",
+            "destinationId" : "76",
+            "id" : "137",
+            "sourceId" : "21",
+            "tags" : "Relationship"
+          }, {
+            "description" : "GET interrupt pendiente; PUT marcar respondido",
+            "destinationId" : "73",
+            "id" : "138",
+            "linkedRelationshipId" : "137",
+            "sourceId" : "21"
+          }, {
+            "description" : "notifica HITL respondido — publica REANUDAR_GRAFO",
+            "destinationId" : "23",
+            "id" : "140",
+            "sourceId" : "21",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "FastAPI Router"
+        }, {
+          "description" : "Orquesta todas las transiciones de EstadoFlujoFeature. En ELICITANDO: INSERT SesionElicitacion. En ELICITACION_COMPLETADA: cierra sesion y auto-avanza a GI_BORRADOR si giArtefactoId presente. En LISTA_PARA_DESARROLLO: valida que todas las HU tienen estado CON_PRD antes de permitir la transicion.",
+          "documentation" : { },
+          "id" : "22",
+          "name" : "FeatureService",
+          "properties" : {
+            "structurizr.dsl.identifier" : "api_svc_feat"
+          },
+          "relationships" : [ {
+            "description" : "acceso a datos",
+            "destinationId" : "25",
+            "id" : "141",
+            "sourceId" : "22",
+            "tags" : "Relationship"
+          }, {
+            "description" : "notifica cambio de estado",
+            "destinationId" : "23",
+            "id" : "142",
+            "sourceId" : "22",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "FastAPI Service"
+        }, {
+          "description" : "Publica eventos a la cola Celery/Redis para disparar o reanudar grafos. DIAGNOSTICANDO → dispara Grafo 0. ELICITANDO → dispara Grafo 1. DEFINIENDO_REQ_TECNICOS → dispara Grafo 2. GENERANDO_HU → dispara Grafo 3. Grafo 4 se invoca directamente desde POST /prds/generar. HITL respondido → publica REANUDAR_GRAFO con interruptId.",
+          "documentation" : { },
+          "id" : "23",
+          "name" : "GrafoDispatcher",
+          "properties" : {
+            "structurizr.dsl.identifier" : "api_dispatcher"
+          },
+          "relationships" : [ {
+            "description" : "publica mensajes",
+            "destinationId" : "24",
+            "id" : "143",
+            "sourceId" : "23",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "Background Task / Celery"
+        }, {
+          "description" : "Celery + Redis. Colas: disparo-grafos (inicia Grafo 0/1/2/3), reanudar-grafo (reanuda grafo tras HITL respondido), patch-estado-interno (usado por Grafo 0 para PATCH ELICITANDO y Grafo 2 para PATCH GI_FINAL_PENDIENTE sin actor humano).",
+          "documentation" : { },
+          "id" : "24",
+          "name" : "Cola de eventos",
+          "properties" : {
+            "structurizr.dsl.identifier" : "api_cola"
+          },
+          "relationships" : [ {
+            "description" : "dispara Grafo 0 (DIAGNOSTICANDO)",
+            "destinationId" : "27",
+            "id" : "144",
+            "sourceId" : "24",
+            "tags" : "Relationship",
+            "technology" : "Celery / Cola"
+          }, {
+            "description" : "dispara Grafo 1 (ELICITANDO)",
+            "destinationId" : "29",
+            "id" : "145",
+            "sourceId" : "24",
+            "tags" : "Relationship",
+            "technology" : "Celery / Cola"
+          }, {
+            "description" : "dispara Grafo 2 (DEFINIENDO_REQ_TECNICOS)",
+            "destinationId" : "39",
+            "id" : "146",
+            "sourceId" : "24",
+            "tags" : "Relationship",
+            "technology" : "Celery / Cola"
+          }, {
+            "description" : "dispara Grafo 3 (GENERANDO_HU)",
+            "destinationId" : "50",
+            "id" : "147",
+            "sourceId" : "24",
+            "tags" : "Relationship",
+            "technology" : "Celery / Cola"
+          }, {
+            "description" : "REANUDAR_GRAFO tras HITL respondido",
+            "destinationId" : "27",
+            "id" : "148",
+            "sourceId" : "24",
+            "tags" : "Relationship",
+            "technology" : "Celery / Cola"
+          }, {
+            "description" : "REANUDAR_GRAFO tras HITL respondido",
+            "destinationId" : "29",
+            "id" : "149",
+            "sourceId" : "24",
+            "tags" : "Relationship",
+            "technology" : "Celery / Cola"
+          }, {
+            "description" : "REANUDAR_GRAFO tras HITL respondido",
+            "destinationId" : "39",
+            "id" : "150",
+            "sourceId" : "24",
+            "tags" : "Relationship",
+            "technology" : "Celery / Cola"
+          }, {
+            "description" : "REANUDAR_GRAFO tras HITL respondido",
+            "destinationId" : "50",
+            "id" : "151",
+            "sourceId" : "24",
+            "tags" : "Relationship",
+            "technology" : "Celery / Cola"
+          }, {
+            "description" : "REANUDAR_GRAFO tras HITL respondido",
+            "destinationId" : "61",
+            "id" : "152",
+            "sourceId" : "24",
+            "tags" : "Relationship",
+            "technology" : "Celery / Cola"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "Celery Worker"
+        }, {
+          "description" : "Ejecuta todas las operaciones SQL del canal aplicacion: INSERT/UPDATE Feature, SesionElicitacion. SELECT de artefactos escritos por MCP (ComponenteTecnico, Tecnologia, ADR, HistoriaUsuario, PlanDesarrollo, PRD) para servirlos al portal. NUNCA escribe artefactos de agente.",
+          "documentation" : { },
+          "id" : "25",
+          "name" : "SQLAlchemyRepository",
+          "properties" : {
+            "structurizr.dsl.identifier" : "api_repo"
+          },
+          "relationships" : [ {
+            "description" : "ORM / SQL",
+            "destinationId" : "83",
+            "id" : "154",
+            "sourceId" : "25",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "SQLAlchemy Repository"
+        }, {
+          "description" : "Dependencia FastAPI: valida JWT, extrae rol (PO / LT / BPA). Restringe transiciones segun rol: ELICITANDO y HU_APROBADAS solo PO; DEFINIENDO_REQ_TECNICOS, REQ_TECNICOS_APROBADOS y LISTA_PARA_DESARROLLO solo LT.",
+          "documentation" : { },
+          "id" : "26",
+          "name" : "AuthDependency",
+          "properties" : {
+            "structurizr.dsl.identifier" : "api_auth"
+          },
+          "tags" : "Element,Component",
+          "technology" : "FastAPI Dependency"
+        } ],
+        "description" : "Dominio: proyectos, features, GI, estados de flujo, HU, PRD. Detecta transiciones de estado y dispara el grafo correspondiente via cola. Recibe respuestas HITL del portal y publica REANUDAR_GRAFO. Canal de aplicacion hacia PostgreSQL.",
+        "documentation" : { },
+        "id" : "17",
+        "name" : "API backend",
+        "properties" : {
+          "structurizr.dsl.identifier" : "api"
+        },
+        "relationships" : [ {
+          "description" : "CRUD dominio + transiciones de estado",
+          "destinationId" : "83",
+          "id" : "91",
+          "sourceId" : "17",
+          "tags" : "Relationship",
+          "technology" : "ORM / SQL"
+        }, {
+          "description" : "Marca InterruptHITL RESPONDIDO; publica REANUDAR_GRAFO en cola",
+          "destinationId" : "73",
+          "id" : "94",
+          "sourceId" : "17",
+          "tags" : "Relationship",
+          "technology" : "MCP Tool"
+        }, {
+          "description" : "Dispara al detectar DIAGNOSTICANDO",
+          "destinationId" : "27",
+          "id" : "95",
+          "sourceId" : "17",
+          "tags" : "Relationship",
+          "technology" : "Celery / Cola"
+        }, {
+          "description" : "Dispara al detectar ELICITANDO",
+          "destinationId" : "29",
+          "id" : "96",
+          "sourceId" : "17",
+          "tags" : "Relationship",
+          "technology" : "Celery / Cola"
+        }, {
+          "description" : "Dispara al detectar DEFINIENDO_REQ_TECNICOS",
+          "destinationId" : "39",
+          "id" : "97",
+          "sourceId" : "17",
+          "tags" : "Relationship",
+          "technology" : "Celery / Cola"
+        }, {
+          "description" : "Dispara al detectar GENERANDO_HU",
+          "destinationId" : "50",
+          "id" : "98",
+          "sourceId" : "17",
+          "tags" : "Relationship",
+          "technology" : "Celery / Cola"
+        }, {
+          "description" : "GET interrupt pendiente; PUT marcar respondido",
+          "destinationId" : "76",
+          "id" : "139",
+          "linkedRelationshipId" : "137",
+          "sourceId" : "17"
+        }, {
+          "description" : "REANUDAR_GRAFO tras HITL respondido",
+          "destinationId" : "61",
+          "id" : "153",
+          "linkedRelationshipId" : "152",
+          "sourceId" : "17",
+          "technology" : "Celery / Cola"
+        } ],
+        "tags" : "Element,Container,Backend",
+        "technology" : "FastAPI + SQLAlchemy + Celery/Redis"
+      }, {
+        "components" : [ {
+          "description" : "Actor unico del grafo. Lee idea (titulo + descripcion) via MCP Tool Contexto. Fase 0: analiza vacios, supuestos y contradicciones; escribe SE_DIAG. Interrupt PO (SSE). Fase 1: elabora comprension completa (que se construye, objetivo, valor, alcance, dependencias); escribe SE_COMP. Interrupt PO (SSE). Al aprobar: senaliza PATCH ELICITANDO via cola interna con service token.",
+          "documentation" : { },
+          "id" : "28",
+          "name" : "Orquestador Grafo 0",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g0_orq"
+          },
+          "relationships" : [ {
+            "description" : "lee idea; escribe contexto base",
+            "destinationId" : "79",
+            "id" : "183",
+            "sourceId" : "28",
+            "tags" : "Relationship"
+          }, {
+            "description" : "lee idea; escribe contexto base",
+            "destinationId" : "73",
+            "id" : "184",
+            "linkedRelationshipId" : "183",
+            "sourceId" : "28"
+          }, {
+            "description" : "escribe SE_DIAG (Fase 0) y SE_COMP (Fase 1)",
+            "destinationId" : "75",
+            "id" : "185",
+            "sourceId" : "28",
+            "tags" : "Relationship"
+          }, {
+            "description" : "escribe InterruptHITL DIAGNOSTICO_REVISION y COMPRENSION_REVISION",
+            "destinationId" : "76",
+            "id" : "186",
+            "sourceId" : "28",
+            "tags" : "Relationship"
+          }, {
+            "description" : "PATCH ELICITANDO via cola interna (service token)",
+            "destinationId" : "24",
+            "id" : "187",
+            "sourceId" : "28",
+            "tags" : "Relationship"
+          }, {
+            "description" : "PATCH ELICITANDO via cola interna (service token)",
+            "destinationId" : "17",
+            "id" : "188",
+            "linkedRelationshipId" : "187",
+            "sourceId" : "28"
+          }, {
+            "description" : "genera diagnostico y comprension",
+            "destinationId" : "4",
+            "id" : "190",
+            "sourceId" : "28",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LangGraph node"
+        } ],
+        "description" : "Estado: DIAGNOSTICANDO. Actor unico: Orquestador sin workers paralelos. HITL con PO en dos interrupts via SSE: confirmacion de diagnostico y aprobacion de comprension. Produce SE_DIAG y SE_COMP en MCP. Al completar, senaliza PATCH ELICITANDO via cola interna.",
+        "documentation" : { },
+        "id" : "27",
+        "name" : "Grafo 0 — Diagnostico y Comprension",
+        "properties" : {
+          "structurizr.dsl.identifier" : "grafo0"
+        },
+        "relationships" : [ {
+          "description" : "PATCH ELICITANDO via cola interna (service token)",
+          "destinationId" : "17",
+          "id" : "99",
+          "sourceId" : "27",
+          "tags" : "Relationship",
+          "technology" : "Celery / Cola"
+        }, {
+          "description" : "Escribe SE_DIAG, SE_COMP, InterruptHITL (diagnostico y comprension)",
+          "destinationId" : "73",
+          "id" : "101",
+          "sourceId" : "27",
+          "tags" : "Relationship",
+          "technology" : "MCP tools"
+        }, {
+          "description" : "Llamadas a modelo",
+          "destinationId" : "4",
+          "id" : "107",
+          "sourceId" : "27",
+          "tags" : "Relationship",
+          "technology" : "HTTPS"
+        }, {
+          "description" : "escribe contexto base",
+          "destinationId" : "79",
+          "id" : "164",
+          "sourceId" : "27",
+          "tags" : "Relationship"
+        }, {
+          "description" : "escribe SE_DIAG y SE_COMP",
+          "destinationId" : "75",
+          "id" : "165",
+          "sourceId" : "27",
+          "tags" : "Relationship"
+        }, {
+          "description" : "escribe InterruptHITL DIAGNOSTICO_REVISION y COMPRENSION_REVISION",
+          "destinationId" : "76",
+          "id" : "166",
+          "sourceId" : "27",
+          "tags" : "Relationship"
+        }, {
+          "description" : "PATCH ELICITANDO via cola interna (service token)",
+          "destinationId" : "24",
+          "id" : "189",
+          "linkedRelationshipId" : "187",
+          "sourceId" : "27"
+        } ],
+        "tags" : "Element,Container,LangGraph",
+        "technology" : "LangGraph + LLM"
+      }, {
+        "components" : [ {
+          "description" : "Lee DIAGNOSTICO + COMPRENSION de MCP al arrancar. Coordina flujo por rondas, sintesis y gestion de interrupts del PO via SSE.",
+          "documentation" : { },
+          "id" : "30",
+          "name" : "Orquestador",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g1_orq"
+          },
+          "relationships" : [ {
+            "description" : "delega (paralelo)",
+            "destinationId" : "31",
+            "id" : "191",
+            "sourceId" : "30",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega (paralelo)",
+            "destinationId" : "32",
+            "id" : "192",
+            "sourceId" : "30",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega (paralelo)",
+            "destinationId" : "33",
+            "id" : "193",
+            "sourceId" : "30",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega (paralelo)",
+            "destinationId" : "34",
+            "id" : "194",
+            "sourceId" : "30",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega (paralelo)",
+            "destinationId" : "35",
+            "id" : "195",
+            "sourceId" : "30",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega (paralelo)",
+            "destinationId" : "36",
+            "id" : "196",
+            "sourceId" : "30",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega (paralelo)",
+            "destinationId" : "37",
+            "id" : "197",
+            "sourceId" : "30",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LangGraph node"
+        }, {
+          "description" : "Reglas de negocio, casos de uso, criterios de aceptacion, ambiguedades funcionales.",
+          "documentation" : { },
+          "id" : "31",
+          "name" : "Sub Funcional",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g1_fun"
+          },
+          "relationships" : [ {
+            "description" : "resultado de ronda",
+            "destinationId" : "38",
+            "id" : "198",
+            "sourceId" : "31",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "Flujos de pantallas, estados error/carga/vacio, interacciones, accesibilidad.",
+          "documentation" : { },
+          "id" : "32",
+          "name" : "Sub UX",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g1_ux"
+          },
+          "relationships" : [ {
+            "description" : "resultado de ronda",
+            "destinationId" : "38",
+            "id" : "199",
+            "sourceId" : "32",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "Entidades nuevas/modificadas, ownership del dato, ciclo de vida.",
+          "documentation" : { },
+          "id" : "33",
+          "name" : "Sub Datos",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g1_dat"
+          },
+          "relationships" : [ {
+            "description" : "resultado de ronda",
+            "destinationId" : "38",
+            "id" : "200",
+            "sourceId" : "33",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "Features y modulos afectados, superficie de regresion funcional.",
+          "documentation" : { },
+          "id" : "34",
+          "name" : "Sub Impacto",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g1_imp"
+          },
+          "relationships" : [ {
+            "description" : "resultado de ronda",
+            "destinationId" : "38",
+            "id" : "201",
+            "sourceId" : "34",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "Privacidad, consentimiento, retencion, auditoria, regulaciones.",
+          "documentation" : { },
+          "id" : "35",
+          "name" : "Sub Legal",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g1_leg"
+          },
+          "relationships" : [ {
+            "description" : "resultado de ronda",
+            "destinationId" : "38",
+            "id" : "202",
+            "sourceId" : "35",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "Coherencia con vision de producto, prioridad, propuesta MVP, alcance.",
+          "documentation" : { },
+          "id" : "36",
+          "name" : "Sub PO",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g1_po"
+          },
+          "relationships" : [ {
+            "description" : "resultado de ronda",
+            "destinationId" : "38",
+            "id" : "203",
+            "sourceId" : "36",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "Dependencias externas, integraciones, flujos extremo a extremo, casos borde.",
+          "documentation" : { },
+          "id" : "37",
+          "name" : "Sub Contexto",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g1_ctx"
+          },
+          "relationships" : [ {
+            "description" : "resultado de ronda",
+            "destinationId" : "38",
+            "id" : "204",
+            "sourceId" : "37",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "Evalua completitud por ronda sobre contexto acumulado total. Lista items cerrados y abiertos. Escala items sin progreso en N rondas. Bloquea cierre mientras haya items abiertos.",
+          "documentation" : { },
+          "id" : "38",
+          "name" : "Sub Critico",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g1_crit"
+          },
+          "relationships" : [ {
+            "description" : "items abiertos — genera preguntas para PO",
+            "destinationId" : "30",
+            "id" : "205",
+            "sourceId" : "38",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM validator"
+        } ],
+        "description" : "Estado: ELICITANDO. Arranca tras Grafo 0 completo. Lee DIAGNOSTICO + COMPRENSION de MCP. 7 workers en paralelo mas Sub Critico. HITL con PO por rondas via SSE. Produce GI borrador en MCP.",
+        "documentation" : { },
+        "id" : "29",
+        "name" : "Grafo 1 — Elicitacion",
+        "properties" : {
+          "structurizr.dsl.identifier" : "grafo1"
+        },
+        "relationships" : [ {
+          "description" : "Lee DIAGNOSTICO+COMPRENSION; escribe TandaPreguntas, GI borrador",
+          "destinationId" : "73",
+          "id" : "102",
+          "sourceId" : "29",
+          "tags" : "Relationship",
+          "technology" : "MCP tools"
+        }, {
+          "description" : "Llamadas a modelo",
+          "destinationId" : "4",
+          "id" : "108",
+          "sourceId" : "29",
+          "tags" : "Relationship",
+          "technology" : "HTTPS"
+        }, {
+          "description" : "lee DIAGNOSTICO + COMPRENSION; escribe contexto acumulado",
+          "destinationId" : "79",
+          "id" : "167",
+          "sourceId" : "29",
+          "tags" : "Relationship"
+        }, {
+          "description" : "escribe GI borrador",
+          "destinationId" : "74",
+          "id" : "168",
+          "sourceId" : "29",
+          "tags" : "Relationship"
+        }, {
+          "description" : "escribe TandaPreguntas y RespuestaHumano",
+          "destinationId" : "75",
+          "id" : "169",
+          "sourceId" : "29",
+          "tags" : "Relationship"
+        }, {
+          "description" : "escribe InterruptHITL TANDA_PREGUNTAS",
+          "destinationId" : "76",
+          "id" : "170",
+          "sourceId" : "29",
+          "tags" : "Relationship"
+        } ],
+        "tags" : "Element,Container,LangGraph",
+        "technology" : "LangGraph + LLM"
+      }, {
+        "components" : [ {
+          "description" : "Coordina analisis tecnico, sintesis, consolida GI Final con NFRs numericos, componentes y ADRs. Gestiona interrupts del LT. Senaliza GI_FINAL_PENDIENTE via cola interna con service token.",
+          "documentation" : { },
+          "id" : "40",
+          "name" : "Orquestador",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g2_orq"
+          },
+          "relationships" : [ {
+            "description" : "delega (paralelo)",
+            "destinationId" : "41",
+            "id" : "206",
+            "sourceId" : "40",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega (paralelo)",
+            "destinationId" : "42",
+            "id" : "207",
+            "sourceId" : "40",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega (paralelo)",
+            "destinationId" : "43",
+            "id" : "208",
+            "sourceId" : "40",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega (paralelo)",
+            "destinationId" : "44",
+            "id" : "209",
+            "sourceId" : "40",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega (paralelo)",
+            "destinationId" : "45",
+            "id" : "210",
+            "sourceId" : "40",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega (paralelo)",
+            "destinationId" : "46",
+            "id" : "211",
+            "sourceId" : "40",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega (paralelo)",
+            "destinationId" : "47",
+            "id" : "212",
+            "sourceId" : "40",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega (paralelo)",
+            "destinationId" : "48",
+            "id" : "213",
+            "sourceId" : "40",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LangGraph node"
+        }, {
+          "description" : "Componentes del sistema, patrones de diseno, tecnologias, ADRs con tradeoffs explicitos (minimo 2 alternativas). NFRs con valores numericos: p95 latencia, uptime %, TPS, umbrales de seguridad.",
+          "documentation" : { },
+          "id" : "41",
+          "name" : "Sub Arquitecto",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g2_arq"
+          },
+          "relationships" : [ {
+            "description" : "resultado de ronda",
+            "destinationId" : "49",
+            "id" : "214",
+            "sourceId" : "41",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "Verifica que el diseno no contradiga reglas de negocio. Valida cobertura de todos los ACs.",
+          "documentation" : { },
+          "id" : "42",
+          "name" : "Sub Funcional",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g2_fun"
+          },
+          "relationships" : [ {
+            "description" : "resultado de ronda",
+            "destinationId" : "49",
+            "id" : "215",
+            "sourceId" : "42",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "Cambios de esquema, migraciones, compatibilidad, indices y patrones de consulta.",
+          "documentation" : { },
+          "id" : "43",
+          "name" : "Sub Datos",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g2_dat"
+          },
+          "relationships" : [ {
+            "description" : "resultado de ronda",
+            "destinationId" : "49",
+            "id" : "216",
+            "sourceId" : "43",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "Contratos de API y eventos, esquemas de mensajes, retrocompatibilidad.",
+          "documentation" : { },
+          "id" : "44",
+          "name" : "Sub Integraciones",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g2_int"
+          },
+          "relationships" : [ {
+            "description" : "resultado de ronda",
+            "destinationId" : "49",
+            "id" : "217",
+            "sourceId" : "44",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "Estimaciones de carga, estrategia de cache, queries lentos, cuellos de botella.",
+          "documentation" : { },
+          "id" : "45",
+          "name" : "Sub Performance",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g2_per"
+          },
+          "relationships" : [ {
+            "description" : "resultado de ronda",
+            "destinationId" : "49",
+            "id" : "218",
+            "sourceId" : "45",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "Impacto en deploy, cambios de infra, variables de entorno, escalabilidad, rollback.",
+          "documentation" : { },
+          "id" : "46",
+          "name" : "Sub DevOps",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g2_dev"
+          },
+          "relationships" : [ {
+            "description" : "resultado de ronda",
+            "destinationId" : "49",
+            "id" : "219",
+            "sourceId" : "46",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "Implicaciones de seguridad, modos de fallo, testabilidad, observabilidad, SLOs.",
+          "documentation" : { },
+          "id" : "47",
+          "name" : "Sub Riesgos",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g2_rie"
+          },
+          "relationships" : [ {
+            "description" : "resultado de ronda",
+            "destinationId" : "49",
+            "id" : "220",
+            "sourceId" : "47",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "Recortes de diseno, refactoring pendiente, urgencia de la deuda introducida.",
+          "documentation" : { },
+          "id" : "48",
+          "name" : "Sub Deuda",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g2_deu"
+          },
+          "relationships" : [ {
+            "description" : "resultado de ronda",
+            "destinationId" : "49",
+            "id" : "221",
+            "sourceId" : "48",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "Completitud del GI: cada componente justificado, cada ADR con tradeoffs, NFRs con valores numericos, sin interfaces indefinidas ni TBD sin owner.",
+          "documentation" : { },
+          "id" : "49",
+          "name" : "Sub Critico",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g2_crit"
+          },
+          "relationships" : [ {
+            "description" : "items abiertos — genera preguntas para LT",
+            "destinationId" : "40",
+            "id" : "222",
+            "sourceId" : "49",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM validator"
+        } ],
+        "description" : "Estado: DEFINIENDO_REQ_TECNICOS. Desde GI borrador via MCP. 8 workers en paralelo mas Sub Critico. HITL con LT (rondas + revision GI final). Sub Arquitecto genera NFRs con valores numericos. Transicion GI_FINAL_PENDIENTE disparada por el grafo via cola (no por humano). Produce GI final, ComponenteTecnico, NFR y ADR en MCP.",
+        "documentation" : { },
+        "id" : "39",
+        "name" : "Grafo 2 — Definicion Tecnica",
+        "properties" : {
+          "structurizr.dsl.identifier" : "grafo2"
+        },
+        "relationships" : [ {
+          "description" : "PATCH GI_FINAL_PENDIENTE via cola interna (service token)",
+          "destinationId" : "17",
+          "id" : "100",
+          "sourceId" : "39",
+          "tags" : "Relationship",
+          "technology" : "Celery / Cola"
+        }, {
+          "description" : "Lee GI borrador; escribe GI final con NFRs, ComponenteTecnico, ADR",
+          "destinationId" : "73",
+          "id" : "103",
+          "sourceId" : "39",
+          "tags" : "Relationship",
+          "technology" : "MCP tools"
+        }, {
+          "description" : "Llamadas a modelo",
+          "destinationId" : "4",
+          "id" : "109",
+          "sourceId" : "39",
+          "tags" : "Relationship",
+          "technology" : "HTTPS"
+        }, {
+          "description" : "lee GI borrador; escribe GI final con NFRs",
+          "destinationId" : "74",
+          "id" : "171",
+          "sourceId" : "39",
+          "tags" : "Relationship"
+        }, {
+          "description" : "lee / escribe contexto de sesion",
+          "destinationId" : "79",
+          "id" : "172",
+          "sourceId" : "39",
+          "tags" : "Relationship"
+        }, {
+          "description" : "escribe InterruptHITL para preguntas tecnicas y revision GI",
+          "destinationId" : "76",
+          "id" : "173",
+          "sourceId" : "39",
+          "tags" : "Relationship"
+        } ],
+        "tags" : "Element,Container,LangGraph",
+        "technology" : "LangGraph + LLM"
+      }, {
+        "components" : [ {
+          "description" : "Coordina plan, generacion e iteracion de HU. Gestiona 2 interrupts del PO via SSE.",
+          "documentation" : { },
+          "id" : "51",
+          "name" : "Orquestador",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g3_orq"
+          },
+          "relationships" : [ {
+            "description" : "paso secuencial 1 — planificacion",
+            "destinationId" : "52",
+            "id" : "223",
+            "sourceId" : "51",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega post-aprobacion plan (paralelo)",
+            "destinationId" : "53",
+            "id" : "225",
+            "sourceId" : "51",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega post-aprobacion plan (paralelo)",
+            "destinationId" : "54",
+            "id" : "226",
+            "sourceId" : "51",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega post-aprobacion plan (paralelo)",
+            "destinationId" : "55",
+            "id" : "227",
+            "sourceId" : "51",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega post-aprobacion plan (paralelo)",
+            "destinationId" : "56",
+            "id" : "228",
+            "sourceId" : "51",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega post-aprobacion plan (paralelo)",
+            "destinationId" : "57",
+            "id" : "229",
+            "sourceId" : "51",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega post-aprobacion plan (paralelo)",
+            "destinationId" : "58",
+            "id" : "230",
+            "sourceId" : "51",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega post-aprobacion plan (paralelo)",
+            "destinationId" : "59",
+            "id" : "231",
+            "sourceId" : "51",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LangGraph node"
+        }, {
+          "description" : "Paso secuencial antes de workers. Descompone GI en objetivos y componentes de desarrollo. Plan presentado a PO para aprobacion antes de generar HU.",
+          "documentation" : { },
+          "id" : "52",
+          "name" : "Sub Planificador",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g3_plan"
+          },
+          "relationships" : [ {
+            "description" : "plan listo — interrupt 1 PO",
+            "destinationId" : "51",
+            "id" : "224",
+            "sourceId" : "52",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM sequential"
+        }, {
+          "description" : "HU para endpoints, logica de negocio, capa de datos e integraciones.",
+          "documentation" : { },
+          "id" : "53",
+          "name" : "Sub Dev Backend",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g3_bk"
+          },
+          "relationships" : [ {
+            "description" : "HUs generadas",
+            "destinationId" : "60",
+            "id" : "232",
+            "sourceId" : "53",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "HU para componentes UI, navegacion, gestion de estado e interacciones.",
+          "documentation" : { },
+          "id" : "54",
+          "name" : "Sub Dev Frontend",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g3_fe"
+          },
+          "relationships" : [ {
+            "description" : "HUs generadas",
+            "destinationId" : "60",
+            "id" : "233",
+            "sourceId" : "54",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "HU para escenarios de prueba y casos borde. Genera criterios Gherkin: minimo 3 por HU (EXITOSO + ERROR + REGLA_NEGOCIO), cada uno con dado/cuando/entonces.",
+          "documentation" : { },
+          "id" : "55",
+          "name" : "Sub QA",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g3_qa"
+          },
+          "relationships" : [ {
+            "description" : "HUs generadas con CriterioGherkin[]",
+            "destinationId" : "60",
+            "id" : "234",
+            "sourceId" : "55",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "HU para usabilidad, accesibilidad, estados de error, carga y vacio.",
+          "documentation" : { },
+          "id" : "56",
+          "name" : "Sub UX",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g3_ux"
+          },
+          "relationships" : [ {
+            "description" : "HUs generadas",
+            "destinationId" : "60",
+            "id" : "235",
+            "sourceId" : "56",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "HU para autenticacion, autorizacion, validaciones de seguridad y cifrado.",
+          "documentation" : { },
+          "id" : "57",
+          "name" : "Sub Seguridad",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g3_sec"
+          },
+          "relationships" : [ {
+            "description" : "HUs generadas",
+            "destinationId" : "60",
+            "id" : "236",
+            "sourceId" : "57",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "HU para pipelines CI/CD, configuracion de infra, monitoreo y alertas.",
+          "documentation" : { },
+          "id" : "58",
+          "name" : "Sub DevOps",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g3_dop"
+          },
+          "relationships" : [ {
+            "description" : "HUs generadas",
+            "destinationId" : "60",
+            "id" : "237",
+            "sourceId" : "58",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "HU para migraciones de BD, validacion y seeds de datos, inicializacion de esquemas.",
+          "documentation" : { },
+          "id" : "59",
+          "name" : "Sub Datos",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g3_dat"
+          },
+          "relationships" : [ {
+            "description" : "HUs generadas",
+            "destinationId" : "60",
+            "id" : "238",
+            "sourceId" : "59",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "Cobertura total de la GI en el set de HU. Sin duplicados, formato correcto, ACs verificables. Verifica que cada HU tenga minimo 3 criterios Gherkin (EXITOSO + ERROR + REGLA_NEGOCIO).",
+          "documentation" : { },
+          "id" : "60",
+          "name" : "Sub Critico",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g3_crit"
+          },
+          "relationships" : [ {
+            "description" : "brechas de cobertura o iteracion marcada por PO",
+            "destinationId" : "51",
+            "id" : "239",
+            "sourceId" : "60",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM validator"
+        } ],
+        "description" : "Estado: GENERANDO_HU. Desde GI final via MCP. Sub Planificador secuencial luego 7 workers en paralelo mas Sub Critico. HITL con PO en dos interrupts via SSE. Sub QA genera criterios Gherkin (minimo 3 por HU: exitoso, error, regla de negocio). Produce PlanDesarrollo y HistoriaUsuario[] con CriterioGherkin[] en MCP.",
+        "documentation" : { },
+        "id" : "50",
+        "name" : "Grafo 3 — Generacion HU",
+        "properties" : {
+          "structurizr.dsl.identifier" : "grafo3"
+        },
+        "relationships" : [ {
+          "description" : "Lee GI final; escribe PlanDesarrollo, HistoriaUsuario[] con CriterioGherkin[]",
+          "destinationId" : "73",
+          "id" : "104",
+          "sourceId" : "50",
+          "tags" : "Relationship",
+          "technology" : "MCP tools"
+        }, {
+          "description" : "Llamadas a modelo",
+          "destinationId" : "4",
+          "id" : "110",
+          "sourceId" : "50",
+          "tags" : "Relationship",
+          "technology" : "HTTPS"
+        }, {
+          "description" : "lee GI final",
+          "destinationId" : "74",
+          "id" : "174",
+          "sourceId" : "50",
+          "tags" : "Relationship"
+        }, {
+          "description" : "escribe PlanDesarrollo y HistoriaUsuario[] con CriterioGherkin[]",
+          "destinationId" : "77",
+          "id" : "175",
+          "sourceId" : "50",
+          "tags" : "Relationship"
+        }, {
+          "description" : "lee / escribe contexto de sesion",
+          "destinationId" : "79",
+          "id" : "176",
+          "sourceId" : "50",
+          "tags" : "Relationship"
+        }, {
+          "description" : "escribe InterruptHITL para plan y HU JSON",
+          "destinationId" : "76",
+          "id" : "177",
+          "sourceId" : "50",
+          "tags" : "Relationship"
+        } ],
+        "tags" : "Element,Container,LangGraph",
+        "technology" : "LangGraph + LLM"
+      }, {
+        "components" : [ {
+          "description" : "Coordina secciones, conflictos e iteracion. Gestiona interrupt con 3 rutas: aprobar, revision puntual o reconstruir.",
+          "documentation" : { },
+          "id" : "62",
+          "name" : "Orquestador",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g4_orq"
+          },
+          "relationships" : [ {
+            "description" : "delega (paralelo)",
+            "destinationId" : "63",
+            "id" : "240",
+            "sourceId" : "62",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega (paralelo)",
+            "destinationId" : "64",
+            "id" : "241",
+            "sourceId" : "62",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega (paralelo)",
+            "destinationId" : "65",
+            "id" : "242",
+            "sourceId" : "62",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega (paralelo)",
+            "destinationId" : "66",
+            "id" : "243",
+            "sourceId" : "62",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega (paralelo)",
+            "destinationId" : "67",
+            "id" : "244",
+            "sourceId" : "62",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega (paralelo)",
+            "destinationId" : "68",
+            "id" : "245",
+            "sourceId" : "62",
+            "tags" : "Relationship"
+          }, {
+            "description" : "delega (paralelo)",
+            "destinationId" : "69",
+            "id" : "246",
+            "sourceId" : "62",
+            "tags" : "Relationship"
+          }, {
+            "description" : "paralelo con workers",
+            "destinationId" : "70",
+            "id" : "247",
+            "sourceId" : "62",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LangGraph node"
+        }, {
+          "description" : "Consistencia arquitectural, puntos de integracion, patrones de diseno aplicables.",
+          "documentation" : { },
+          "id" : "63",
+          "name" : "Sub Arquitecto",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g4_arq"
+          },
+          "relationships" : [ {
+            "description" : "seccion del PRD",
+            "destinationId" : "71",
+            "id" : "248",
+            "sourceId" : "63",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "Spec de API, schemas, logica de negocio, manejo de errores y casos borde.",
+          "documentation" : { },
+          "id" : "64",
+          "name" : "Sub Backend",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g4_bk"
+          },
+          "relationships" : [ {
+            "description" : "seccion del PRD",
+            "destinationId" : "71",
+            "id" : "249",
+            "sourceId" : "64",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "Spec de componentes, flujos de pantalla, gestion de estado desde UI.",
+          "documentation" : { },
+          "id" : "65",
+          "name" : "Sub Frontend",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g4_fe"
+          },
+          "relationships" : [ {
+            "description" : "seccion del PRD",
+            "destinationId" : "71",
+            "id" : "250",
+            "sourceId" : "65",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "Criterios de aceptacion por HU (Gherkin), escenarios de prueba, Definition of Done verificable.",
+          "documentation" : { },
+          "id" : "66",
+          "name" : "Sub QA",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g4_qa"
+          },
+          "relationships" : [ {
+            "description" : "seccion del PRD",
+            "destinationId" : "71",
+            "id" : "251",
+            "sourceId" : "66",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "Flujos de usuario paso a paso, descripciones de wireframe, todos los estados UI.",
+          "documentation" : { },
+          "id" : "67",
+          "name" : "Sub UX",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g4_ux"
+          },
+          "relationships" : [ {
+            "description" : "seccion del PRD",
+            "destinationId" : "71",
+            "id" : "252",
+            "sourceId" : "67",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "Cambios de esquema, migraciones, validaciones e integridad referencial.",
+          "documentation" : { },
+          "id" : "68",
+          "name" : "Sub Datos",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g4_dat"
+          },
+          "relationships" : [ {
+            "description" : "seccion del PRD",
+            "destinationId" : "71",
+            "id" : "253",
+            "sourceId" : "68",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "Reglas de authn y authz por recurso, validaciones de entrada, datos sensibles.",
+          "documentation" : { },
+          "id" : "69",
+          "name" : "Sub Seguridad",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g4_sec"
+          },
+          "relationships" : [ {
+            "description" : "seccion del PRD",
+            "destinationId" : "71",
+            "id" : "254",
+            "sourceId" : "69",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM worker"
+        }, {
+          "description" : "Paralelo con workers. Lee TODOS los PRDs y HUs del feature. Detecta duplicaciones, contradicciones y solapamientos. Produce mapa de conflictos con referencias.",
+          "documentation" : { },
+          "id" : "70",
+          "name" : "Sub Consistencia",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g4_cons"
+          },
+          "relationships" : [ {
+            "description" : "mapa de conflictos",
+            "destinationId" : "71",
+            "id" : "255",
+            "sourceId" : "70",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM parallel validator"
+        }, {
+          "description" : "Implementabilidad: cero TBD, cero ambiguedades, cero interfaces sin definir. Verifica que todos los conflictos esten resueltos o excluidos.",
+          "documentation" : { },
+          "id" : "71",
+          "name" : "Sub Critico",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g4_crit"
+          },
+          "relationships" : [ {
+            "description" : "PRD implementable y sin conflictos",
+            "destinationId" : "72",
+            "id" : "256",
+            "sourceId" : "71",
+            "tags" : "Relationship"
+          }, {
+            "description" : "secciones ambiguas o conflictos sin resolver",
+            "destinationId" : "62",
+            "id" : "257",
+            "sourceId" : "71",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM validator"
+        }, {
+          "description" : "Paso final secuencial. Revisa y reescribe el PRD completo: coherencia, lenguaje preciso, Markdown bien estructurado, terminologia uniforme.",
+          "documentation" : { },
+          "id" : "72",
+          "name" : "Sub Redactor",
+          "properties" : {
+            "structurizr.dsl.identifier" : "g4_redr"
+          },
+          "relationships" : [ {
+            "description" : "PRD pulido — interrupt para LT",
+            "destinationId" : "62",
+            "id" : "258",
+            "sourceId" : "72",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "LLM sequential"
+        } ],
+        "description" : "Estado: HU_APROBADAS. Invocable N veces por feature. LT selecciona batch de HUs. 7 workers mas Sub Consistencia en paralelo, luego Sub Critico y Sub Redactor secuencial. HITL con LT via SSE (3 rutas: aprobar, revision puntual, reconstruir). Produce PRD Markdown en MCP.",
+        "documentation" : { },
+        "id" : "61",
+        "name" : "Grafo 4 — Generacion PRD",
+        "properties" : {
+          "structurizr.dsl.identifier" : "grafo4"
+        },
+        "relationships" : [ {
+          "description" : "Lee HUs, GI final, PRDs existentes; escribe PRD Markdown aprobado",
+          "destinationId" : "73",
+          "id" : "105",
+          "sourceId" : "61",
+          "tags" : "Relationship",
+          "technology" : "MCP tools"
+        }, {
+          "description" : "Llamadas a modelo",
+          "destinationId" : "4",
+          "id" : "111",
+          "sourceId" : "61",
+          "tags" : "Relationship",
+          "technology" : "HTTPS"
+        }, {
+          "description" : "lee GI final",
+          "destinationId" : "74",
+          "id" : "178",
+          "sourceId" : "61",
+          "tags" : "Relationship"
+        }, {
+          "description" : "lee HUs del batch; actualiza estado a CON_PRD",
+          "destinationId" : "77",
+          "id" : "179",
+          "sourceId" : "61",
+          "tags" : "Relationship"
+        }, {
+          "description" : "lee PRDs existentes; escribe PRD aprobado",
+          "destinationId" : "78",
+          "id" : "180",
+          "sourceId" : "61",
+          "tags" : "Relationship"
+        }, {
+          "description" : "lee / escribe contexto de sesion",
+          "destinationId" : "79",
+          "id" : "181",
+          "sourceId" : "61",
+          "tags" : "Relationship"
+        }, {
+          "description" : "escribe InterruptHITL para revision PRD",
+          "destinationId" : "76",
+          "id" : "182",
+          "sourceId" : "61",
+          "tags" : "Relationship"
+        } ],
+        "tags" : "Element,Container,LangGraph",
+        "technology" : "LangGraph + LLM"
+      }, {
+        "components" : [ {
+          "description" : "Grafo 1 escribe GI_BORRADOR al cierre de elicitacion. Grafo 2 lee GI_BORRADOR y escribe GI_FINAL (payload incluye nfrs[]). Grafos 3 y 4 solo leen GI_FINAL.",
+          "documentation" : { },
+          "id" : "74",
+          "name" : "Tool GI",
+          "properties" : {
+            "structurizr.dsl.identifier" : "mcp_tool_gi"
+          },
+          "relationships" : [ {
+            "description" : "escribe",
+            "destinationId" : "81",
+            "id" : "155",
+            "sourceId" : "74",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "MCP Tool"
+        }, {
+          "description" : "Grafo 0 escribe SE_DIAG (Fase 0) y SE_COMP (Fase 1) — unico propietario de estos tipos. Grafo 1 escribe TandaPreguntas y RespuestaHumano por ronda. GET contexto acumulado al inicio de cada ronda para todos los workers.",
+          "documentation" : { },
+          "id" : "75",
+          "name" : "Tool Sesion",
+          "properties" : {
+            "structurizr.dsl.identifier" : "mcp_tool_sesion"
+          },
+          "relationships" : [ {
+            "description" : "escribe",
+            "destinationId" : "81",
+            "id" : "156",
+            "sourceId" : "75",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "MCP Tool"
+        }, {
+          "description" : "Todos los grafos. POST InterruptHITL { tipo, estado: PENDIENTE, payload }. GET interrupt pendiente (usado por Router HITL del API). PUT marcar RESPONDIDO + payload respuesta. MCP emite SSE interrupt_activo al portal tras cada POST con estado PENDIENTE.",
+          "documentation" : { },
+          "id" : "76",
+          "name" : "Tool InterruptHITL",
+          "properties" : {
+            "structurizr.dsl.identifier" : "mcp_tool_int"
+          },
+          "relationships" : [ {
+            "description" : "escribe",
+            "destinationId" : "81",
+            "id" : "157",
+            "sourceId" : "76",
+            "tags" : "Relationship"
+          }, {
+            "description" : "emite SSE cuando estado = PENDIENTE",
+            "destinationId" : "80",
+            "id" : "161",
+            "sourceId" : "76",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "MCP Tool"
+        }, {
+          "description" : "Grafo 3: Sub Planificador POST PlanDesarrollo; workers POST HistoriaUsuario[] con criteriosAceptacion: CriterioGherkin[]; Sub Critico GET todas las HU para validar cobertura. Grafo 4: Sub Consistencia GET todas las HU; Grafo 4 PUT estado=CON_PRD en HUs cubiertas por el PRD aprobado.",
+          "documentation" : { },
+          "id" : "77",
+          "name" : "Tool Plan y HU",
+          "properties" : {
+            "structurizr.dsl.identifier" : "mcp_tool_plan_hu"
+          },
+          "relationships" : [ {
+            "description" : "escribe",
+            "destinationId" : "81",
+            "id" : "158",
+            "sourceId" : "77",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "MCP Tool"
+        }, {
+          "description" : "Solo Grafo 4. Sub Consistencia GET PRDs existentes para mapa de conflictos. Sub Redactor POST nuevo PRD (EN_REVISION_LT). Revision puntual: PUT secciones revisadas. Tras aprobacion LT: PUT estado=APROBADO.",
+          "documentation" : { },
+          "id" : "78",
+          "name" : "Tool PRD",
+          "properties" : {
+            "structurizr.dsl.identifier" : "mcp_tool_prd"
+          },
+          "relationships" : [ {
+            "description" : "escribe",
+            "destinationId" : "81",
+            "id" : "159",
+            "sourceId" : "78",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "MCP Tool"
+        }, {
+          "description" : "Todos los grafos. UPSERT ArtefactoMemoriaAgente CONTEXTO_SESION por ronda. Workers GET contexto acumulado total al inicio de cada ronda. Grafo 2: workers GET ArtefactoMemoriaAgente tipo ADR y COMPONENTE_TECNICO para no contradecir decisiones del Sub Arquitecto.",
+          "documentation" : { },
+          "id" : "79",
+          "name" : "Tool Contexto",
+          "properties" : {
+            "structurizr.dsl.identifier" : "mcp_tool_ctx"
+          },
+          "relationships" : [ {
+            "description" : "escribe",
+            "destinationId" : "81",
+            "id" : "160",
+            "sourceId" : "79",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "MCP Tool"
+        }, {
+          "description" : "Emite evento interrupt_activo al portal cuando Tool InterruptHITL recibe un POST con estado PENDIENTE. El portal identifica al actor (PO o LT) por el tipo de interrupt y muestra la pantalla correspondiente.",
+          "documentation" : { },
+          "id" : "80",
+          "name" : "SSE endpoint",
+          "properties" : {
+            "structurizr.dsl.identifier" : "mcp_sse"
+          },
+          "tags" : "Element,Component",
+          "technology" : "SSE"
+        }, {
+          "description" : "Toda escritura: verifica ACL (grafo emisor con permiso para ese tipoArtefacto en esa fase), INSERT en tabla auditoria, asigna version=N+1, rechaza si estadoFlujo del feature no es compatible. Lecturas sensibles (GI_FINAL, PRD): verifica ACL e INSERT en auditoria.",
+          "documentation" : { },
+          "id" : "81",
+          "name" : "Gobierno",
+          "properties" : {
+            "structurizr.dsl.identifier" : "mcp_gobierno"
+          },
+          "relationships" : [ {
+            "description" : "persistencia gobernada",
+            "destinationId" : "82",
+            "id" : "162",
+            "sourceId" : "81",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "Governance Layer"
+        }, {
+          "description" : "Unico punto de acceso a PostgreSQL en el canal agente. Expone operaciones tipadas por entidad: ArtefactoMemoriaAgente, SesionElicitacion, TandaPreguntas, RespuestaHumano, InterruptHITL, PlanDesarrollo, HistoriaUsuario, CriterioGherkin, PRD. Solo accesible via Gobierno.",
+          "documentation" : { },
+          "id" : "82",
+          "name" : "MCPRepository",
+          "properties" : {
+            "structurizr.dsl.identifier" : "mcp_repo"
+          },
+          "relationships" : [ {
+            "description" : "SQL",
+            "destinationId" : "83",
+            "id" : "163",
+            "sourceId" : "82",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "Repository"
+        } ],
+        "description" : "Unica capa de memoria de agentes. Lecturas y escrituras gobernadas hacia PostgreSQL: ACL, auditoria, versionado. Expone tools tipadas por artefacto. Emite SSE al portal cuando un grafo escribe un InterruptHITL pendiente.",
+        "documentation" : { },
+        "id" : "73",
+        "name" : "Servidor MCP",
+        "properties" : {
+          "structurizr.dsl.identifier" : "mcp"
+        },
+        "relationships" : [ {
+          "description" : "SSE — interrupt_activo al portal",
+          "destinationId" : "6",
+          "id" : "92",
+          "sourceId" : "73",
+          "tags" : "Relationship",
+          "technology" : "SSE"
+        }, {
+          "description" : "Persistencia gobernada — ACL, auditoria, versionado",
+          "destinationId" : "83",
+          "id" : "106",
+          "sourceId" : "73",
+          "tags" : "Relationship",
+          "technology" : "SQL"
+        } ],
+        "tags" : "Element,Container,MCP",
+        "technology" : "MCP Server"
+      }, {
+        "description" : "Almacenamiento compartido. Canal aplicacion: API para dominio y estados. Canal agente: MCP para memoria de agentes. Los agentes nunca acceden directamente.",
+        "documentation" : { },
+        "id" : "83",
+        "name" : "PostgreSQL",
+        "properties" : {
+          "structurizr.dsl.identifier" : "pg"
+        },
+        "tags" : "Element,Container,Database",
+        "technology" : "PostgreSQL 16"
+      } ],
+      "description" : "Cinco grafos LangGraph: Grafo 0 (diagnostico y comprension), Grafo 1 (elicitacion), Grafo 2 (definicion tecnica), Grafo 3 (generacion HU), Grafo 4 (generacion PRD). Memoria de agentes centralizada en MCP Server con gobierno. Interrupts HITL via SSE. Portal web con API REST hacia PostgreSQL para CRUD y transiciones de estado.",
+      "documentation" : { },
+      "id" : "5",
+      "name" : "botsquad-studio",
+      "properties" : {
+        "structurizr.dsl.identifier" : "botsquad"
+      },
+      "relationships" : [ {
+        "description" : "Llamadas a modelo LLM para orquestadores y subagentes",
+        "destinationId" : "4",
+        "id" : "87",
+        "sourceId" : "5",
+        "tags" : "Relationship"
+      } ],
+      "tags" : "Element,Software System"
+    } ]
+  },
+  "name" : "botsquad-studio",
+  "properties" : {
+    "structurizr.inspection.error" : "143",
+    "structurizr.dsl" : "d29ya3NwYWNlICJib3RzcXVhZC1zdHVkaW8iICJQbGF0YWZvcm1hIGRlIGFnZW50ZXMgSUEgY29uIGNpbmNvIGdyYWZvcyBMYW5nR3JhcGggcGFyYSBsYSBlc3BlY2lmaWNhY2lvbiBjb21wbGV0YSBkZSBmZWF0dXJlczogZGlhZ25vc3RpY28geSBjb21wcmVuc2lvbiBkZSBpZGVhIChHcmFmbyAwKSwgZWxpY2l0YWNpb24gZnVuY2lvbmFsIChHcmFmbyAxKSwgZGVmaW5pY2lvbiB0ZWNuaWNhIChHcmFmbyAyKSwgZ2VuZXJhY2lvbiBkZSBIVSAoR3JhZm8gMykgeSBnZW5lcmFjaW9uIGRlIFBSRCAoR3JhZm8gNCkuIE1lbW9yaWEgZGUgYWdlbnRlcyBnb2Jlcm5hZGEgdmlhIE1DUC4gSW50ZXJydXB0cyBISVRMIHZpYSBTU0U7IHJlYW51ZGFjaW9uIGRlIGdyYWZvcyB2aWEgY29sYSBDZWxlcnkvUmVkaXMuIiB7CgogIG1vZGVsIHsKCiAgICAvLyDilIDilIAgUGVyc29uYXMg4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSACgogICAgcG8gID0gcGVyc29uICJQcm9kdWN0IE93bmVyIiAgIkluZ3Jlc2EgaWRlYSBkZSBmZWF0dXJlLiBDb25maXJtYSBkaWFnbm9zdGljbyB5IGFwcnVlYmEgY29tcHJlbnNpb24gKEdyYWZvIDApLiBJdGVyYSBlbGljaXRhY2lvbiBmdW5jaW9uYWwgKEdyYWZvIDEpIHkgcmV2aXNpb24gZGUgaGlzdG9yaWFzIGRlIHVzdWFyaW8gKEdyYWZvIDMpIGNvbW8gaHVtYW4taW4tdGhlLWxvb3AuIgogICAgbHQgID0gcGVyc29uICJMaWRlciBUZWNuaWNvIiAgIkl0ZXJhIGRlZmluaWNpb24gdGVjbmljYSAoR3JhZm8gMikgeSByZXZpc2lvbiBkZSBQUkRzIChHcmFmbyA0KSBjb21vIGh1bWFuLWluLXRoZS1sb29wLiBBcHJ1ZWJhIEdJIGZpbmFsIHZpYSBEU1IgY2hlY2tsaXN0LiBBcHJ1ZWJhIFBSRHMgeSBjaWVycmEgZmVhdHVyZS4iCiAgICBicGEgPSBwZXJzb24gIkVxdWlwbyBCUEEiICAgICAiRGVzYXJyb2xsYSwgZGVzcGxpZWdhIHkgb3BlcmEgbGEgcGxhdGFmb3JtYS4iCgogICAgLy8g4pSA4pSAIFNpc3RlbWEgZXh0ZXJubyDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIAKCiAgICBsbG0gPSBzb2Z0d2FyZVN5c3RlbSAiUHJvdmVlZG9yIExMTSIgIk1vZGVsb3MgZGUgbGVuZ3VhamUgY29uc3VtaWRvcyBwb3IgbG9zIGNpbmNvIGdyYWZvcyBMYW5nR3JhcGggeSBzdXMgc3ViYWdlbnRlcy4iIHsKICAgICAgdGFncyAiRXh0ZXJuYWwiCiAgICB9CgogICAgLy8g4pSA4pSAIFNpc3RlbWEgcHJpbmNpcGFsIOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgAoKICAgIGJvdHNxdWFkID0gc29mdHdhcmVTeXN0ZW0gImJvdHNxdWFkLXN0dWRpbyIgIkNpbmNvIGdyYWZvcyBMYW5nR3JhcGg6IEdyYWZvIDAgKGRpYWdub3N0aWNvIHkgY29tcHJlbnNpb24pLCBHcmFmbyAxIChlbGljaXRhY2lvbiksIEdyYWZvIDIgKGRlZmluaWNpb24gdGVjbmljYSksIEdyYWZvIDMgKGdlbmVyYWNpb24gSFUpLCBHcmFmbyA0IChnZW5lcmFjaW9uIFBSRCkuIE1lbW9yaWEgZGUgYWdlbnRlcyBjZW50cmFsaXphZGEgZW4gTUNQIFNlcnZlciBjb24gZ29iaWVybm8uIEludGVycnVwdHMgSElUTCB2aWEgU1NFLiBQb3J0YWwgd2ViIGNvbiBBUEkgUkVTVCBoYWNpYSBQb3N0Z3JlU1FMIHBhcmEgQ1JVRCB5IHRyYW5zaWNpb25lcyBkZSBlc3RhZG8uIiB7CgogICAgICAvLyDilIDilIAgQ29udGVuZWRvcmVzIOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgAoKICAgICAgdWkgPSBjb250YWluZXIgIlBvcnRhbCB3ZWIiICJWaXN0YXMgcG9yIHJvbDogUE8gZ2VzdGlvbmEgZGlhZ25vc3RpY28sIGVsaWNpdGFjaW9uIHkgSFU7IExUIGdlc3Rpb25hIGRlZmluaWNpb24gdGVjbmljYSB5IFBSRHMuIENSVUQgZGUgZG9taW5pbyB5IHRyYW5zaWNpb25lcyBkZSBlc3RhZG8gdmlhIEFQSS4gUmVjaWJlIGludGVycnVwdHMgSElUTCB2aWEgU1NFIGRlbCBNQ1AuIiAiQW5ndWxhciIgewogICAgICAgIHRhZ3MgIlVJIgoKICAgICAgICB1aV9yb3V0ZXIgICAgPSBjb21wb25lbnQgIkFwcE1vZHVsZSArIFJvdXRlck1vZHVsZSIgICAgICAiRW5ydXRhbWllbnRvIHBvciByb2wgKFBPIC8gTFQpLCBsYXp5LWxvYWRpbmcgZGUgbW9kdWxvcyBkZSBmZWF0dXJlLCBndWFyZHMgZGUgYXV0ZW50aWNhY2lvbi4iICJBbmd1bGFyIE1vZHVsZSIKICAgICAgICB1aV9tb2RfcHJveSAgPSBjb21wb25lbnQgIk1vZHVsbyBQcm95ZWN0b3MiICAgICAgICAgICAgICAiQ1JVRCBkZSBQcm95ZWN0byB5IEZlYXR1cmUuIFRhYmxlcm8gZGUgZXN0YWRvIGRlIGZsdWpvLiBCb3RvbiBkZSB0cmFuc2ljaW9uIGRlIGVzdGFkby4iICJBbmd1bGFyIEZlYXR1cmUgTW9kdWxlIgogICAgICAgIHVpX21vZF9kaWFnICA9IGNvbXBvbmVudCAiTW9kdWxvIERpYWdub3N0aWNvIiAgICAgICAgICAgICJQYW50YWxsYSBTMjogbXVlc3RyYSBkaWFnbm9zdGljbyAoRmFzZSAwKSB5IGNvbXByZW5zaW9uIChGYXNlIDEpIGdlbmVyYWRvcyBwb3IgR3JhZm8gMC4gUE8gY29uZmlybWEgbyBjb3JyaWdlIGNhZGEgdW5vIHZpYSBISVRMLiIgIkFuZ3VsYXIgRmVhdHVyZSBNb2R1bGUiCiAgICAgICAgdWlfbW9kX2VsaWMgID0gY29tcG9uZW50ICJNb2R1bG8gRWxpY2l0YWNpb24iICAgICAgICAgICAgIlBhbnRhbGxhIFMzOiBzZXNpb24gSElUTCBjb24gUE8uIE11ZXN0cmEgdGFuZGFzIGRlIHByZWd1bnRhcyBkZWwgU3ViIENyaXRpY28geSByZWNvZ2UgcmVzcHVlc3RhcyBlbiB0aWVtcG8gcmVhbCB2aWEgU1NFLiIgIkFuZ3VsYXIgRmVhdHVyZSBNb2R1bGUiCiAgICAgICAgdWlfbW9kX2RlZiAgID0gY29tcG9uZW50ICJNb2R1bG8gRGVmaW5pY2lvbiBUZWNuaWNhIiAgICAgIlBhbnRhbGxhIFM1OiBzZXNpb24gSElUTCBjb24gTFQuIE11ZXN0cmEgcHJlZ3VudGFzIHRlY25pY2FzIHkgcmV2aXNpb24gZGUgR0kgZmluYWwuIFM2OiBEU1IgY2hlY2tsaXN0LiIgIkFuZ3VsYXIgRmVhdHVyZSBNb2R1bGUiCiAgICAgICAgdWlfbW9kX2h1ICAgID0gY29tcG9uZW50ICJNb2R1bG8gR2VuZXJhY2lvbiBIVSIgICAgICAgICAgIlBhbnRhbGxhIFM4OiBzZXNpb24gSElUTCBjb24gUE8uIEFwcm9iYWNpb24gZGUgcGxhbiB5IHJldmlzaW9uIGl0ZXJhdGl2YSBkZSBIVSBjb24gY3JpdGVyaW9zIEdoZXJraW4uIiAiQW5ndWxhciBGZWF0dXJlIE1vZHVsZSIKICAgICAgICB1aV9tb2RfcHJkICAgPSBjb21wb25lbnQgIk1vZHVsbyBHZW5lcmFjaW9uIFBSRCIgICAgICAgICAiUGFudGFsbGEgUzEwOiBzZXNpb24gSElUTCBjb24gTFQuIFJldmlzaW9uIGRlIFBSRCBNYXJrZG93biBjb24gcnV0YXMgYXByb2JhciwgcmV2aXNpb24gcHVudHVhbCB5IHJlY29uc3RydWlyLiIgIkFuZ3VsYXIgRmVhdHVyZSBNb2R1bGUiCiAgICAgICAgdWlfYXBpX3N2YyAgID0gY29tcG9uZW50ICJBcGlTZXJ2aWNlIiAgICAgICAgICAgICAgICAgICAgIkNsaWVudGUgSFRUUCBjZW50cmFsaXphZG8uIEVuY2Fwc3VsYSBsbGFtYWRhcyBSRVNUIGFsIEFQSSBiYWNrZW5kLiBFeHBvbmUgb2JzZXJ2YWJsZXMgcmVhY3Rpdm9zLiIgIkFuZ3VsYXIgU2VydmljZSIKICAgICAgICB1aV9oaXRsX3N2YyAgPSBjb21wb25lbnQgIkhpdGxTZXJ2aWNlIiAgICAgICAgICAgICAgICAgICAiU3VzY3JpYmUgU1NFIGRlbCBNQ1AgU2VydmVyLiBFbnJ1dGEgY2FkYSBpbnRlcnJ1cHRfYWN0aXZvIGFsIG1vZHVsbyBhY3Rpdm8gc2VndW4gdGlwbyAoRElBR05PU1RJQ09fUkVWSVNJT04sIENPTVBSRU5TSU9OX1JFVklTSU9OLCBUQU5EQV9QUkVHVU5UQVMpLiBMbGFtYSBQT1NUIC9oaXRsL3Jlc3BvbmRlciBhbCBBUEkgY3VhbmRvIGVsIGFjdG9yIHJlc3BvbmRlLiIgIkFuZ3VsYXIgU2VydmljZSIKICAgICAgICB1aV9hdXRoX3N2YyAgPSBjb21wb25lbnQgIkF1dGhTZXJ2aWNlICsgSldUIEludGVyY2VwdG9yIiAiQXV0ZW50aWNhY2lvbiwgc2VzaW9uIGRlIHVzdWFyaW8sIGFkanVudGEgSldUIGVuIGNhZGEgcGV0aWNpb24gSFRUUC4iICJBbmd1bGFyIFNlcnZpY2UiCiAgICAgIH0KCiAgICAgIGFwaSA9IGNvbnRhaW5lciAiQVBJIGJhY2tlbmQiICJEb21pbmlvOiBwcm95ZWN0b3MsIGZlYXR1cmVzLCBHSSwgZXN0YWRvcyBkZSBmbHVqbywgSFUsIFBSRC4gRGV0ZWN0YSB0cmFuc2ljaW9uZXMgZGUgZXN0YWRvIHkgZGlzcGFyYSBlbCBncmFmbyBjb3JyZXNwb25kaWVudGUgdmlhIGNvbGEuIFJlY2liZSByZXNwdWVzdGFzIEhJVEwgZGVsIHBvcnRhbCB5IHB1YmxpY2EgUkVBTlVEQVJfR1JBRk8uIENhbmFsIGRlIGFwbGljYWNpb24gaGFjaWEgUG9zdGdyZVNRTC4iICJGYXN0QVBJICsgU1FMQWxjaGVteSArIENlbGVyeS9SZWRpcyIgewogICAgICAgIHRhZ3MgIkJhY2tlbmQiCgogICAgICAgIGFwaV9yb3V0ZXJfZmVhdCA9IGNvbXBvbmVudCAiUm91dGVyIEZlYXR1cmVzIiAgICAgICAgIlBBVENIIC9mZWF0dXJlcy97ZmlkfS9lc3RhZG8gcGFyYSB0b2RhcyBsYXMgdHJhbnNpY2lvbmVzIGRlIEVzdGFkb0ZsdWpvRmVhdHVyZS4gR0VUL1BPU1QgZGUgcHJveWVjdG9zIHkgZmVhdHVyZXMuIFZhbGlkYSB0cmFuc2ljaW9uIGRlIGVzdGFkbyBwcmV2aWEgeSBkZWxlZ2EgYSBGZWF0dXJlU2VydmljZS4iICJGYXN0QVBJIFJvdXRlciIKICAgICAgICBhcGlfcm91dGVyX2h1ICAgPSBjb21wb25lbnQgIlJvdXRlciBIVSIgICAgICAgICAgICAgICJHRVQgL2ZlYXR1cmVzL3tmaWR9L2hpc3RvcmlhcyB5IFBBVENIIC9oaXN0b3JpYXMve2hpZH0gY29uIHsgZXN0YWRvLCBjb21lbnRhcmlvUE8gfS4gUE8gdXNhIGVzdGUgcm91dGVyIHBhcmEgbWFyY2FyIEhVIGNvbW8gQVBST0JBREEgbyBFTl9JVEVSQUNJT04gZHVyYW50ZSBHcmFmbyAzLiIgIkZhc3RBUEkgUm91dGVyIgogICAgICAgIGFwaV9yb3V0ZXJfcHJkICA9IGNvbXBvbmVudCAiUm91dGVyIFBSRCIgICAgICAgICAgICAgIkdFVCAvZmVhdHVyZXMve2ZpZH0vaGlzdG9yaWFzP2VzdGFkbz1BUFJPQkFEQSBwYXJhIHNlbGVjY2lvbiBkZSBiYXRjaC4gUE9TVCAvZmVhdHVyZXMve2ZpZH0vcHJkcy9nZW5lcmFyIGNvbiBodUlkcy4gUEFUQ0ggL3ByZHMve3ByaWR9L2VzdGFkbyBwYXJhIGFwcm9iYXIgUFJEIHkgdHJhbnNpY2lvbmFyIEhVcyBhIENPTl9QUkQuIiAiRmFzdEFQSSBSb3V0ZXIiCiAgICAgICAgYXBpX3JvdXRlcl9oaXRsID0gY29tcG9uZW50ICJSb3V0ZXIgSElUTCIgICAgICAgICAgICAiR0VUIC9mZWF0dXJlcy97ZmlkfS9oaXRsL2FjdGl2byDigJQgcG9ydGFsIGxlZSBlbCBpbnRlcnJ1cHQgcGVuZGllbnRlIHBhcmEgbW9zdHJhcmxvIGFsIGFjdG9yLiBQT1NUIC9mZWF0dXJlcy97ZmlkfS9oaXRsL3Jlc3BvbmRlciDigJQgYWN0b3IgZW52aWEgcmVzcHVlc3RhOyBBUEkgbWFyY2EgZWwgSW50ZXJydXB0SElUTCBjb21vIFJFU1BPTkRJRE8gZW4gTUNQIHkgcHVibGljYSBSRUFOVURBUl9HUkFGTyBlbiBsYSBjb2xhLiIgIkZhc3RBUEkgUm91dGVyIgogICAgICAgIGFwaV9zdmNfZmVhdCAgICA9IGNvbXBvbmVudCAiRmVhdHVyZVNlcnZpY2UiICAgICAgICAgIk9ycXVlc3RhIHRvZGFzIGxhcyB0cmFuc2ljaW9uZXMgZGUgRXN0YWRvRmx1am9GZWF0dXJlLiBFbiBFTElDSVRBTkRPOiBJTlNFUlQgU2VzaW9uRWxpY2l0YWNpb24uIEVuIEVMSUNJVEFDSU9OX0NPTVBMRVRBREE6IGNpZXJyYSBzZXNpb24geSBhdXRvLWF2YW56YSBhIEdJX0JPUlJBRE9SIHNpIGdpQXJ0ZWZhY3RvSWQgcHJlc2VudGUuIEVuIExJU1RBX1BBUkFfREVTQVJST0xMTzogdmFsaWRhIHF1ZSB0b2RhcyBsYXMgSFUgdGllbmVuIGVzdGFkbyBDT05fUFJEIGFudGVzIGRlIHBlcm1pdGlyIGxhIHRyYW5zaWNpb24uIiAiRmFzdEFQSSBTZXJ2aWNlIgogICAgICAgIGFwaV9kaXNwYXRjaGVyICA9IGNvbXBvbmVudCAiR3JhZm9EaXNwYXRjaGVyIiAgICAgICAgIlB1YmxpY2EgZXZlbnRvcyBhIGxhIGNvbGEgQ2VsZXJ5L1JlZGlzIHBhcmEgZGlzcGFyYXIgbyByZWFudWRhciBncmFmb3MuIERJQUdOT1NUSUNBTkRPIOKGkiBkaXNwYXJhIEdyYWZvIDAuIEVMSUNJVEFORE8g4oaSIGRpc3BhcmEgR3JhZm8gMS4gREVGSU5JRU5ET19SRVFfVEVDTklDT1Mg4oaSIGRpc3BhcmEgR3JhZm8gMi4gR0VORVJBTkRPX0hVIOKGkiBkaXNwYXJhIEdyYWZvIDMuIEdyYWZvIDQgc2UgaW52b2NhIGRpcmVjdGFtZW50ZSBkZXNkZSBQT1NUIC9wcmRzL2dlbmVyYXIuIEhJVEwgcmVzcG9uZGlkbyDihpIgcHVibGljYSBSRUFOVURBUl9HUkFGTyBjb24gaW50ZXJydXB0SWQuIiAiQmFja2dyb3VuZCBUYXNrIC8gQ2VsZXJ5IgogICAgICAgIGFwaV9jb2xhICAgICAgICA9IGNvbXBvbmVudCAiQ29sYSBkZSBldmVudG9zIiAgICAgICAgIkNlbGVyeSArIFJlZGlzLiBDb2xhczogZGlzcGFyby1ncmFmb3MgKGluaWNpYSBHcmFmbyAwLzEvMi8zKSwgcmVhbnVkYXItZ3JhZm8gKHJlYW51ZGEgZ3JhZm8gdHJhcyBISVRMIHJlc3BvbmRpZG8pLCBwYXRjaC1lc3RhZG8taW50ZXJubyAodXNhZG8gcG9yIEdyYWZvIDAgcGFyYSBQQVRDSCBFTElDSVRBTkRPIHkgR3JhZm8gMiBwYXJhIFBBVENIIEdJX0ZJTkFMX1BFTkRJRU5URSBzaW4gYWN0b3IgaHVtYW5vKS4iICJDZWxlcnkgV29ya2VyIgogICAgICAgIGFwaV9yZXBvICAgICAgICA9IGNvbXBvbmVudCAiU1FMQWxjaGVteVJlcG9zaXRvcnkiICAgIkVqZWN1dGEgdG9kYXMgbGFzIG9wZXJhY2lvbmVzIFNRTCBkZWwgY2FuYWwgYXBsaWNhY2lvbjogSU5TRVJUL1VQREFURSBGZWF0dXJlLCBTZXNpb25FbGljaXRhY2lvbi4gU0VMRUNUIGRlIGFydGVmYWN0b3MgZXNjcml0b3MgcG9yIE1DUCAoQ29tcG9uZW50ZVRlY25pY28sIFRlY25vbG9naWEsIEFEUiwgSGlzdG9yaWFVc3VhcmlvLCBQbGFuRGVzYXJyb2xsbywgUFJEKSBwYXJhIHNlcnZpcmxvcyBhbCBwb3J0YWwuIE5VTkNBIGVzY3JpYmUgYXJ0ZWZhY3RvcyBkZSBhZ2VudGUuIiAiU1FMQWxjaGVteSBSZXBvc2l0b3J5IgogICAgICAgIGFwaV9hdXRoICAgICAgICA9IGNvbXBvbmVudCAiQXV0aERlcGVuZGVuY3kiICAgICAgICAgICJEZXBlbmRlbmNpYSBGYXN0QVBJOiB2YWxpZGEgSldULCBleHRyYWUgcm9sIChQTyAvIExUIC8gQlBBKS4gUmVzdHJpbmdlIHRyYW5zaWNpb25lcyBzZWd1biByb2w6IEVMSUNJVEFORE8geSBIVV9BUFJPQkFEQVMgc29sbyBQTzsgREVGSU5JRU5ET19SRVFfVEVDTklDT1MsIFJFUV9URUNOSUNPU19BUFJPQkFET1MgeSBMSVNUQV9QQVJBX0RFU0FSUk9MTE8gc29sbyBMVC4iICJGYXN0QVBJIERlcGVuZGVuY3kiCiAgICAgIH0KCiAgICAgIC8vIOKUgOKUgCBHcmFmbyAwIOKAlCBEaWFnbm9zdGljbyB5IENvbXByZW5zaW9uIOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgAoKICAgICAgZ3JhZm8wID0gY29udGFpbmVyICJHcmFmbyAwIOKAlCBEaWFnbm9zdGljbyB5IENvbXByZW5zaW9uIiAiRXN0YWRvOiBESUFHTk9TVElDQU5ETy4gQWN0b3IgdW5pY286IE9ycXVlc3RhZG9yIHNpbiB3b3JrZXJzIHBhcmFsZWxvcy4gSElUTCBjb24gUE8gZW4gZG9zIGludGVycnVwdHMgdmlhIFNTRTogY29uZmlybWFjaW9uIGRlIGRpYWdub3N0aWNvIHkgYXByb2JhY2lvbiBkZSBjb21wcmVuc2lvbi4gUHJvZHVjZSBTRV9ESUFHIHkgU0VfQ09NUCBlbiBNQ1AuIEFsIGNvbXBsZXRhciwgc2VuYWxpemEgUEFUQ0ggRUxJQ0lUQU5ETyB2aWEgY29sYSBpbnRlcm5hLiIgIkxhbmdHcmFwaCArIExMTSIgewogICAgICAgIHRhZ3MgIkxhbmdHcmFwaCIKCiAgICAgICAgZzBfb3JxID0gY29tcG9uZW50ICJPcnF1ZXN0YWRvciBHcmFmbyAwIiAiQWN0b3IgdW5pY28gZGVsIGdyYWZvLiBMZWUgaWRlYSAodGl0dWxvICsgZGVzY3JpcGNpb24pIHZpYSBNQ1AgVG9vbCBDb250ZXh0by4gRmFzZSAwOiBhbmFsaXphIHZhY2lvcywgc3VwdWVzdG9zIHkgY29udHJhZGljY2lvbmVzOyBlc2NyaWJlIFNFX0RJQUcuIEludGVycnVwdCBQTyAoU1NFKS4gRmFzZSAxOiBlbGFib3JhIGNvbXByZW5zaW9uIGNvbXBsZXRhIChxdWUgc2UgY29uc3RydXllLCBvYmpldGl2bywgdmFsb3IsIGFsY2FuY2UsIGRlcGVuZGVuY2lhcyk7IGVzY3JpYmUgU0VfQ09NUC4gSW50ZXJydXB0IFBPIChTU0UpLiBBbCBhcHJvYmFyOiBzZW5hbGl6YSBQQVRDSCBFTElDSVRBTkRPIHZpYSBjb2xhIGludGVybmEgY29uIHNlcnZpY2UgdG9rZW4uIiAiTGFuZ0dyYXBoIG5vZGUiCiAgICAgIH0KCiAgICAgIC8vIOKUgOKUgCBHcmFmbyAxIOKAlCBFbGljaXRhY2lvbiDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIAKCiAgICAgIGdyYWZvMSA9IGNvbnRhaW5lciAiR3JhZm8gMSDigJQgRWxpY2l0YWNpb24iICJFc3RhZG86IEVMSUNJVEFORE8uIEFycmFuY2EgdHJhcyBHcmFmbyAwIGNvbXBsZXRvLiBMZWUgRElBR05PU1RJQ08gKyBDT01QUkVOU0lPTiBkZSBNQ1AuIDcgd29ya2VycyBlbiBwYXJhbGVsbyBtYXMgU3ViIENyaXRpY28uIEhJVEwgY29uIFBPIHBvciByb25kYXMgdmlhIFNTRS4gUHJvZHVjZSBHSSBib3JyYWRvciBlbiBNQ1AuIiAiTGFuZ0dyYXBoICsgTExNIiB7CiAgICAgICAgdGFncyAiTGFuZ0dyYXBoIgoKICAgICAgICBnMV9vcnEgID0gY29tcG9uZW50ICJPcnF1ZXN0YWRvciIgICAiTGVlIERJQUdOT1NUSUNPICsgQ09NUFJFTlNJT04gZGUgTUNQIGFsIGFycmFuY2FyLiBDb29yZGluYSBmbHVqbyBwb3Igcm9uZGFzLCBzaW50ZXNpcyB5IGdlc3Rpb24gZGUgaW50ZXJydXB0cyBkZWwgUE8gdmlhIFNTRS4iICJMYW5nR3JhcGggbm9kZSIKICAgICAgICBnMV9mdW4gID0gY29tcG9uZW50ICJTdWIgRnVuY2lvbmFsIiAiUmVnbGFzIGRlIG5lZ29jaW8sIGNhc29zIGRlIHVzbywgY3JpdGVyaW9zIGRlIGFjZXB0YWNpb24sIGFtYmlndWVkYWRlcyBmdW5jaW9uYWxlcy4iICJMTE0gd29ya2VyIgogICAgICAgIGcxX3V4ICAgPSBjb21wb25lbnQgIlN1YiBVWCIgICAgICAgICJGbHVqb3MgZGUgcGFudGFsbGFzLCBlc3RhZG9zIGVycm9yL2NhcmdhL3ZhY2lvLCBpbnRlcmFjY2lvbmVzLCBhY2Nlc2liaWxpZGFkLiIgIkxMTSB3b3JrZXIiCiAgICAgICAgZzFfZGF0ICA9IGNvbXBvbmVudCAiU3ViIERhdG9zIiAgICAgIkVudGlkYWRlcyBudWV2YXMvbW9kaWZpY2FkYXMsIG93bmVyc2hpcCBkZWwgZGF0bywgY2ljbG8gZGUgdmlkYS4iICJMTE0gd29ya2VyIgogICAgICAgIGcxX2ltcCAgPSBjb21wb25lbnQgIlN1YiBJbXBhY3RvIiAgICJGZWF0dXJlcyB5IG1vZHVsb3MgYWZlY3RhZG9zLCBzdXBlcmZpY2llIGRlIHJlZ3Jlc2lvbiBmdW5jaW9uYWwuIiAiTExNIHdvcmtlciIKICAgICAgICBnMV9sZWcgID0gY29tcG9uZW50ICJTdWIgTGVnYWwiICAgICAiUHJpdmFjaWRhZCwgY29uc2VudGltaWVudG8sIHJldGVuY2lvbiwgYXVkaXRvcmlhLCByZWd1bGFjaW9uZXMuIiAiTExNIHdvcmtlciIKICAgICAgICBnMV9wbyAgID0gY29tcG9uZW50ICJTdWIgUE8iICAgICAgICAiQ29oZXJlbmNpYSBjb24gdmlzaW9uIGRlIHByb2R1Y3RvLCBwcmlvcmlkYWQsIHByb3B1ZXN0YSBNVlAsIGFsY2FuY2UuIiAiTExNIHdvcmtlciIKICAgICAgICBnMV9jdHggID0gY29tcG9uZW50ICJTdWIgQ29udGV4dG8iICAiRGVwZW5kZW5jaWFzIGV4dGVybmFzLCBpbnRlZ3JhY2lvbmVzLCBmbHVqb3MgZXh0cmVtbyBhIGV4dHJlbW8sIGNhc29zIGJvcmRlLiIgIkxMTSB3b3JrZXIiCiAgICAgICAgZzFfY3JpdCA9IGNvbXBvbmVudCAiU3ViIENyaXRpY28iICAgIkV2YWx1YSBjb21wbGV0aXR1ZCBwb3Igcm9uZGEgc29icmUgY29udGV4dG8gYWN1bXVsYWRvIHRvdGFsLiBMaXN0YSBpdGVtcyBjZXJyYWRvcyB5IGFiaWVydG9zLiBFc2NhbGEgaXRlbXMgc2luIHByb2dyZXNvIGVuIE4gcm9uZGFzLiBCbG9xdWVhIGNpZXJyZSBtaWVudHJhcyBoYXlhIGl0ZW1zIGFiaWVydG9zLiIgIkxMTSB2YWxpZGF0b3IiCiAgICAgIH0KCiAgICAgIC8vIOKUgOKUgCBHcmFmbyAyIOKAlCBEZWZpbmljaW9uIFRlY25pY2Eg4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSACgogICAgICBncmFmbzIgPSBjb250YWluZXIgIkdyYWZvIDIg4oCUIERlZmluaWNpb24gVGVjbmljYSIgIkVzdGFkbzogREVGSU5JRU5ET19SRVFfVEVDTklDT1MuIERlc2RlIEdJIGJvcnJhZG9yIHZpYSBNQ1AuIDggd29ya2VycyBlbiBwYXJhbGVsbyBtYXMgU3ViIENyaXRpY28uIEhJVEwgY29uIExUIChyb25kYXMgKyByZXZpc2lvbiBHSSBmaW5hbCkuIFN1YiBBcnF1aXRlY3RvIGdlbmVyYSBORlJzIGNvbiB2YWxvcmVzIG51bWVyaWNvcy4gVHJhbnNpY2lvbiBHSV9GSU5BTF9QRU5ESUVOVEUgZGlzcGFyYWRhIHBvciBlbCBncmFmbyB2aWEgY29sYSAobm8gcG9yIGh1bWFubykuIFByb2R1Y2UgR0kgZmluYWwsIENvbXBvbmVudGVUZWNuaWNvLCBORlIgeSBBRFIgZW4gTUNQLiIgIkxhbmdHcmFwaCArIExMTSIgewogICAgICAgIHRhZ3MgIkxhbmdHcmFwaCIKCiAgICAgICAgZzJfb3JxICA9IGNvbXBvbmVudCAiT3JxdWVzdGFkb3IiICAgICAgICJDb29yZGluYSBhbmFsaXNpcyB0ZWNuaWNvLCBzaW50ZXNpcywgY29uc29saWRhIEdJIEZpbmFsIGNvbiBORlJzIG51bWVyaWNvcywgY29tcG9uZW50ZXMgeSBBRFJzLiBHZXN0aW9uYSBpbnRlcnJ1cHRzIGRlbCBMVC4gU2VuYWxpemEgR0lfRklOQUxfUEVORElFTlRFIHZpYSBjb2xhIGludGVybmEgY29uIHNlcnZpY2UgdG9rZW4uIiAiTGFuZ0dyYXBoIG5vZGUiCiAgICAgICAgZzJfYXJxICA9IGNvbXBvbmVudCAiU3ViIEFycXVpdGVjdG8iICAgICJDb21wb25lbnRlcyBkZWwgc2lzdGVtYSwgcGF0cm9uZXMgZGUgZGlzZW5vLCB0ZWNub2xvZ2lhcywgQURScyBjb24gdHJhZGVvZmZzIGV4cGxpY2l0b3MgKG1pbmltbyAyIGFsdGVybmF0aXZhcykuIE5GUnMgY29uIHZhbG9yZXMgbnVtZXJpY29zOiBwOTUgbGF0ZW5jaWEsIHVwdGltZSAlLCBUUFMsIHVtYnJhbGVzIGRlIHNlZ3VyaWRhZC4iICJMTE0gd29ya2VyIgogICAgICAgIGcyX2Z1biAgPSBjb21wb25lbnQgIlN1YiBGdW5jaW9uYWwiICAgICAiVmVyaWZpY2EgcXVlIGVsIGRpc2VubyBubyBjb250cmFkaWdhIHJlZ2xhcyBkZSBuZWdvY2lvLiBWYWxpZGEgY29iZXJ0dXJhIGRlIHRvZG9zIGxvcyBBQ3MuIiAiTExNIHdvcmtlciIKICAgICAgICBnMl9kYXQgID0gY29tcG9uZW50ICJTdWIgRGF0b3MiICAgICAgICAgIkNhbWJpb3MgZGUgZXNxdWVtYSwgbWlncmFjaW9uZXMsIGNvbXBhdGliaWxpZGFkLCBpbmRpY2VzIHkgcGF0cm9uZXMgZGUgY29uc3VsdGEuIiAiTExNIHdvcmtlciIKICAgICAgICBnMl9pbnQgID0gY29tcG9uZW50ICJTdWIgSW50ZWdyYWNpb25lcyIgIkNvbnRyYXRvcyBkZSBBUEkgeSBldmVudG9zLCBlc3F1ZW1hcyBkZSBtZW5zYWplcywgcmV0cm9jb21wYXRpYmlsaWRhZC4iICJMTE0gd29ya2VyIgogICAgICAgIGcyX3BlciAgPSBjb21wb25lbnQgIlN1YiBQZXJmb3JtYW5jZSIgICAiRXN0aW1hY2lvbmVzIGRlIGNhcmdhLCBlc3RyYXRlZ2lhIGRlIGNhY2hlLCBxdWVyaWVzIGxlbnRvcywgY3VlbGxvcyBkZSBib3RlbGxhLiIgIkxMTSB3b3JrZXIiCiAgICAgICAgZzJfZGV2ICA9IGNvbXBvbmVudCAiU3ViIERldk9wcyIgICAgICAgICJJbXBhY3RvIGVuIGRlcGxveSwgY2FtYmlvcyBkZSBpbmZyYSwgdmFyaWFibGVzIGRlIGVudG9ybm8sIGVzY2FsYWJpbGlkYWQsIHJvbGxiYWNrLiIgIkxMTSB3b3JrZXIiCiAgICAgICAgZzJfcmllICA9IGNvbXBvbmVudCAiU3ViIFJpZXNnb3MiICAgICAgICJJbXBsaWNhY2lvbmVzIGRlIHNlZ3VyaWRhZCwgbW9kb3MgZGUgZmFsbG8sIHRlc3RhYmlsaWRhZCwgb2JzZXJ2YWJpbGlkYWQsIFNMT3MuIiAiTExNIHdvcmtlciIKICAgICAgICBnMl9kZXUgID0gY29tcG9uZW50ICJTdWIgRGV1ZGEiICAgICAgICAgIlJlY29ydGVzIGRlIGRpc2VubywgcmVmYWN0b3JpbmcgcGVuZGllbnRlLCB1cmdlbmNpYSBkZSBsYSBkZXVkYSBpbnRyb2R1Y2lkYS4iICJMTE0gd29ya2VyIgogICAgICAgIGcyX2NyaXQgPSBjb21wb25lbnQgIlN1YiBDcml0aWNvIiAgICAgICAiQ29tcGxldGl0dWQgZGVsIEdJOiBjYWRhIGNvbXBvbmVudGUganVzdGlmaWNhZG8sIGNhZGEgQURSIGNvbiB0cmFkZW9mZnMsIE5GUnMgY29uIHZhbG9yZXMgbnVtZXJpY29zLCBzaW4gaW50ZXJmYWNlcyBpbmRlZmluaWRhcyBuaSBUQkQgc2luIG93bmVyLiIgIkxMTSB2YWxpZGF0b3IiCiAgICAgIH0KCiAgICAgIC8vIOKUgOKUgCBHcmFmbyAzIOKAlCBHZW5lcmFjaW9uIEhVIOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgAoKICAgICAgZ3JhZm8zID0gY29udGFpbmVyICJHcmFmbyAzIOKAlCBHZW5lcmFjaW9uIEhVIiAiRXN0YWRvOiBHRU5FUkFORE9fSFUuIERlc2RlIEdJIGZpbmFsIHZpYSBNQ1AuIFN1YiBQbGFuaWZpY2Fkb3Igc2VjdWVuY2lhbCBsdWVnbyA3IHdvcmtlcnMgZW4gcGFyYWxlbG8gbWFzIFN1YiBDcml0aWNvLiBISVRMIGNvbiBQTyBlbiBkb3MgaW50ZXJydXB0cyB2aWEgU1NFLiBTdWIgUUEgZ2VuZXJhIGNyaXRlcmlvcyBHaGVya2luIChtaW5pbW8gMyBwb3IgSFU6IGV4aXRvc28sIGVycm9yLCByZWdsYSBkZSBuZWdvY2lvKS4gUHJvZHVjZSBQbGFuRGVzYXJyb2xsbyB5IEhpc3RvcmlhVXN1YXJpb1tdIGNvbiBDcml0ZXJpb0doZXJraW5bXSBlbiBNQ1AuIiAiTGFuZ0dyYXBoICsgTExNIiB7CiAgICAgICAgdGFncyAiTGFuZ0dyYXBoIgoKICAgICAgICBnM19vcnEgID0gY29tcG9uZW50ICJPcnF1ZXN0YWRvciIgICAgICAiQ29vcmRpbmEgcGxhbiwgZ2VuZXJhY2lvbiBlIGl0ZXJhY2lvbiBkZSBIVS4gR2VzdGlvbmEgMiBpbnRlcnJ1cHRzIGRlbCBQTyB2aWEgU1NFLiIgIkxhbmdHcmFwaCBub2RlIgogICAgICAgIGczX3BsYW4gPSBjb21wb25lbnQgIlN1YiBQbGFuaWZpY2Fkb3IiICJQYXNvIHNlY3VlbmNpYWwgYW50ZXMgZGUgd29ya2Vycy4gRGVzY29tcG9uZSBHSSBlbiBvYmpldGl2b3MgeSBjb21wb25lbnRlcyBkZSBkZXNhcnJvbGxvLiBQbGFuIHByZXNlbnRhZG8gYSBQTyBwYXJhIGFwcm9iYWNpb24gYW50ZXMgZGUgZ2VuZXJhciBIVS4iICJMTE0gc2VxdWVudGlhbCIKICAgICAgICBnM19iayAgID0gY29tcG9uZW50ICJTdWIgRGV2IEJhY2tlbmQiICAiSFUgcGFyYSBlbmRwb2ludHMsIGxvZ2ljYSBkZSBuZWdvY2lvLCBjYXBhIGRlIGRhdG9zIGUgaW50ZWdyYWNpb25lcy4iICJMTE0gd29ya2VyIgogICAgICAgIGczX2ZlICAgPSBjb21wb25lbnQgIlN1YiBEZXYgRnJvbnRlbmQiICJIVSBwYXJhIGNvbXBvbmVudGVzIFVJLCBuYXZlZ2FjaW9uLCBnZXN0aW9uIGRlIGVzdGFkbyBlIGludGVyYWNjaW9uZXMuIiAiTExNIHdvcmtlciIKICAgICAgICBnM19xYSAgID0gY29tcG9uZW50ICJTdWIgUUEiICAgICAgICAgICAiSFUgcGFyYSBlc2NlbmFyaW9zIGRlIHBydWViYSB5IGNhc29zIGJvcmRlLiBHZW5lcmEgY3JpdGVyaW9zIEdoZXJraW46IG1pbmltbyAzIHBvciBIVSAoRVhJVE9TTyArIEVSUk9SICsgUkVHTEFfTkVHT0NJTyksIGNhZGEgdW5vIGNvbiBkYWRvL2N1YW5kby9lbnRvbmNlcy4iICJMTE0gd29ya2VyIgogICAgICAgIGczX3V4ICAgPSBjb21wb25lbnQgIlN1YiBVWCIgICAgICAgICAgICJIVSBwYXJhIHVzYWJpbGlkYWQsIGFjY2VzaWJpbGlkYWQsIGVzdGFkb3MgZGUgZXJyb3IsIGNhcmdhIHkgdmFjaW8uIiAiTExNIHdvcmtlciIKICAgICAgICBnM19zZWMgID0gY29tcG9uZW50ICJTdWIgU2VndXJpZGFkIiAgICAiSFUgcGFyYSBhdXRlbnRpY2FjaW9uLCBhdXRvcml6YWNpb24sIHZhbGlkYWNpb25lcyBkZSBzZWd1cmlkYWQgeSBjaWZyYWRvLiIgIkxMTSB3b3JrZXIiCiAgICAgICAgZzNfZG9wICA9IGNvbXBvbmVudCAiU3ViIERldk9wcyIgICAgICAgIkhVIHBhcmEgcGlwZWxpbmVzIENJL0NELCBjb25maWd1cmFjaW9uIGRlIGluZnJhLCBtb25pdG9yZW8geSBhbGVydGFzLiIgIkxMTSB3b3JrZXIiCiAgICAgICAgZzNfZGF0ICA9IGNvbXBvbmVudCAiU3ViIERhdG9zIiAgICAgICAgIkhVIHBhcmEgbWlncmFjaW9uZXMgZGUgQkQsIHZhbGlkYWNpb24geSBzZWVkcyBkZSBkYXRvcywgaW5pY2lhbGl6YWNpb24gZGUgZXNxdWVtYXMuIiAiTExNIHdvcmtlciIKICAgICAgICBnM19jcml0ID0gY29tcG9uZW50ICJTdWIgQ3JpdGljbyIgICAgICAiQ29iZXJ0dXJhIHRvdGFsIGRlIGxhIEdJIGVuIGVsIHNldCBkZSBIVS4gU2luIGR1cGxpY2Fkb3MsIGZvcm1hdG8gY29ycmVjdG8sIEFDcyB2ZXJpZmljYWJsZXMuIFZlcmlmaWNhIHF1ZSBjYWRhIEhVIHRlbmdhIG1pbmltbyAzIGNyaXRlcmlvcyBHaGVya2luIChFWElUT1NPICsgRVJST1IgKyBSRUdMQV9ORUdPQ0lPKS4iICJMTE0gdmFsaWRhdG9yIgogICAgICB9CgogICAgICAvLyDilIDilIAgR3JhZm8gNCDigJQgR2VuZXJhY2lvbiBQUkQg4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSACgogICAgICBncmFmbzQgPSBjb250YWluZXIgIkdyYWZvIDQg4oCUIEdlbmVyYWNpb24gUFJEIiAiRXN0YWRvOiBIVV9BUFJPQkFEQVMuIEludm9jYWJsZSBOIHZlY2VzIHBvciBmZWF0dXJlLiBMVCBzZWxlY2Npb25hIGJhdGNoIGRlIEhVcy4gNyB3b3JrZXJzIG1hcyBTdWIgQ29uc2lzdGVuY2lhIGVuIHBhcmFsZWxvLCBsdWVnbyBTdWIgQ3JpdGljbyB5IFN1YiBSZWRhY3RvciBzZWN1ZW5jaWFsLiBISVRMIGNvbiBMVCB2aWEgU1NFICgzIHJ1dGFzOiBhcHJvYmFyLCByZXZpc2lvbiBwdW50dWFsLCByZWNvbnN0cnVpcikuIFByb2R1Y2UgUFJEIE1hcmtkb3duIGVuIE1DUC4iICJMYW5nR3JhcGggKyBMTE0iIHsKICAgICAgICB0YWdzICJMYW5nR3JhcGgiCgogICAgICAgIGc0X29ycSAgPSBjb21wb25lbnQgIk9ycXVlc3RhZG9yIiAgICAgICAiQ29vcmRpbmEgc2VjY2lvbmVzLCBjb25mbGljdG9zIGUgaXRlcmFjaW9uLiBHZXN0aW9uYSBpbnRlcnJ1cHQgY29uIDMgcnV0YXM6IGFwcm9iYXIsIHJldmlzaW9uIHB1bnR1YWwgbyByZWNvbnN0cnVpci4iICJMYW5nR3JhcGggbm9kZSIKICAgICAgICBnNF9hcnEgID0gY29tcG9uZW50ICJTdWIgQXJxdWl0ZWN0byIgICAgIkNvbnNpc3RlbmNpYSBhcnF1aXRlY3R1cmFsLCBwdW50b3MgZGUgaW50ZWdyYWNpb24sIHBhdHJvbmVzIGRlIGRpc2VubyBhcGxpY2FibGVzLiIgIkxMTSB3b3JrZXIiCiAgICAgICAgZzRfYmsgICA9IGNvbXBvbmVudCAiU3ViIEJhY2tlbmQiICAgICAgICJTcGVjIGRlIEFQSSwgc2NoZW1hcywgbG9naWNhIGRlIG5lZ29jaW8sIG1hbmVqbyBkZSBlcnJvcmVzIHkgY2Fzb3MgYm9yZGUuIiAiTExNIHdvcmtlciIKICAgICAgICBnNF9mZSAgID0gY29tcG9uZW50ICJTdWIgRnJvbnRlbmQiICAgICAgIlNwZWMgZGUgY29tcG9uZW50ZXMsIGZsdWpvcyBkZSBwYW50YWxsYSwgZ2VzdGlvbiBkZSBlc3RhZG8gZGVzZGUgVUkuIiAiTExNIHdvcmtlciIKICAgICAgICBnNF9xYSAgID0gY29tcG9uZW50ICJTdWIgUUEiICAgICAgICAgICAgIkNyaXRlcmlvcyBkZSBhY2VwdGFjaW9uIHBvciBIVSAoR2hlcmtpbiksIGVzY2VuYXJpb3MgZGUgcHJ1ZWJhLCBEZWZpbml0aW9uIG9mIERvbmUgdmVyaWZpY2FibGUuIiAiTExNIHdvcmtlciIKICAgICAgICBnNF91eCAgID0gY29tcG9uZW50ICJTdWIgVVgiICAgICAgICAgICAgIkZsdWpvcyBkZSB1c3VhcmlvIHBhc28gYSBwYXNvLCBkZXNjcmlwY2lvbmVzIGRlIHdpcmVmcmFtZSwgdG9kb3MgbG9zIGVzdGFkb3MgVUkuIiAiTExNIHdvcmtlciIKICAgICAgICBnNF9kYXQgID0gY29tcG9uZW50ICJTdWIgRGF0b3MiICAgICAgICAgIkNhbWJpb3MgZGUgZXNxdWVtYSwgbWlncmFjaW9uZXMsIHZhbGlkYWNpb25lcyBlIGludGVncmlkYWQgcmVmZXJlbmNpYWwuIiAiTExNIHdvcmtlciIKICAgICAgICBnNF9zZWMgID0gY29tcG9uZW50ICJTdWIgU2VndXJpZGFkIiAgICAgIlJlZ2xhcyBkZSBhdXRobiB5IGF1dGh6IHBvciByZWN1cnNvLCB2YWxpZGFjaW9uZXMgZGUgZW50cmFkYSwgZGF0b3Mgc2Vuc2libGVzLiIgIkxMTSB3b3JrZXIiCiAgICAgICAgZzRfY29ucyA9IGNvbXBvbmVudCAiU3ViIENvbnNpc3RlbmNpYSIgICJQYXJhbGVsbyBjb24gd29ya2Vycy4gTGVlIFRPRE9TIGxvcyBQUkRzIHkgSFVzIGRlbCBmZWF0dXJlLiBEZXRlY3RhIGR1cGxpY2FjaW9uZXMsIGNvbnRyYWRpY2Npb25lcyB5IHNvbGFwYW1pZW50b3MuIFByb2R1Y2UgbWFwYSBkZSBjb25mbGljdG9zIGNvbiByZWZlcmVuY2lhcy4iICJMTE0gcGFyYWxsZWwgdmFsaWRhdG9yIgogICAgICAgIGc0X2NyaXQgPSBjb21wb25lbnQgIlN1YiBDcml0aWNvIiAgICAgICAiSW1wbGVtZW50YWJpbGlkYWQ6IGNlcm8gVEJELCBjZXJvIGFtYmlndWVkYWRlcywgY2VybyBpbnRlcmZhY2VzIHNpbiBkZWZpbmlyLiBWZXJpZmljYSBxdWUgdG9kb3MgbG9zIGNvbmZsaWN0b3MgZXN0ZW4gcmVzdWVsdG9zIG8gZXhjbHVpZG9zLiIgIkxMTSB2YWxpZGF0b3IiCiAgICAgICAgZzRfcmVkciA9IGNvbXBvbmVudCAiU3ViIFJlZGFjdG9yIiAgICAgICJQYXNvIGZpbmFsIHNlY3VlbmNpYWwuIFJldmlzYSB5IHJlZXNjcmliZSBlbCBQUkQgY29tcGxldG86IGNvaGVyZW5jaWEsIGxlbmd1YWplIHByZWNpc28sIE1hcmtkb3duIGJpZW4gZXN0cnVjdHVyYWRvLCB0ZXJtaW5vbG9naWEgdW5pZm9ybWUuIiAiTExNIHNlcXVlbnRpYWwiCiAgICAgIH0KCiAgICAgIC8vIOKUgOKUgCBJbmZyYWVzdHJ1Y3R1cmEg4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSA4pSACgogICAgICBtY3AgPSBjb250YWluZXIgIlNlcnZpZG9yIE1DUCIgIlVuaWNhIGNhcGEgZGUgbWVtb3JpYSBkZSBhZ2VudGVzLiBMZWN0dXJhcyB5IGVzY3JpdHVyYXMgZ29iZXJuYWRhcyBoYWNpYSBQb3N0Z3JlU1FMOiBBQ0wsIGF1ZGl0b3JpYSwgdmVyc2lvbmFkby4gRXhwb25lIHRvb2xzIHRpcGFkYXMgcG9yIGFydGVmYWN0by4gRW1pdGUgU1NFIGFsIHBvcnRhbCBjdWFuZG8gdW4gZ3JhZm8gZXNjcmliZSB1biBJbnRlcnJ1cHRISVRMIHBlbmRpZW50ZS4iICJNQ1AgU2VydmVyIiB7CiAgICAgICAgdGFncyAiTUNQIgoKICAgICAgICBtY3BfdG9vbF9naSAgICAgID0gY29tcG9uZW50ICJUb29sIEdJIiAgICAgICAgICAgICAgICAgIkdyYWZvIDEgZXNjcmliZSBHSV9CT1JSQURPUiBhbCBjaWVycmUgZGUgZWxpY2l0YWNpb24uIEdyYWZvIDIgbGVlIEdJX0JPUlJBRE9SIHkgZXNjcmliZSBHSV9GSU5BTCAocGF5bG9hZCBpbmNsdXllIG5mcnNbXSkuIEdyYWZvcyAzIHkgNCBzb2xvIGxlZW4gR0lfRklOQUwuIiAiTUNQIFRvb2wiCiAgICAgICAgbWNwX3Rvb2xfc2VzaW9uICA9IGNvbXBvbmVudCAiVG9vbCBTZXNpb24iICAgICAgICAgICAgICJHcmFmbyAwIGVzY3JpYmUgU0VfRElBRyAoRmFzZSAwKSB5IFNFX0NPTVAgKEZhc2UgMSkg4oCUIHVuaWNvIHByb3BpZXRhcmlvIGRlIGVzdG9zIHRpcG9zLiBHcmFmbyAxIGVzY3JpYmUgVGFuZGFQcmVndW50YXMgeSBSZXNwdWVzdGFIdW1hbm8gcG9yIHJvbmRhLiBHRVQgY29udGV4dG8gYWN1bXVsYWRvIGFsIGluaWNpbyBkZSBjYWRhIHJvbmRhIHBhcmEgdG9kb3MgbG9zIHdvcmtlcnMuIiAiTUNQIFRvb2wiCiAgICAgICAgbWNwX3Rvb2xfaW50ICAgICA9IGNvbXBvbmVudCAiVG9vbCBJbnRlcnJ1cHRISVRMIiAgICAgICJUb2RvcyBsb3MgZ3JhZm9zLiBQT1NUIEludGVycnVwdEhJVEwgeyB0aXBvLCBlc3RhZG86IFBFTkRJRU5URSwgcGF5bG9hZCB9LiBHRVQgaW50ZXJydXB0IHBlbmRpZW50ZSAodXNhZG8gcG9yIFJvdXRlciBISVRMIGRlbCBBUEkpLiBQVVQgbWFyY2FyIFJFU1BPTkRJRE8gKyBwYXlsb2FkIHJlc3B1ZXN0YS4gTUNQIGVtaXRlIFNTRSBpbnRlcnJ1cHRfYWN0aXZvIGFsIHBvcnRhbCB0cmFzIGNhZGEgUE9TVCBjb24gZXN0YWRvIFBFTkRJRU5URS4iICJNQ1AgVG9vbCIKICAgICAgICBtY3BfdG9vbF9wbGFuX2h1ID0gY29tcG9uZW50ICJUb29sIFBsYW4geSBIVSIgICAgICAgICAgIkdyYWZvIDM6IFN1YiBQbGFuaWZpY2Fkb3IgUE9TVCBQbGFuRGVzYXJyb2xsbzsgd29ya2VycyBQT1NUIEhpc3RvcmlhVXN1YXJpb1tdIGNvbiBjcml0ZXJpb3NBY2VwdGFjaW9uOiBDcml0ZXJpb0doZXJraW5bXTsgU3ViIENyaXRpY28gR0VUIHRvZGFzIGxhcyBIVSBwYXJhIHZhbGlkYXIgY29iZXJ0dXJhLiBHcmFmbyA0OiBTdWIgQ29uc2lzdGVuY2lhIEdFVCB0b2RhcyBsYXMgSFU7IEdyYWZvIDQgUFVUIGVzdGFkbz1DT05fUFJEIGVuIEhVcyBjdWJpZXJ0YXMgcG9yIGVsIFBSRCBhcHJvYmFkby4iICJNQ1AgVG9vbCIKICAgICAgICBtY3BfdG9vbF9wcmQgICAgID0gY29tcG9uZW50ICJUb29sIFBSRCIgICAgICAgICAgICAgICAgIlNvbG8gR3JhZm8gNC4gU3ViIENvbnNpc3RlbmNpYSBHRVQgUFJEcyBleGlzdGVudGVzIHBhcmEgbWFwYSBkZSBjb25mbGljdG9zLiBTdWIgUmVkYWN0b3IgUE9TVCBudWV2byBQUkQgKEVOX1JFVklTSU9OX0xUKS4gUmV2aXNpb24gcHVudHVhbDogUFVUIHNlY2Npb25lcyByZXZpc2FkYXMuIFRyYXMgYXByb2JhY2lvbiBMVDogUFVUIGVzdGFkbz1BUFJPQkFETy4iICJNQ1AgVG9vbCIKICAgICAgICBtY3BfdG9vbF9jdHggICAgID0gY29tcG9uZW50ICJUb29sIENvbnRleHRvIiAgICAgICAgICAgIlRvZG9zIGxvcyBncmFmb3MuIFVQU0VSVCBBcnRlZmFjdG9NZW1vcmlhQWdlbnRlIENPTlRFWFRPX1NFU0lPTiBwb3Igcm9uZGEuIFdvcmtlcnMgR0VUIGNvbnRleHRvIGFjdW11bGFkbyB0b3RhbCBhbCBpbmljaW8gZGUgY2FkYSByb25kYS4gR3JhZm8gMjogd29ya2VycyBHRVQgQXJ0ZWZhY3RvTWVtb3JpYUFnZW50ZSB0aXBvIEFEUiB5IENPTVBPTkVOVEVfVEVDTklDTyBwYXJhIG5vIGNvbnRyYWRlY2lyIGRlY2lzaW9uZXMgZGVsIFN1YiBBcnF1aXRlY3RvLiIgIk1DUCBUb29sIgogICAgICAgIG1jcF9zc2UgICAgICAgICAgPSBjb21wb25lbnQgIlNTRSBlbmRwb2ludCIgICAgICAgICAgICAiRW1pdGUgZXZlbnRvIGludGVycnVwdF9hY3Rpdm8gYWwgcG9ydGFsIGN1YW5kbyBUb29sIEludGVycnVwdEhJVEwgcmVjaWJlIHVuIFBPU1QgY29uIGVzdGFkbyBQRU5ESUVOVEUuIEVsIHBvcnRhbCBpZGVudGlmaWNhIGFsIGFjdG9yIChQTyBvIExUKSBwb3IgZWwgdGlwbyBkZSBpbnRlcnJ1cHQgeSBtdWVzdHJhIGxhIHBhbnRhbGxhIGNvcnJlc3BvbmRpZW50ZS4iICJTU0UiCiAgICAgICAgbWNwX2dvYmllcm5vICAgICA9IGNvbXBvbmVudCAiR29iaWVybm8iICAgICAgICAgICAgICAgICJUb2RhIGVzY3JpdHVyYTogdmVyaWZpY2EgQUNMIChncmFmbyBlbWlzb3IgY29uIHBlcm1pc28gcGFyYSBlc2UgdGlwb0FydGVmYWN0byBlbiBlc2EgZmFzZSksIElOU0VSVCBlbiB0YWJsYSBhdWRpdG9yaWEsIGFzaWduYSB2ZXJzaW9uPU4rMSwgcmVjaGF6YSBzaSBlc3RhZG9GbHVqbyBkZWwgZmVhdHVyZSBubyBlcyBjb21wYXRpYmxlLiBMZWN0dXJhcyBzZW5zaWJsZXMgKEdJX0ZJTkFMLCBQUkQpOiB2ZXJpZmljYSBBQ0wgZSBJTlNFUlQgZW4gYXVkaXRvcmlhLiIgIkdvdmVybmFuY2UgTGF5ZXIiCiAgICAgICAgbWNwX3JlcG8gICAgICAgICA9IGNvbXBvbmVudCAiTUNQUmVwb3NpdG9yeSIgICAgICAgICAgICJVbmljbyBwdW50byBkZSBhY2Nlc28gYSBQb3N0Z3JlU1FMIGVuIGVsIGNhbmFsIGFnZW50ZS4gRXhwb25lIG9wZXJhY2lvbmVzIHRpcGFkYXMgcG9yIGVudGlkYWQ6IEFydGVmYWN0b01lbW9yaWFBZ2VudGUsIFNlc2lvbkVsaWNpdGFjaW9uLCBUYW5kYVByZWd1bnRhcywgUmVzcHVlc3RhSHVtYW5vLCBJbnRlcnJ1cHRISVRMLCBQbGFuRGVzYXJyb2xsbywgSGlzdG9yaWFVc3VhcmlvLCBDcml0ZXJpb0doZXJraW4sIFBSRC4gU29sbyBhY2Nlc2libGUgdmlhIEdvYmllcm5vLiIgIlJlcG9zaXRvcnkiCiAgICAgIH0KCiAgICAgIHBnID0gY29udGFpbmVyICJQb3N0Z3JlU1FMIiAiQWxtYWNlbmFtaWVudG8gY29tcGFydGlkby4gQ2FuYWwgYXBsaWNhY2lvbjogQVBJIHBhcmEgZG9taW5pbyB5IGVzdGFkb3MuIENhbmFsIGFnZW50ZTogTUNQIHBhcmEgbWVtb3JpYSBkZSBhZ2VudGVzLiBMb3MgYWdlbnRlcyBudW5jYSBhY2NlZGVuIGRpcmVjdGFtZW50ZS4iICJQb3N0Z3JlU1FMIDE2IiB7CiAgICAgICAgdGFncyAiRGF0YWJhc2UiCiAgICAgIH0KICAgIH0KCiAgICAvLyDilIDilIAgUmVsYWNpb25lcyDigJQgTml2ZWwgQ29udGV4dCDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIAKCiAgICBwbyAgLT4gYm90c3F1YWQgIklkZWEgZGUgZmVhdHVyZSwgZGlhZ25vc3RpY28gSElUTCwgZWxpY2l0YWNpb24gSElUTCwgcmV2aXNpb24gSFUsIHRyYW5zaWNpb25lcyBkZSBlc3RhZG8iCiAgICBsdCAgLT4gYm90c3F1YWQgIkRlZmluaWNpb24gdGVjbmljYSBISVRMLCByZXZpc2lvbiBQUkQsIGFwcm9iYWNpb24gR0kgZmluYWwgKERTUiksIGNpZXJyZSBkZSBmZWF0dXJlIgogICAgYnBhIC0+IGJvdHNxdWFkICJEZXNhcnJvbGxvIHkgb3BlcmFjaW9uIgogICAgYm90c3F1YWQgLT4gbGxtICJMbGFtYWRhcyBhIG1vZGVsbyBMTE0gcGFyYSBvcnF1ZXN0YWRvcmVzIHkgc3ViYWdlbnRlcyIKCiAgICAvLyDilIDilIAgUmVsYWNpb25lcyDigJQgTml2ZWwgQ29udGFpbmVyIOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgAoKICAgIHBvIC0+IHVpICJIVFRQUyIKICAgIGx0IC0+IHVpICJIVFRQUyIKCiAgICAvLyBDYW5hbCBhcGxpY2FjaW9uCiAgICB1aSAgLT4gYXBpICJKU09OIC8gSFRUUFMg4oCUIGNvbnN1bHRhcywgZWRpY2lvbiwgdHJhbnNpY2lvbmVzIGRlIGVzdGFkbyIKICAgIGFwaSAtPiBwZyAgIkNSVUQgZG9taW5pbyArIHRyYW5zaWNpb25lcyBkZSBlc3RhZG8iICJPUk0gLyBTUUwiCgogICAgLy8gSElUTDogUG9ydGFsIHJlY2liZSBTU0UgZGVsIE1DUDsgcmVzcG9uZGUgdmlhIEFQSQogICAgbWNwICAtPiB1aSAgICAgIlNTRSDigJQgaW50ZXJydXB0X2FjdGl2byBhbCBwb3J0YWwiICJTU0UiCiAgICB1aSAgIC0+IGFwaSAgICAiUE9TVCAvaGl0bC9yZXNwb25kZXIg4oCUIGFjdG9yIGVudmlhIHJlc3B1ZXN0YSIgIkhUVFBTIgogICAgYXBpICAtPiBtY3AgICAgIk1hcmNhIEludGVycnVwdEhJVEwgUkVTUE9ORElETzsgcHVibGljYSBSRUFOVURBUl9HUkFGTyBlbiBjb2xhIiAiTUNQIFRvb2wiCgogICAgLy8gQVBJIGRpc3BhcmEgZ3JhZm9zIHZpYSBjb2xhIGFsIGRldGVjdGFyIGNhbWJpb3MgZGUgZXN0YWRvCiAgICBhcGkgLT4gZ3JhZm8wICJEaXNwYXJhIGFsIGRldGVjdGFyIERJQUdOT1NUSUNBTkRPIiAiQ2VsZXJ5IC8gQ29sYSIKICAgIGFwaSAtPiBncmFmbzEgIkRpc3BhcmEgYWwgZGV0ZWN0YXIgRUxJQ0lUQU5ETyIgIkNlbGVyeSAvIENvbGEiCiAgICBhcGkgLT4gZ3JhZm8yICJEaXNwYXJhIGFsIGRldGVjdGFyIERFRklOSUVORE9fUkVRX1RFQ05JQ09TIiAiQ2VsZXJ5IC8gQ29sYSIKICAgIGFwaSAtPiBncmFmbzMgIkRpc3BhcmEgYWwgZGV0ZWN0YXIgR0VORVJBTkRPX0hVIiAiQ2VsZXJ5IC8gQ29sYSIKCiAgICAvLyBHcmFmb3Mgc2VuYWxpemFuIHRyYW5zaWNpb25lcyBpbnRlcm5hcyB2aWEgY29sYSAoc2luIGFjdG9yIGh1bWFubykKICAgIGdyYWZvMCAtPiBhcGkgIlBBVENIIEVMSUNJVEFORE8gdmlhIGNvbGEgaW50ZXJuYSAoc2VydmljZSB0b2tlbikiICJDZWxlcnkgLyBDb2xhIgogICAgZ3JhZm8yIC0+IGFwaSAiUEFUQ0ggR0lfRklOQUxfUEVORElFTlRFIHZpYSBjb2xhIGludGVybmEgKHNlcnZpY2UgdG9rZW4pIiAiQ2VsZXJ5IC8gQ29sYSIKCiAgICAvLyBDYW5hbCBhZ2VudGU6IEdyYWZvcyAtPiBNQ1AgLT4gUG9zdGdyZVNRTCAgKE5VTkNBIGRpcmVjdG8gYWdlbnRlIGEgUEcpCiAgICBncmFmbzAgLT4gbWNwICJFc2NyaWJlIFNFX0RJQUcsIFNFX0NPTVAsIEludGVycnVwdEhJVEwgKGRpYWdub3N0aWNvIHkgY29tcHJlbnNpb24pIiAiTUNQIHRvb2xzIgogICAgZ3JhZm8xIC0+IG1jcCAiTGVlIERJQUdOT1NUSUNPK0NPTVBSRU5TSU9OOyBlc2NyaWJlIFRhbmRhUHJlZ3VudGFzLCBHSSBib3JyYWRvciIgIk1DUCB0b29scyIKICAgIGdyYWZvMiAtPiBtY3AgIkxlZSBHSSBib3JyYWRvcjsgZXNjcmliZSBHSSBmaW5hbCBjb24gTkZScywgQ29tcG9uZW50ZVRlY25pY28sIEFEUiIgIk1DUCB0b29scyIKICAgIGdyYWZvMyAtPiBtY3AgIkxlZSBHSSBmaW5hbDsgZXNjcmliZSBQbGFuRGVzYXJyb2xsbywgSGlzdG9yaWFVc3VhcmlvW10gY29uIENyaXRlcmlvR2hlcmtpbltdIiAiTUNQIHRvb2xzIgogICAgZ3JhZm80IC0+IG1jcCAiTGVlIEhVcywgR0kgZmluYWwsIFBSRHMgZXhpc3RlbnRlczsgZXNjcmliZSBQUkQgTWFya2Rvd24gYXByb2JhZG8iICJNQ1AgdG9vbHMiCiAgICBtY3AgICAgLT4gcGcgICJQZXJzaXN0ZW5jaWEgZ29iZXJuYWRhIOKAlCBBQ0wsIGF1ZGl0b3JpYSwgdmVyc2lvbmFkbyIgIlNRTCIKCiAgICAvLyBHcmFmb3MgLT4gTExNCiAgICBncmFmbzAgLT4gbGxtICJMbGFtYWRhcyBhIG1vZGVsbyIgIkhUVFBTIgogICAgZ3JhZm8xIC0+IGxsbSAiTGxhbWFkYXMgYSBtb2RlbG8iICJIVFRQUyIKICAgIGdyYWZvMiAtPiBsbG0gIkxsYW1hZGFzIGEgbW9kZWxvIiAiSFRUUFMiCiAgICBncmFmbzMgLT4gbGxtICJMbGFtYWRhcyBhIG1vZGVsbyIgIkhUVFBTIgogICAgZ3JhZm80IC0+IGxsbSAiTGxhbWFkYXMgYSBtb2RlbG8iICJIVFRQUyIKCiAgICAvLyDilIDilIAgUmVsYWNpb25lcyDigJQgTml2ZWwgQ29tcG9uZW50IOKAlCBQb3J0YWwgd2ViIOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgAoKICAgIHVpX21vZF9wcm95ICAtPiB1aV9hcGlfc3ZjICAgIkhUVFAgY2FsbHMiCiAgICB1aV9tb2RfZGlhZyAgLT4gdWlfYXBpX3N2YyAgICJIVFRQIGNhbGxzIgogICAgdWlfbW9kX2RpYWcgIC0+IHVpX2hpdGxfc3ZjICAicmVjaWJlIFNTRSBpbnRlcnJ1cHQg4oCUIG11ZXN0cmEgZGlhZ25vc3RpY28gbyBjb21wcmVuc2lvbiIKICAgIHVpX21vZF9lbGljICAtPiB1aV9hcGlfc3ZjICAgIkhUVFAgY2FsbHMiCiAgICB1aV9tb2RfZWxpYyAgLT4gdWlfaGl0bF9zdmMgICJyZWNpYmUgU1NFIGludGVycnVwdCDigJQgbXVlc3RyYSB0YW5kYSBkZSBwcmVndW50YXMiCiAgICB1aV9tb2RfZGVmICAgLT4gdWlfYXBpX3N2YyAgICJIVFRQIGNhbGxzIgogICAgdWlfbW9kX2RlZiAgIC0+IHVpX2hpdGxfc3ZjICAicmVjaWJlIFNTRSBpbnRlcnJ1cHQg4oCUIG11ZXN0cmEgcHJlZ3VudGFzIHRlY25pY2FzIG8gR0kgZmluYWwiCiAgICB1aV9tb2RfaHUgICAgLT4gdWlfYXBpX3N2YyAgICJIVFRQIGNhbGxzIgogICAgdWlfbW9kX2h1ICAgIC0+IHVpX2hpdGxfc3ZjICAicmVjaWJlIFNTRSBpbnRlcnJ1cHQg4oCUIG11ZXN0cmEgcGxhbiBvIEhVIEpTT04iCiAgICB1aV9tb2RfcHJkICAgLT4gdWlfYXBpX3N2YyAgICJIVFRQIGNhbGxzIgogICAgdWlfbW9kX3ByZCAgIC0+IHVpX2hpdGxfc3ZjICAicmVjaWJlIFNTRSBpbnRlcnJ1cHQg4oCUIG11ZXN0cmEgUFJEIE1hcmtkb3duIgogICAgdWlfYXV0aF9zdmMgIC0+IHVpX2FwaV9zdmMgICAiYWRqdW50YSBKV1QiCiAgICB1aV9hcGlfc3ZjICAgLT4gYXBpICAgICAgICAgICJKU09OIC8gSFRUUFMiCiAgICB1aV9oaXRsX3N2YyAgLT4gbWNwX3NzZSAgICAgICJzdXNjcmliZSBTU0UiICJTU0UiCiAgICB1aV9oaXRsX3N2YyAgLT4gYXBpICAgICAgICAgICJQT1NUIC9oaXRsL3Jlc3BvbmRlciBjb24gcmVzcHVlc3RhIGRlbCBhY3RvciIgIkhUVFBTIgoKICAgIC8vIOKUgOKUgCBSZWxhY2lvbmVzIOKAlCBOaXZlbCBDb21wb25lbnQg4oCUIEFQSSBiYWNrZW5kIOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgAoKICAgIGFwaV9yb3V0ZXJfZmVhdCAtPiBhcGlfYXV0aCAgICAgICJEZXBlbmRzKCkiCiAgICBhcGlfcm91dGVyX2h1ICAgLT4gYXBpX2F1dGggICAgICAiRGVwZW5kcygpIgogICAgYXBpX3JvdXRlcl9wcmQgIC0+IGFwaV9hdXRoICAgICAgIkRlcGVuZHMoKSIKICAgIGFwaV9yb3V0ZXJfaGl0bCAtPiBhcGlfYXV0aCAgICAgICJEZXBlbmRzKCkiCiAgICBhcGlfcm91dGVyX2ZlYXQgLT4gYXBpX3N2Y19mZWF0ICAiZGVsZWdhIGxvZ2ljYSIKICAgIGFwaV9yb3V0ZXJfaHUgICAtPiBhcGlfc3ZjX2ZlYXQgICJkZWxlZ2EgbG9naWNhIgogICAgYXBpX3JvdXRlcl9wcmQgIC0+IGFwaV9zdmNfZmVhdCAgImRlbGVnYSBsb2dpY2EiCiAgICBhcGlfcm91dGVyX2hpdGwgLT4gbWNwX3Rvb2xfaW50ICAiR0VUIGludGVycnVwdCBwZW5kaWVudGU7IFBVVCBtYXJjYXIgcmVzcG9uZGlkbyIKICAgIGFwaV9yb3V0ZXJfaGl0bCAtPiBhcGlfZGlzcGF0Y2hlciAibm90aWZpY2EgSElUTCByZXNwb25kaWRvIOKAlCBwdWJsaWNhIFJFQU5VREFSX0dSQUZPIgogICAgYXBpX3N2Y19mZWF0ICAgIC0+IGFwaV9yZXBvICAgICAgImFjY2VzbyBhIGRhdG9zIgogICAgYXBpX3N2Y19mZWF0ICAgIC0+IGFwaV9kaXNwYXRjaGVyICJub3RpZmljYSBjYW1iaW8gZGUgZXN0YWRvIgogICAgYXBpX2Rpc3BhdGNoZXIgIC0+IGFwaV9jb2xhICAgICAgInB1YmxpY2EgbWVuc2FqZXMiCiAgICBhcGlfY29sYSAgICAgICAgLT4gZ3JhZm8wICAgICAgICAiZGlzcGFyYSBHcmFmbyAwIChESUFHTk9TVElDQU5ETykiICJDZWxlcnkgLyBDb2xhIgogICAgYXBpX2NvbGEgICAgICAgIC0+IGdyYWZvMSAgICAgICAgImRpc3BhcmEgR3JhZm8gMSAoRUxJQ0lUQU5ETykiICJDZWxlcnkgLyBDb2xhIgogICAgYXBpX2NvbGEgICAgICAgIC0+IGdyYWZvMiAgICAgICAgImRpc3BhcmEgR3JhZm8gMiAoREVGSU5JRU5ET19SRVFfVEVDTklDT1MpIiAiQ2VsZXJ5IC8gQ29sYSIKICAgIGFwaV9jb2xhICAgICAgICAtPiBncmFmbzMgICAgICAgICJkaXNwYXJhIEdyYWZvIDMgKEdFTkVSQU5ET19IVSkiICJDZWxlcnkgLyBDb2xhIgogICAgYXBpX2NvbGEgICAgICAgIC0+IGdyYWZvMCAgICAgICAgIlJFQU5VREFSX0dSQUZPIHRyYXMgSElUTCByZXNwb25kaWRvIiAiQ2VsZXJ5IC8gQ29sYSIKICAgIGFwaV9jb2xhICAgICAgICAtPiBncmFmbzEgICAgICAgICJSRUFOVURBUl9HUkFGTyB0cmFzIEhJVEwgcmVzcG9uZGlkbyIgIkNlbGVyeSAvIENvbGEiCiAgICBhcGlfY29sYSAgICAgICAgLT4gZ3JhZm8yICAgICAgICAiUkVBTlVEQVJfR1JBRk8gdHJhcyBISVRMIHJlc3BvbmRpZG8iICJDZWxlcnkgLyBDb2xhIgogICAgYXBpX2NvbGEgICAgICAgIC0+IGdyYWZvMyAgICAgICAgIlJFQU5VREFSX0dSQUZPIHRyYXMgSElUTCByZXNwb25kaWRvIiAiQ2VsZXJ5IC8gQ29sYSIKICAgIGFwaV9jb2xhICAgICAgICAtPiBncmFmbzQgICAgICAgICJSRUFOVURBUl9HUkFGTyB0cmFzIEhJVEwgcmVzcG9uZGlkbyIgIkNlbGVyeSAvIENvbGEiCiAgICBhcGlfcmVwbyAgICAgICAgLT4gcGcgICAgICAgICAgICAiT1JNIC8gU1FMIgoKICAgIC8vIOKUgOKUgCBSZWxhY2lvbmVzIOKAlCBOaXZlbCBDb21wb25lbnQg4oCUIFNlcnZpZG9yIE1DUCDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIAKCiAgICBtY3BfdG9vbF9naSAgICAgIC0+IG1jcF9nb2JpZXJubyAgImVzY3JpYmUiCiAgICBtY3BfdG9vbF9zZXNpb24gIC0+IG1jcF9nb2JpZXJubyAgImVzY3JpYmUiCiAgICBtY3BfdG9vbF9pbnQgICAgIC0+IG1jcF9nb2JpZXJubyAgImVzY3JpYmUiCiAgICBtY3BfdG9vbF9wbGFuX2h1IC0+IG1jcF9nb2JpZXJubyAgImVzY3JpYmUiCiAgICBtY3BfdG9vbF9wcmQgICAgIC0+IG1jcF9nb2JpZXJubyAgImVzY3JpYmUiCiAgICBtY3BfdG9vbF9jdHggICAgIC0+IG1jcF9nb2JpZXJubyAgImVzY3JpYmUiCiAgICBtY3BfdG9vbF9pbnQgICAgIC0+IG1jcF9zc2UgICAgICAgImVtaXRlIFNTRSBjdWFuZG8gZXN0YWRvID0gUEVORElFTlRFIgogICAgbWNwX2dvYmllcm5vICAgICAtPiBtY3BfcmVwbyAgICAgICJwZXJzaXN0ZW5jaWEgZ29iZXJuYWRhIgogICAgbWNwX3JlcG8gICAgICAgICAtPiBwZyAgICAgICAgICAgICJTUUwiCgogICAgLy8gUmVsYWNpb25lcyBHcmFmbyDihpIgVG9vbHMgTUNQIGVzcGVjaWZpY29zCiAgICBncmFmbzAgLT4gbWNwX3Rvb2xfY3R4ICAgICAiZXNjcmliZSBjb250ZXh0byBiYXNlIgogICAgZ3JhZm8wIC0+IG1jcF90b29sX3Nlc2lvbiAgImVzY3JpYmUgU0VfRElBRyB5IFNFX0NPTVAiCiAgICBncmFmbzAgLT4gbWNwX3Rvb2xfaW50ICAgICAiZXNjcmliZSBJbnRlcnJ1cHRISVRMIERJQUdOT1NUSUNPX1JFVklTSU9OIHkgQ09NUFJFTlNJT05fUkVWSVNJT04iCiAgICBncmFmbzEgLT4gbWNwX3Rvb2xfY3R4ICAgICAibGVlIERJQUdOT1NUSUNPICsgQ09NUFJFTlNJT047IGVzY3JpYmUgY29udGV4dG8gYWN1bXVsYWRvIgogICAgZ3JhZm8xIC0+IG1jcF90b29sX2dpICAgICAgImVzY3JpYmUgR0kgYm9ycmFkb3IiCiAgICBncmFmbzEgLT4gbWNwX3Rvb2xfc2VzaW9uICAiZXNjcmliZSBUYW5kYVByZWd1bnRhcyB5IFJlc3B1ZXN0YUh1bWFubyIKICAgIGdyYWZvMSAtPiBtY3BfdG9vbF9pbnQgICAgICJlc2NyaWJlIEludGVycnVwdEhJVEwgVEFOREFfUFJFR1VOVEFTIgogICAgZ3JhZm8yIC0+IG1jcF90b29sX2dpICAgICAgImxlZSBHSSBib3JyYWRvcjsgZXNjcmliZSBHSSBmaW5hbCBjb24gTkZScyIKICAgIGdyYWZvMiAtPiBtY3BfdG9vbF9jdHggICAgICJsZWUgLyBlc2NyaWJlIGNvbnRleHRvIGRlIHNlc2lvbiIKICAgIGdyYWZvMiAtPiBtY3BfdG9vbF9pbnQgICAgICJlc2NyaWJlIEludGVycnVwdEhJVEwgcGFyYSBwcmVndW50YXMgdGVjbmljYXMgeSByZXZpc2lvbiBHSSIKICAgIGdyYWZvMyAtPiBtY3BfdG9vbF9naSAgICAgICJsZWUgR0kgZmluYWwiCiAgICBncmFmbzMgLT4gbWNwX3Rvb2xfcGxhbl9odSAiZXNjcmliZSBQbGFuRGVzYXJyb2xsbyB5IEhpc3RvcmlhVXN1YXJpb1tdIGNvbiBDcml0ZXJpb0doZXJraW5bXSIKICAgIGdyYWZvMyAtPiBtY3BfdG9vbF9jdHggICAgICJsZWUgLyBlc2NyaWJlIGNvbnRleHRvIGRlIHNlc2lvbiIKICAgIGdyYWZvMyAtPiBtY3BfdG9vbF9pbnQgICAgICJlc2NyaWJlIEludGVycnVwdEhJVEwgcGFyYSBwbGFuIHkgSFUgSlNPTiIKICAgIGdyYWZvNCAtPiBtY3BfdG9vbF9naSAgICAgICJsZWUgR0kgZmluYWwiCiAgICBncmFmbzQgLT4gbWNwX3Rvb2xfcGxhbl9odSAibGVlIEhVcyBkZWwgYmF0Y2g7IGFjdHVhbGl6YSBlc3RhZG8gYSBDT05fUFJEIgogICAgZ3JhZm80IC0+IG1jcF90b29sX3ByZCAgICAgImxlZSBQUkRzIGV4aXN0ZW50ZXM7IGVzY3JpYmUgUFJEIGFwcm9iYWRvIgogICAgZ3JhZm80IC0+IG1jcF90b29sX2N0eCAgICAgImxlZSAvIGVzY3JpYmUgY29udGV4dG8gZGUgc2VzaW9uIgogICAgZ3JhZm80IC0+IG1jcF90b29sX2ludCAgICAgImVzY3JpYmUgSW50ZXJydXB0SElUTCBwYXJhIHJldmlzaW9uIFBSRCIKCiAgICAvLyDilIDilIAgUmVsYWNpb25lcyDigJQgTml2ZWwgQ29tcG9uZW50IOKAlCBHcmFmbyAwIOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgAoKICAgIGcwX29ycSAtPiBtY3BfdG9vbF9jdHggICAgImxlZSBpZGVhOyBlc2NyaWJlIGNvbnRleHRvIGJhc2UiCiAgICBnMF9vcnEgLT4gbWNwX3Rvb2xfc2VzaW9uICJlc2NyaWJlIFNFX0RJQUcgKEZhc2UgMCkgeSBTRV9DT01QIChGYXNlIDEpIgogICAgZzBfb3JxIC0+IG1jcF90b29sX2ludCAgICAiZXNjcmliZSBJbnRlcnJ1cHRISVRMIERJQUdOT1NUSUNPX1JFVklTSU9OIHkgQ09NUFJFTlNJT05fUkVWSVNJT04iCiAgICBnMF9vcnEgLT4gYXBpX2NvbGEgICAgICAgICJQQVRDSCBFTElDSVRBTkRPIHZpYSBjb2xhIGludGVybmEgKHNlcnZpY2UgdG9rZW4pIgogICAgZzBfb3JxIC0+IGxsbSAgICAgICAgICAgICAiZ2VuZXJhIGRpYWdub3N0aWNvIHkgY29tcHJlbnNpb24iCgogICAgLy8g4pSA4pSAIFJlbGFjaW9uZXMg4oCUIE5pdmVsIENvbXBvbmVudCDigJQgR3JhZm8gMSDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIAKCiAgICBnMV9vcnEgIC0+IGcxX2Z1biAgImRlbGVnYSAocGFyYWxlbG8pIgogICAgZzFfb3JxICAtPiBnMV91eCAgICJkZWxlZ2EgKHBhcmFsZWxvKSIKICAgIGcxX29ycSAgLT4gZzFfZGF0ICAiZGVsZWdhIChwYXJhbGVsbykiCiAgICBnMV9vcnEgIC0+IGcxX2ltcCAgImRlbGVnYSAocGFyYWxlbG8pIgogICAgZzFfb3JxICAtPiBnMV9sZWcgICJkZWxlZ2EgKHBhcmFsZWxvKSIKICAgIGcxX29ycSAgLT4gZzFfcG8gICAiZGVsZWdhIChwYXJhbGVsbykiCiAgICBnMV9vcnEgIC0+IGcxX2N0eCAgImRlbGVnYSAocGFyYWxlbG8pIgogICAgZzFfZnVuICAtPiBnMV9jcml0ICJyZXN1bHRhZG8gZGUgcm9uZGEiCiAgICBnMV91eCAgIC0+IGcxX2NyaXQgInJlc3VsdGFkbyBkZSByb25kYSIKICAgIGcxX2RhdCAgLT4gZzFfY3JpdCAicmVzdWx0YWRvIGRlIHJvbmRhIgogICAgZzFfaW1wICAtPiBnMV9jcml0ICJyZXN1bHRhZG8gZGUgcm9uZGEiCiAgICBnMV9sZWcgIC0+IGcxX2NyaXQgInJlc3VsdGFkbyBkZSByb25kYSIKICAgIGcxX3BvICAgLT4gZzFfY3JpdCAicmVzdWx0YWRvIGRlIHJvbmRhIgogICAgZzFfY3R4ICAtPiBnMV9jcml0ICJyZXN1bHRhZG8gZGUgcm9uZGEiCiAgICBnMV9jcml0IC0+IGcxX29ycSAgIml0ZW1zIGFiaWVydG9zIOKAlCBnZW5lcmEgcHJlZ3VudGFzIHBhcmEgUE8iCgogICAgLy8g4pSA4pSAIFJlbGFjaW9uZXMg4oCUIE5pdmVsIENvbXBvbmVudCDigJQgR3JhZm8gMiDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIAKCiAgICBnMl9vcnEgIC0+IGcyX2FycSAgImRlbGVnYSAocGFyYWxlbG8pIgogICAgZzJfb3JxICAtPiBnMl9mdW4gICJkZWxlZ2EgKHBhcmFsZWxvKSIKICAgIGcyX29ycSAgLT4gZzJfZGF0ICAiZGVsZWdhIChwYXJhbGVsbykiCiAgICBnMl9vcnEgIC0+IGcyX2ludCAgImRlbGVnYSAocGFyYWxlbG8pIgogICAgZzJfb3JxICAtPiBnMl9wZXIgICJkZWxlZ2EgKHBhcmFsZWxvKSIKICAgIGcyX29ycSAgLT4gZzJfZGV2ICAiZGVsZWdhIChwYXJhbGVsbykiCiAgICBnMl9vcnEgIC0+IGcyX3JpZSAgImRlbGVnYSAocGFyYWxlbG8pIgogICAgZzJfb3JxICAtPiBnMl9kZXUgICJkZWxlZ2EgKHBhcmFsZWxvKSIKICAgIGcyX2FycSAgLT4gZzJfY3JpdCAicmVzdWx0YWRvIGRlIHJvbmRhIgogICAgZzJfZnVuICAtPiBnMl9jcml0ICJyZXN1bHRhZG8gZGUgcm9uZGEiCiAgICBnMl9kYXQgIC0+IGcyX2NyaXQgInJlc3VsdGFkbyBkZSByb25kYSIKICAgIGcyX2ludCAgLT4gZzJfY3JpdCAicmVzdWx0YWRvIGRlIHJvbmRhIgogICAgZzJfcGVyICAtPiBnMl9jcml0ICJyZXN1bHRhZG8gZGUgcm9uZGEiCiAgICBnMl9kZXYgIC0+IGcyX2NyaXQgInJlc3VsdGFkbyBkZSByb25kYSIKICAgIGcyX3JpZSAgLT4gZzJfY3JpdCAicmVzdWx0YWRvIGRlIHJvbmRhIgogICAgZzJfZGV1ICAtPiBnMl9jcml0ICJyZXN1bHRhZG8gZGUgcm9uZGEiCiAgICBnMl9jcml0IC0+IGcyX29ycSAgIml0ZW1zIGFiaWVydG9zIOKAlCBnZW5lcmEgcHJlZ3VudGFzIHBhcmEgTFQiCgogICAgLy8g4pSA4pSAIFJlbGFjaW9uZXMg4oCUIE5pdmVsIENvbXBvbmVudCDigJQgR3JhZm8gMyDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIDilIAKCiAgICBnM19vcnEgIC0+IGczX3BsYW4gInBhc28gc2VjdWVuY2lhbCAxIOKAlCBwbGFuaWZpY2FjaW9uIgogICAgZzNfcGxhbiAtPiBnM19vcnEgICJwbGFuIGxpc3RvIOKAlCBpbnRlcnJ1cHQgMSBQTyIKICAgIGczX29ycSAgLT4gZzNfYmsgICAiZGVsZWdhIHBvc3QtYXByb2JhY2lvbiBwbGFuIChwYXJhbGVsbykiCiAgICBnM19vcnEgIC0+IGczX2ZlICAgImRlbGVnYSBwb3N0LWFwcm9iYWNpb24gcGxhbiAocGFyYWxlbG8pIgogICAgZzNfb3JxICAtPiBnM19xYSAgICJkZWxlZ2EgcG9zdC1hcHJvYmFjaW9uIHBsYW4gKHBhcmFsZWxvKSIKICAgIGczX29ycSAgLT4gZzNfdXggICAiZGVsZWdhIHBvc3QtYXByb2JhY2lvbiBwbGFuIChwYXJhbGVsbykiCiAgICBnM19vcnEgIC0+IGczX3NlYyAgImRlbGVnYSBwb3N0LWFwcm9iYWNpb24gcGxhbiAocGFyYWxlbG8pIgogICAgZzNfb3JxICAtPiBnM19kb3AgICJkZWxlZ2EgcG9zdC1hcHJvYmFjaW9uIHBsYW4gKHBhcmFsZWxvKSIKICAgIGczX29ycSAgLT4gZzNfZGF0ICAiZGVsZWdhIHBvc3QtYXByb2JhY2lvbiBwbGFuIChwYXJhbGVsbykiCiAgICBnM19iayAgIC0+IGczX2NyaXQgIkhVcyBnZW5lcmFkYXMiCiAgICBnM19mZSAgIC0+IGczX2NyaXQgIkhVcyBnZW5lcmFkYXMiCiAgICBnM19xYSAgIC0+IGczX2NyaXQgIkhVcyBnZW5lcmFkYXMgY29uIENyaXRlcmlvR2hlcmtpbltdIgogICAgZzNfdXggICAtPiBnM19jcml0ICJIVXMgZ2VuZXJhZGFzIgogICAgZzNfc2VjICAtPiBnM19jcml0ICJIVXMgZ2VuZXJhZGFzIgogICAgZzNfZG9wICAtPiBnM19jcml0ICJIVXMgZ2VuZXJhZGFzIgogICAgZzNfZGF0ICAtPiBnM19jcml0ICJIVXMgZ2VuZXJhZGFzIgogICAgZzNfY3JpdCAtPiBnM19vcnEgICJicmVjaGFzIGRlIGNvYmVydHVyYSBvIGl0ZXJhY2lvbiBtYXJjYWRhIHBvciBQTyIKCiAgICAvLyDilIDilIAgUmVsYWNpb25lcyDigJQgTml2ZWwgQ29tcG9uZW50IOKAlCBHcmFmbyA0IOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgOKUgAoKICAgIGc0X29ycSAgLT4gZzRfYXJxICAiZGVsZWdhIChwYXJhbGVsbykiCiAgICBnNF9vcnEgIC0+IGc0X2JrICAgImRlbGVnYSAocGFyYWxlbG8pIgogICAgZzRfb3JxICAtPiBnNF9mZSAgICJkZWxlZ2EgKHBhcmFsZWxvKSIKICAgIGc0X29ycSAgLT4gZzRfcWEgICAiZGVsZWdhIChwYXJhbGVsbykiCiAgICBnNF9vcnEgIC0+IGc0X3V4ICAgImRlbGVnYSAocGFyYWxlbG8pIgogICAgZzRfb3JxICAtPiBnNF9kYXQgICJkZWxlZ2EgKHBhcmFsZWxvKSIKICAgIGc0X29ycSAgLT4gZzRfc2VjICAiZGVsZWdhIChwYXJhbGVsbykiCiAgICBnNF9vcnEgIC0+IGc0X2NvbnMgInBhcmFsZWxvIGNvbiB3b3JrZXJzIgogICAgZzRfYXJxICAtPiBnNF9jcml0ICJzZWNjaW9uIGRlbCBQUkQiCiAgICBnNF9iayAgIC0+IGc0X2NyaXQgInNlY2Npb24gZGVsIFBSRCIKICAgIGc0X2ZlICAgLT4gZzRfY3JpdCAic2VjY2lvbiBkZWwgUFJEIgogICAgZzRfcWEgICAtPiBnNF9jcml0ICJzZWNjaW9uIGRlbCBQUkQiCiAgICBnNF91eCAgIC0+IGc0X2NyaXQgInNlY2Npb24gZGVsIFBSRCIKICAgIGc0X2RhdCAgLT4gZzRfY3JpdCAic2VjY2lvbiBkZWwgUFJEIgogICAgZzRfc2VjICAtPiBnNF9jcml0ICJzZWNjaW9uIGRlbCBQUkQiCiAgICBnNF9jb25zIC0+IGc0X2NyaXQgIm1hcGEgZGUgY29uZmxpY3RvcyIKICAgIGc0X2NyaXQgLT4gZzRfcmVkciAiUFJEIGltcGxlbWVudGFibGUgeSBzaW4gY29uZmxpY3RvcyIKICAgIGc0X2NyaXQgLT4gZzRfb3JxICAic2VjY2lvbmVzIGFtYmlndWFzIG8gY29uZmxpY3RvcyBzaW4gcmVzb2x2ZXIiCiAgICBnNF9yZWRyIC0+IGc0X29ycSAgIlBSRCBwdWxpZG8g4oCUIGludGVycnVwdCBwYXJhIExUIgoKICB9CgogIHZpZXdzIHsKCiAgICBzeXN0ZW1Db250ZXh0IGJvdHNxdWFkICJDb250ZXh0byIgImJvdHNxdWFkLXN0dWRpbyDigJQgTml2ZWwgMTogQ29udGV4dG8gZGVsIHNpc3RlbWEiIHsKICAgICAgaW5jbHVkZSAqCiAgICAgIGF1dG9MYXlvdXQgbHIKICAgIH0KCiAgICBjb250YWluZXIgYm90c3F1YWQgIkNvbnRlbmVkb3JlcyIgImJvdHNxdWFkLXN0dWRpbyDigJQgTml2ZWwgMjogQ29udGVuZWRvcmVzIiB7CiAgICAgIGluY2x1ZGUgKgogICAgICBhdXRvTGF5b3V0IGxyCiAgICB9CgogICAgY29tcG9uZW50IGdyYWZvMCAiQ29tcG9uZW50ZXNHcmFmbzAiICJHcmFmbyAwIOKAlCBEaWFnbm9zdGljbyB5IENvbXByZW5zaW9uIChOaXZlbCAzOiBDb21wb25lbnRlcykiIHsKICAgICAgaW5jbHVkZSAqCiAgICAgIGF1dG9MYXlvdXQgdGIKICAgIH0KCiAgICBjb21wb25lbnQgZ3JhZm8xICJDb21wb25lbnRlc0dyYWZvMSIgIkdyYWZvIDEg4oCUIEVsaWNpdGFjaW9uIGZ1bmNpb25hbCAoTml2ZWwgMzogQ29tcG9uZW50ZXMpIiB7CiAgICAgIGluY2x1ZGUgKgogICAgICBhdXRvTGF5b3V0IHRiCiAgICB9CgogICAgY29tcG9uZW50IGdyYWZvMiAiQ29tcG9uZW50ZXNHcmFmbzIiICJHcmFmbyAyIOKAlCBEZWZpbmljaW9uIFRlY25pY2EgKE5pdmVsIDM6IENvbXBvbmVudGVzKSIgewogICAgICBpbmNsdWRlICoKICAgICAgYXV0b0xheW91dCB0YgogICAgfQoKICAgIGNvbXBvbmVudCBncmFmbzMgIkNvbXBvbmVudGVzR3JhZm8zIiAiR3JhZm8gMyDigJQgR2VuZXJhY2lvbiBIVSAoTml2ZWwgMzogQ29tcG9uZW50ZXMpIiB7CiAgICAgIGluY2x1ZGUgKgogICAgICBhdXRvTGF5b3V0IHRiCiAgICB9CgogICAgY29tcG9uZW50IGdyYWZvNCAiQ29tcG9uZW50ZXNHcmFmbzQiICJHcmFmbyA0IOKAlCBHZW5lcmFjaW9uIFBSRCAoTml2ZWwgMzogQ29tcG9uZW50ZXMpIiB7CiAgICAgIGluY2x1ZGUgKgogICAgICBhdXRvTGF5b3V0IHRiCiAgICB9CgogICAgY29tcG9uZW50IHVpICJDb21wb25lbnRlc1BvcnRhbCIgIlBvcnRhbCB3ZWIgQW5ndWxhciAoTml2ZWwgMzogQ29tcG9uZW50ZXMpIiB7CiAgICAgIGluY2x1ZGUgKgogICAgICBhdXRvTGF5b3V0IHRiCiAgICB9CgogICAgY29tcG9uZW50IGFwaSAiQ29tcG9uZW50ZXNBUEkiICJBUEkgYmFja2VuZCBGYXN0QVBJIChOaXZlbCAzOiBDb21wb25lbnRlcykiIHsKICAgICAgaW5jbHVkZSAqCiAgICAgIGF1dG9MYXlvdXQgdGIKICAgIH0KCiAgICBjb21wb25lbnQgbWNwICJDb21wb25lbnRlc01DUCIgIlNlcnZpZG9yIE1DUCAoTml2ZWwgMzogQ29tcG9uZW50ZXMpIiB7CiAgICAgIGluY2x1ZGUgKgogICAgICBhdXRvTGF5b3V0IHRiCiAgICB9CgogICAgc3R5bGVzIHsKCiAgICAgIGVsZW1lbnQgIlBlcnNvbiIgewogICAgICAgIHNoYXBlIFBlcnNvbgogICAgICAgIGJhY2tncm91bmQgIzExNjhiZAogICAgICAgIGNvbG9yICNmZmZmZmYKICAgICAgICBmb250U2l6ZSAxNAogICAgICB9CgogICAgICBlbGVtZW50ICJTb2Z0d2FyZSBTeXN0ZW0iIHsKICAgICAgICBiYWNrZ3JvdW5kICMxMTY4YmQKICAgICAgICBjb2xvciAjZmZmZmZmCiAgICAgIH0KCiAgICAgIGVsZW1lbnQgIkV4dGVybmFsIiB7CiAgICAgICAgYmFja2dyb3VuZCAjOTk5OTk5CiAgICAgICAgY29sb3IgI2ZmZmZmZgogICAgICB9CgogICAgICBlbGVtZW50ICJVSSIgewogICAgICAgIGJhY2tncm91bmQgIzAwNzdiNgogICAgICAgIGNvbG9yICNmZmZmZmYKICAgICAgfQoKICAgICAgZWxlbWVudCAiQmFja2VuZCIgewogICAgICAgIGJhY2tncm91bmQgIzAyM2U4YQogICAgICAgIGNvbG9yICNmZmZmZmYKICAgICAgfQoKICAgICAgZWxlbWVudCAiTGFuZ0dyYXBoIiB7CiAgICAgICAgYmFja2dyb3VuZCAjMmQ2YTRmCiAgICAgICAgY29sb3IgI2ZmZmZmZgogICAgICB9CgogICAgICBlbGVtZW50ICJNQ1AiIHsKICAgICAgICBiYWNrZ3JvdW5kICM2YjQ2YzEKICAgICAgICBjb2xvciAjZmZmZmZmCiAgICAgIH0KCiAgICAgIGVsZW1lbnQgIkRhdGFiYXNlIiB7CiAgICAgICAgc2hhcGUgQ3lsaW5kZXIKICAgICAgICBiYWNrZ3JvdW5kICM0MzhkZDUKICAgICAgICBjb2xvciAjZmZmZmZmCiAgICAgIH0KCiAgICAgIGVsZW1lbnQgIkNvbXBvbmVudCIgewogICAgICAgIGJhY2tncm91bmQgIzg1YmJmMAogICAgICAgIGNvbG9yICMwMDAwMDAKICAgICAgfQoKICAgICAgZWxlbWVudCAiTGFuZ0dyYXBoIG5vZGUiIHsKICAgICAgICBiYWNrZ3JvdW5kICMyZDZhNGYKICAgICAgICBjb2xvciAjZmZmZmZmCiAgICAgIH0KCiAgICAgIGVsZW1lbnQgIkxMTSB3b3JrZXIiIHsKICAgICAgICBiYWNrZ3JvdW5kICNkNGVkZGEKICAgICAgICBjb2xvciAjMTU1NzI0CiAgICAgIH0KCiAgICAgIGVsZW1lbnQgIkxMTSB2YWxpZGF0b3IiIHsKICAgICAgICBiYWNrZ3JvdW5kICNmOGQ3ZGEKICAgICAgICBjb2xvciAjNzIxYzI0CiAgICAgIH0KCiAgICAgIGVsZW1lbnQgIkxMTSBzZXF1ZW50aWFsIiB7CiAgICAgICAgYmFja2dyb3VuZCAjZDFlY2YxCiAgICAgICAgY29sb3IgIzBjNTQ2MAogICAgICB9CgogICAgICBlbGVtZW50ICJMTE0gcGFyYWxsZWwgdmFsaWRhdG9yIiB7CiAgICAgICAgYmFja2dyb3VuZCAjZmZmM2NkCiAgICAgICAgY29sb3IgIzg1NjQwNAogICAgICB9CgogICAgICBlbGVtZW50ICJBbmd1bGFyIE1vZHVsZSIgewogICAgICAgIGJhY2tncm91bmQgIzAwNzdiNgogICAgICAgIGNvbG9yICNmZmZmZmYKICAgICAgfQoKICAgICAgZWxlbWVudCAiQW5ndWxhciBGZWF0dXJlIE1vZHVsZSIgewogICAgICAgIGJhY2tncm91bmQgIzQ4Y2FlNAogICAgICAgIGNvbG9yICMwMDAwMDAKICAgICAgfQoKICAgICAgZWxlbWVudCAiQW5ndWxhciBTZXJ2aWNlIiB7CiAgICAgICAgYmFja2dyb3VuZCAjOTBlMGVmCiAgICAgICAgY29sb3IgIzAwMDAwMAogICAgICB9CgogICAgICBlbGVtZW50ICJGYXN0QVBJIFJvdXRlciIgewogICAgICAgIGJhY2tncm91bmQgIzAyM2U4YQogICAgICAgIGNvbG9yICNmZmZmZmYKICAgICAgfQoKICAgICAgZWxlbWVudCAiRmFzdEFQSSBTZXJ2aWNlIiB7CiAgICAgICAgYmFja2dyb3VuZCAjMDM1M2E0CiAgICAgICAgY29sb3IgI2ZmZmZmZgogICAgICB9CgogICAgICBlbGVtZW50ICJCYWNrZ3JvdW5kIFRhc2sgLyBDZWxlcnkiIHsKICAgICAgICBiYWNrZ3JvdW5kICM0OGNhZTQKICAgICAgICBjb2xvciAjMDAwMDAwCiAgICAgIH0KCiAgICAgIGVsZW1lbnQgIkNlbGVyeSBXb3JrZXIiIHsKICAgICAgICBiYWNrZ3JvdW5kICMwMDk2YzcKICAgICAgICBjb2xvciAjZmZmZmZmCiAgICAgIH0KCiAgICAgIGVsZW1lbnQgIlNRTEFsY2hlbXkgUmVwb3NpdG9yeSIgewogICAgICAgIGJhY2tncm91bmQgIzAzMDQ1ZQogICAgICAgIGNvbG9yICNmZmZmZmYKICAgICAgfQoKICAgICAgZWxlbWVudCAiRmFzdEFQSSBEZXBlbmRlbmN5IiB7CiAgICAgICAgYmFja2dyb3VuZCAjMDA3N2I2CiAgICAgICAgY29sb3IgI2ZmZmZmZgogICAgICB9CgogICAgICBlbGVtZW50ICJNQ1AgVG9vbCIgewogICAgICAgIGJhY2tncm91bmQgIzZiNDZjMQogICAgICAgIGNvbG9yICNmZmZmZmYKICAgICAgfQoKICAgICAgZWxlbWVudCAiU1NFIiB7CiAgICAgICAgYmFja2dyb3VuZCAjN2MzYWVkCiAgICAgICAgY29sb3IgI2ZmZmZmZgogICAgICB9CgogICAgICBlbGVtZW50ICJHb3Zlcm5hbmNlIExheWVyIiB7CiAgICAgICAgYmFja2dyb3VuZCAjNGExZDk2CiAgICAgICAgY29sb3IgI2ZmZmZmZgogICAgICB9CgogICAgICBlbGVtZW50ICJSZXBvc2l0b3J5IiB7CiAgICAgICAgYmFja2dyb3VuZCAjMmQxYjY5CiAgICAgICAgY29sb3IgI2ZmZmZmZgogICAgICB9CgogICAgICByZWxhdGlvbnNoaXAgIk1DUCB0b29scyIgewogICAgICAgIGRhc2hlZCB0cnVlCiAgICAgICAgY29sb3IgIzZiNDZjMQogICAgICB9CgogICAgICByZWxhdGlvbnNoaXAgIkNlbGVyeSAvIENvbGEiIHsKICAgICAgICBkYXNoZWQgdHJ1ZQogICAgICAgIGNvbG9yICMwMDk2YzcKICAgICAgfQoKICAgICAgcmVsYXRpb25zaGlwICJTU0UiIHsKICAgICAgICBkYXNoZWQgdHJ1ZQogICAgICAgIGNvbG9yICM3YzNhZWQKICAgICAgfQoKICAgICAgcmVsYXRpb25zaGlwICJPUk0gLyBTUUwiIHsKICAgICAgICBjb2xvciAjNDM4ZGQ1CiAgICAgIH0KCiAgICB9CiAgfQp9",
+    "structurizr.inspection.info" : "0",
+    "structurizr.inspection.ignore" : "0",
+    "structurizr.inspection.warning" : "0"
+  },
+  "views" : {
+    "componentViews" : [ {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "TopBottom",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "containerId" : "27",
+      "description" : "Grafo 0 — Diagnostico y Comprension (Nivel 3: Componentes)",
+      "elements" : [ {
+        "id" : "4",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "17",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "28",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "73",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "externalContainerBoundariesVisible" : false,
+      "key" : "ComponentesGrafo0",
+      "name" : "Component View: botsquad-studio - Grafo 0 — Diagnostico y Comprension",
+      "order" : 3,
+      "relationships" : [ {
+        "id" : "184"
+      }, {
+        "id" : "188"
+      }, {
+        "id" : "190"
+      }, {
+        "id" : "94"
+      } ]
+    }, {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "TopBottom",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "containerId" : "29",
+      "description" : "Grafo 1 — Elicitacion funcional (Nivel 3: Componentes)",
+      "elements" : [ {
+        "id" : "30",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "31",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "32",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "33",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "34",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "35",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "36",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "37",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "38",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "externalContainerBoundariesVisible" : false,
+      "key" : "ComponentesGrafo1",
+      "name" : "Component View: botsquad-studio - Grafo 1 — Elicitacion",
+      "order" : 4,
+      "relationships" : [ {
+        "id" : "191"
+      }, {
+        "id" : "192"
+      }, {
+        "id" : "193"
+      }, {
+        "id" : "194"
+      }, {
+        "id" : "195"
+      }, {
+        "id" : "196"
+      }, {
+        "id" : "197"
+      }, {
+        "id" : "198"
+      }, {
+        "id" : "199"
+      }, {
+        "id" : "200"
+      }, {
+        "id" : "201"
+      }, {
+        "id" : "202"
+      }, {
+        "id" : "203"
+      }, {
+        "id" : "204"
+      }, {
+        "id" : "205"
+      } ]
+    }, {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "TopBottom",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "containerId" : "39",
+      "description" : "Grafo 2 — Definicion Tecnica (Nivel 3: Componentes)",
+      "elements" : [ {
+        "id" : "40",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "41",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "42",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "43",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "44",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "45",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "46",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "47",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "48",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "49",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "externalContainerBoundariesVisible" : false,
+      "key" : "ComponentesGrafo2",
+      "name" : "Component View: botsquad-studio - Grafo 2 — Definicion Tecnica",
+      "order" : 5,
+      "relationships" : [ {
+        "id" : "206"
+      }, {
+        "id" : "207"
+      }, {
+        "id" : "208"
+      }, {
+        "id" : "209"
+      }, {
+        "id" : "210"
+      }, {
+        "id" : "211"
+      }, {
+        "id" : "212"
+      }, {
+        "id" : "213"
+      }, {
+        "id" : "214"
+      }, {
+        "id" : "215"
+      }, {
+        "id" : "216"
+      }, {
+        "id" : "217"
+      }, {
+        "id" : "218"
+      }, {
+        "id" : "219"
+      }, {
+        "id" : "220"
+      }, {
+        "id" : "221"
+      }, {
+        "id" : "222"
+      } ]
+    }, {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "TopBottom",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "containerId" : "50",
+      "description" : "Grafo 3 — Generacion HU (Nivel 3: Componentes)",
+      "elements" : [ {
+        "id" : "51",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "52",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "53",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "54",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "55",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "56",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "57",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "58",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "59",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "60",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "externalContainerBoundariesVisible" : false,
+      "key" : "ComponentesGrafo3",
+      "name" : "Component View: botsquad-studio - Grafo 3 — Generacion HU",
+      "order" : 6,
+      "relationships" : [ {
+        "id" : "223"
+      }, {
+        "id" : "224"
+      }, {
+        "id" : "225"
+      }, {
+        "id" : "226"
+      }, {
+        "id" : "227"
+      }, {
+        "id" : "228"
+      }, {
+        "id" : "229"
+      }, {
+        "id" : "230"
+      }, {
+        "id" : "231"
+      }, {
+        "id" : "232"
+      }, {
+        "id" : "233"
+      }, {
+        "id" : "234"
+      }, {
+        "id" : "235"
+      }, {
+        "id" : "236"
+      }, {
+        "id" : "237"
+      }, {
+        "id" : "238"
+      }, {
+        "id" : "239"
+      } ]
+    }, {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "TopBottom",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "containerId" : "61",
+      "description" : "Grafo 4 — Generacion PRD (Nivel 3: Componentes)",
+      "elements" : [ {
+        "id" : "62",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "63",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "64",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "65",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "66",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "67",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "68",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "69",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "70",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "71",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "72",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "externalContainerBoundariesVisible" : false,
+      "key" : "ComponentesGrafo4",
+      "name" : "Component View: botsquad-studio - Grafo 4 — Generacion PRD",
+      "order" : 7,
+      "relationships" : [ {
+        "id" : "240"
+      }, {
+        "id" : "241"
+      }, {
+        "id" : "242"
+      }, {
+        "id" : "243"
+      }, {
+        "id" : "244"
+      }, {
+        "id" : "245"
+      }, {
+        "id" : "246"
+      }, {
+        "id" : "247"
+      }, {
+        "id" : "248"
+      }, {
+        "id" : "249"
+      }, {
+        "id" : "250"
+      }, {
+        "id" : "251"
+      }, {
+        "id" : "252"
+      }, {
+        "id" : "253"
+      }, {
+        "id" : "254"
+      }, {
+        "id" : "255"
+      }, {
+        "id" : "256"
+      }, {
+        "id" : "257"
+      }, {
+        "id" : "258"
+      } ]
+    }, {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "TopBottom",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "containerId" : "6",
+      "description" : "Portal web Angular (Nivel 3: Componentes)",
+      "elements" : [ {
+        "id" : "7",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "8",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "9",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "10",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "11",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "12",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "13",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "14",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "15",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "16",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "17",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "73",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "externalContainerBoundariesVisible" : false,
+      "key" : "ComponentesPortal",
+      "name" : "Component View: botsquad-studio - Portal web",
+      "order" : 8,
+      "relationships" : [ {
+        "id" : "112"
+      }, {
+        "id" : "113"
+      }, {
+        "id" : "114"
+      }, {
+        "id" : "115"
+      }, {
+        "id" : "116"
+      }, {
+        "id" : "117"
+      }, {
+        "id" : "118"
+      }, {
+        "id" : "119"
+      }, {
+        "id" : "120"
+      }, {
+        "id" : "121"
+      }, {
+        "id" : "122"
+      }, {
+        "id" : "123"
+      }, {
+        "id" : "124"
+      }, {
+        "id" : "126"
+      }, {
+        "id" : "129"
+      }, {
+        "id" : "94"
+      } ]
+    }, {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "TopBottom",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "containerId" : "17",
+      "description" : "API backend FastAPI (Nivel 3: Componentes)",
+      "elements" : [ {
+        "id" : "18",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "19",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "20",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "21",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "22",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "23",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "24",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "25",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "26",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "27",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "29",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "39",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "50",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "61",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "73",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "83",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "externalContainerBoundariesVisible" : false,
+      "key" : "ComponentesAPI",
+      "name" : "Component View: botsquad-studio - API backend",
+      "order" : 9,
+      "relationships" : [ {
+        "id" : "101"
+      }, {
+        "id" : "102"
+      }, {
+        "id" : "103"
+      }, {
+        "id" : "104"
+      }, {
+        "id" : "105"
+      }, {
+        "id" : "106"
+      }, {
+        "id" : "130"
+      }, {
+        "id" : "131"
+      }, {
+        "id" : "132"
+      }, {
+        "id" : "133"
+      }, {
+        "id" : "134"
+      }, {
+        "id" : "135"
+      }, {
+        "id" : "136"
+      }, {
+        "id" : "138"
+      }, {
+        "id" : "140"
+      }, {
+        "id" : "141"
+      }, {
+        "id" : "142"
+      }, {
+        "id" : "143"
+      }, {
+        "id" : "144"
+      }, {
+        "id" : "145"
+      }, {
+        "id" : "146"
+      }, {
+        "id" : "147"
+      }, {
+        "id" : "148"
+      }, {
+        "id" : "149"
+      }, {
+        "id" : "150"
+      }, {
+        "id" : "151"
+      }, {
+        "id" : "152"
+      }, {
+        "id" : "154"
+      }, {
+        "id" : "189"
+      } ]
+    }, {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "TopBottom",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "containerId" : "73",
+      "description" : "Servidor MCP (Nivel 3: Componentes)",
+      "elements" : [ {
+        "id" : "6",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "17",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "27",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "29",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "39",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "50",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "61",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "74",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "75",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "76",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "77",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "78",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "79",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "80",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "81",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "82",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "83",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "externalContainerBoundariesVisible" : false,
+      "key" : "ComponentesMCP",
+      "name" : "Component View: botsquad-studio - Servidor MCP",
+      "order" : 10,
+      "relationships" : [ {
+        "id" : "100"
+      }, {
+        "id" : "127"
+      }, {
+        "id" : "139"
+      }, {
+        "id" : "153"
+      }, {
+        "id" : "155"
+      }, {
+        "id" : "156"
+      }, {
+        "id" : "157"
+      }, {
+        "id" : "158"
+      }, {
+        "id" : "159"
+      }, {
+        "id" : "160"
+      }, {
+        "id" : "161"
+      }, {
+        "id" : "162"
+      }, {
+        "id" : "163"
+      }, {
+        "id" : "164"
+      }, {
+        "id" : "165"
+      }, {
+        "id" : "166"
+      }, {
+        "id" : "167"
+      }, {
+        "id" : "168"
+      }, {
+        "id" : "169"
+      }, {
+        "id" : "170"
+      }, {
+        "id" : "171"
+      }, {
+        "id" : "172"
+      }, {
+        "id" : "173"
+      }, {
+        "id" : "174"
+      }, {
+        "id" : "175"
+      }, {
+        "id" : "176"
+      }, {
+        "id" : "177"
+      }, {
+        "id" : "178"
+      }, {
+        "id" : "179"
+      }, {
+        "id" : "180"
+      }, {
+        "id" : "181"
+      }, {
+        "id" : "182"
+      }, {
+        "id" : "90"
+      }, {
+        "id" : "91"
+      }, {
+        "id" : "93"
+      }, {
+        "id" : "95"
+      }, {
+        "id" : "96"
+      }, {
+        "id" : "97"
+      }, {
+        "id" : "98"
+      }, {
+        "id" : "99"
+      } ]
+    } ],
+    "configuration" : {
+      "styles" : {
+        "elements" : [ {
+          "background" : "#48cae4",
+          "color" : "#000000",
+          "tag" : "Angular Feature Module"
+        }, {
+          "background" : "#0077b6",
+          "color" : "#ffffff",
+          "tag" : "Angular Module"
+        }, {
+          "background" : "#90e0ef",
+          "color" : "#000000",
+          "tag" : "Angular Service"
+        }, {
+          "background" : "#023e8a",
+          "color" : "#ffffff",
+          "tag" : "Backend"
+        }, {
+          "background" : "#48cae4",
+          "color" : "#000000",
+          "tag" : "Background Task / Celery"
+        }, {
+          "background" : "#0096c7",
+          "color" : "#ffffff",
+          "tag" : "Celery Worker"
+        }, {
+          "background" : "#85bbf0",
+          "color" : "#000000",
+          "tag" : "Component"
+        }, {
+          "background" : "#438dd5",
+          "color" : "#ffffff",
+          "shape" : "Cylinder",
+          "tag" : "Database"
+        }, {
+          "background" : "#999999",
+          "color" : "#ffffff",
+          "tag" : "External"
+        }, {
+          "background" : "#0077b6",
+          "color" : "#ffffff",
+          "tag" : "FastAPI Dependency"
+        }, {
+          "background" : "#023e8a",
+          "color" : "#ffffff",
+          "tag" : "FastAPI Router"
+        }, {
+          "background" : "#0353a4",
+          "color" : "#ffffff",
+          "tag" : "FastAPI Service"
+        }, {
+          "background" : "#4a1d96",
+          "color" : "#ffffff",
+          "tag" : "Governance Layer"
+        }, {
+          "background" : "#fff3cd",
+          "color" : "#856404",
+          "tag" : "LLM parallel validator"
+        }, {
+          "background" : "#d1ecf1",
+          "color" : "#0c5460",
+          "tag" : "LLM sequential"
+        }, {
+          "background" : "#f8d7da",
+          "color" : "#721c24",
+          "tag" : "LLM validator"
+        }, {
+          "background" : "#d4edda",
+          "color" : "#155724",
+          "tag" : "LLM worker"
+        }, {
+          "background" : "#2d6a4f",
+          "color" : "#ffffff",
+          "tag" : "LangGraph"
+        }, {
+          "background" : "#2d6a4f",
+          "color" : "#ffffff",
+          "tag" : "LangGraph node"
+        }, {
+          "background" : "#6b46c1",
+          "color" : "#ffffff",
+          "tag" : "MCP"
+        }, {
+          "background" : "#6b46c1",
+          "color" : "#ffffff",
+          "tag" : "MCP Tool"
+        }, {
+          "background" : "#1168bd",
+          "color" : "#ffffff",
+          "fontSize" : 14,
+          "shape" : "Person",
+          "tag" : "Person"
+        }, {
+          "background" : "#2d1b69",
+          "color" : "#ffffff",
+          "tag" : "Repository"
+        }, {
+          "background" : "#03045e",
+          "color" : "#ffffff",
+          "tag" : "SQLAlchemy Repository"
+        }, {
+          "background" : "#7c3aed",
+          "color" : "#ffffff",
+          "tag" : "SSE"
+        }, {
+          "background" : "#1168bd",
+          "color" : "#ffffff",
+          "tag" : "Software System"
+        }, {
+          "background" : "#0077b6",
+          "color" : "#ffffff",
+          "tag" : "UI"
+        } ],
+        "relationships" : [ {
+          "color" : "#0096c7",
+          "dashed" : true,
+          "tag" : "Celery / Cola"
+        }, {
+          "color" : "#6b46c1",
+          "dashed" : true,
+          "tag" : "MCP tools"
+        }, {
+          "color" : "#438dd5",
+          "tag" : "ORM / SQL"
+        }, {
+          "color" : "#7c3aed",
+          "dashed" : true,
+          "tag" : "SSE"
+        } ]
+      },
+      "terminology" : { }
+    },
+    "containerViews" : [ {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "LeftRight",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "description" : "botsquad-studio — Nivel 2: Contenedores",
+      "elements" : [ {
+        "id" : "1",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "2",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "4",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "6",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "17",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "27",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "29",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "39",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "50",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "61",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "73",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "83",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "externalSoftwareSystemBoundariesVisible" : false,
+      "key" : "Contenedores",
+      "name" : "Container View: botsquad-studio",
+      "order" : 2,
+      "relationships" : [ {
+        "id" : "100"
+      }, {
+        "id" : "101"
+      }, {
+        "id" : "102"
+      }, {
+        "id" : "103"
+      }, {
+        "id" : "104"
+      }, {
+        "id" : "105"
+      }, {
+        "id" : "106"
+      }, {
+        "id" : "107"
+      }, {
+        "id" : "108"
+      }, {
+        "id" : "109"
+      }, {
+        "id" : "110"
+      }, {
+        "id" : "111"
+      }, {
+        "id" : "128"
+      }, {
+        "id" : "153"
+      }, {
+        "id" : "88"
+      }, {
+        "id" : "89"
+      }, {
+        "id" : "90"
+      }, {
+        "id" : "91"
+      }, {
+        "id" : "92"
+      }, {
+        "id" : "93"
+      }, {
+        "id" : "94"
+      }, {
+        "id" : "95"
+      }, {
+        "id" : "96"
+      }, {
+        "id" : "97"
+      }, {
+        "id" : "98"
+      }, {
+        "id" : "99"
+      } ],
+      "softwareSystemId" : "5"
+    } ],
+    "systemContextViews" : [ {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "LeftRight",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "description" : "botsquad-studio — Nivel 1: Contexto del sistema",
+      "elements" : [ {
+        "id" : "1",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "2",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "3",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "4",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "5",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "enterpriseBoundaryVisible" : true,
+      "key" : "Contexto",
+      "name" : "System Context View: botsquad-studio",
+      "order" : 1,
+      "relationships" : [ {
+        "id" : "84"
+      }, {
+        "id" : "85"
+      }, {
+        "id" : "86"
+      }, {
+        "id" : "87"
+      } ],
+      "softwareSystemId" : "5"
+    } ]
+  }
+}

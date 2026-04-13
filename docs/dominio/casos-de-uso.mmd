@@ -1,0 +1,144 @@
+%% Casos de uso por actor (Mermaid no tiene UC nativo; se usa flowchart)
+flowchart LR
+  PO([Product Owner])
+  LT([Lider tecnico])
+
+  subgraph BS[botsquad-studio]
+    subgraph GESTION["Gestion de Proyectos y Features"]
+      UC0[Ver lista de proyectos]
+      UC0b[Crear nuevo proyecto]
+      UC0c[Ver features de un proyecto\ncon su estado actual]
+      UC0d[Agregar nueva feature\na proyecto existente]
+      UC0e[Abrir feature existente\npara continuar flujo]
+    end
+    subgraph FASE1["Fase 1 — Elicitacion"]
+      UC1[Registrar idea de feature]
+      UC2[Crear o seleccionar proyecto]
+      UC1b[Confirmar diagnostico de idea\nvalidar vacios supuestos y contradicciones\nestado: DIAGNOSTICANDO]
+      UC1c[Aprobar comprension de feature\nvalidar objetivo valor y alcance\nhabilita transicion a ELICITANDO]
+      UC3[Elicitar requerimientos\ncon agente LangGraph]
+      UC4[Responder tandas de\npreguntas HITL]
+      UC1d[Responder interrupt HITL activo\nvia endpoint POST /hitl/responder\nhabilita reanudacion del grafo en pausa]
+      UC5[Confirmar cierre de\nelicitacion y estado]
+    end
+    subgraph FASE2["Fase 2 — Definicion tecnica"]
+      UC6[Iniciar definicion tecnica\ncambio de estado]
+      UC6b[Ver interrupt HITL activo\nGET /features/{fid}/hitl/activo\npara mostrar preguntas tecnicas al LT]
+      UC6c[Responder interrupt HITL tecnico\nvia POST /hitl/responder]
+      UC7[Responder preguntas\ntecnicas HITL]
+      UC8[Revisar y aprobar\nGI final]
+      UC10[Completar DSR checklist\n6 items bloqueantes antes\nde avanzar a REQ_TECNICOS_APROBADOS]
+    end
+    subgraph FASE3["Fase 3 — Generacion HU"]
+      UC11[Solicitar generacion de HU\ncambio de estado via PATCH]
+      UC12[Revisar y aprobar\nplan de desarrollo]
+      UC13[Revisar JSON de\nhistorias de usuario]
+      UC14[Marcar HU para iteracion\ncon comentario]
+      UC15[Aprobar set final de HU]
+    end
+    subgraph FASE4["Fase 4 — Generacion PRD"]
+      UC16[Seleccionar HUs\npara generar PRD]
+      UC17[Generar PRD\npara seleccion]
+      UC18[Revisar PRD en Markdown\ncon mapa de conflictos]
+      UC18b[Ver mapa de conflictos en PRD\nconflictosJson generado por Sub Consistencia]
+      UC19[Aprobar PRD]
+      UC20[Solicitar revision puntual\ncomentarios por seccion]
+      UC20b[Enviar feedback de revision puntual\nPOST /prds/{prid}/feedback { tipo: REVISION_PUNTUAL }]
+      UC21[Devolver para reconstruir\nnotas generales]
+      UC21b[Enviar solicitud de reconstruccion\nPOST /prds/{prid}/feedback { tipo: RECONSTRUIR }]
+      UC22[Marcar feature lista\npara desarrollo]
+    end
+    subgraph VISOR["Visor de Artefactos — disponible desde LISTA_PARA_DESARROLLO"]
+      UC30[Ver GI Final de la feature\nresumen funcional y tecnico]
+      UC31[Ver Historias de Usuario\nagrupadas por componente y PRD]
+      UC32[Ver PRDs generados\ncon agrupacion de HUs cubiertas]
+      UC33[Navegar de PRD a HUs\ny de HU a PRD que la cubre]
+    end
+    subgraph TRANSVERSAL["Transversal"]
+      UC9[Consultar y editar\ndatos de dominio]
+    end
+  end
+
+  PO --> UC0
+  PO --> UC0b
+  PO --> UC0c
+  PO --> UC0d
+  PO --> UC0e
+  PO --> UC1
+  PO --> UC1b
+  PO --> UC1c
+  PO --> UC2
+  PO --> UC3
+  PO --> UC4
+  PO --> UC1d
+  PO --> UC5
+  PO --> UC11
+  PO --> UC12
+  PO --> UC13
+  PO --> UC14
+  PO --> UC15
+  PO --> UC30
+  PO --> UC31
+  PO --> UC32
+  PO --> UC33
+  PO --> UC9
+
+  LT --> UC0
+  LT --> UC0c
+  LT --> UC0e
+  LT --> UC6
+  LT --> UC6b
+  LT --> UC6c
+  LT --> UC7
+  LT --> UC8
+  LT --> UC10
+  LT --> UC16
+  LT --> UC17
+  LT --> UC18
+  LT --> UC18b
+  LT --> UC19
+  LT --> UC20
+  LT --> UC20b
+  LT --> UC21
+  LT --> UC21b
+  LT --> UC22
+  LT --> UC30
+  LT --> UC31
+  LT --> UC32
+  LT --> UC33
+  LT --> UC9
+
+  UC0 -.->|navega a| UC0c
+  UC0b -.->|habilita| UC0d
+  UC0c -.->|selecciona feature activa| UC0e
+  UC0d -.->|crea nueva feature| UC1
+  UC1 -.->|habilita diagnostico| UC1b
+  UC1b -.->|diagnostico confirmado habilita| UC1c
+  UC1c -.->|comprension aprobada habilita| UC3
+  UC0e -.->|retoma en estado actual| UC3
+  UC3 -.->|incluye ciclo| UC4
+  UC4 -.->|"usa canal interrupt"| UC1d
+  UC5 -.->|habilita| UC6
+  UC6 -.->|incluye ciclo| UC7
+  UC6b -.->|"precede a"| UC6c
+  UC7 -.->|"usa canal interrupt"| UC6c
+  UC8 -.->|"requiere DSR"| UC10
+  UC10 -.->|"DSR aprobado habilita"| UC11
+  UC11 -.->|incluye interrupt| UC12
+  UC12 -.->|habilita generacion| UC13
+  UC13 -.->|incluye ciclo| UC14
+  UC15 -.->|habilita| UC16
+  UC16 -.->|habilita| UC17
+  UC17 -.->|incluye interrupt| UC18
+  UC18 -.->|"incluye"| UC18b
+  UC18 -.->|habilita| UC19
+  UC18 -.->|alternativa| UC20
+  UC18 -.->|alternativa| UC21
+  UC20 -.->|"usa endpoint"| UC20b
+  UC20 -.->|reinvoca parcial| UC17
+  UC21 -.->|"usa endpoint"| UC21b
+  UC21 -.->|reinvoca completo| UC17
+  UC22 -.->|habilita visor| UC30
+  UC30 -.->|navega a| UC31
+  UC31 -.->|navega a| UC32
+  UC32 -.->|enlaza| UC33

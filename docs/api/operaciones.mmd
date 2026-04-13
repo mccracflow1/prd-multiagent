@@ -1,0 +1,240 @@
+flowchart TB
+%% API Backend — endpoints y operaciones SQL por fase del flujo
+%% Lee esta diagrama junto con docs/dominio/maquina-estados.mmd.
+%%
+%% Regla de canal: el API Backend es el UNICO canal que escribe estadoFlujo en Feature.
+%% Los agentes NUNCA llaman a la API. Los agentes leen artefactos de MCP, no de la API.
+%% La API lee artefactos de agente (ComponenteTecnico, ADR, HU, PRD) solo para servirlos al portal.
+%%
+%% GrafoDispatcher: publica un evento interno (background task) que inicia el grafo LangGraph.
+%% La transicion GI_FINAL_PENDIENTE es la unica que el propio grafo senaliza de vuelta a la API.
+
+  %% ── CRUD BASE ────────────────────────────────────────────────────────────
+
+  subgraph CRUD["CRUD Base — sin transicion de estado ni disparo de grafo"]
+    direction LR
+    C1["POST /proyectos\nINSERT proyecto(nombre, creadoEn)"]
+    C2["POST /proyectos/{pid}/features\nINSERT feature(\n  proyectoId, tituloIdea, descripcionIdea,\n  estadoFlujo=BORRADOR, creadoEn\n)"]
+    C3["GET /proyectos\nSELECT proyecto ORDER BY creadoEn DESC"]
+    C4["GET /proyectos/{pid}/features\nSELECT feature WHERE proyectoId=pid\nORDER BY creadoEn DESC\n— incluye estadoFlujo para mostrar estado en dashboard"]
+    C5["GET /features/{fid}\nSELECT feature JOIN proyecto WHERE feature.id=fid"]
+  end
+
+  %% ── LECTURAS DE ARTEFACTOS DE AGENTE ─────────────────────────────────────
+  %% La API lee lo que MCP escribe. Nunca escribe estos datos directamente.
+
+  subgraph READ_AGT["Lectura de artefactos de agente — solo lectura via API"]
+    direction LR
+    RA1["GET /features/{fid}/componentes-tecnicos\nSELECT componentetecnico WHERE featureId=fid\nEscrito por MCP Tool GI (Grafo 2)"]
+    RA2["GET /features/{fid}/tecnologias\nSELECT tecnologia WHERE featureId=fid\nEscrito por MCP Tool GI (Grafo 2)"]
+    RA3["GET /features/{fid}/adrs\nSELECT adr WHERE featureId=fid ORDER BY creadoEn\nEscrito por MCP Tool GI (Grafo 2)"]
+    RA4["GET /features/{fid}/plan\nSELECT plandesarrollo WHERE featureId=fid\nORDER BY version DESC LIMIT 1\nEscrito por MCP Tool Plan y HU (Grafo 3)"]
+    RA5["GET /features/{fid}/historias\nSELECT historiausuario WHERE featureId=fid\nORDER BY componente, creadoEn\nEscrito por MCP Tool Plan y HU (Grafo 3)"]
+    RA6["GET /features/{fid}/prds\nSELECT prd WHERE featureId=fid ORDER BY creadoEn\nEscrito por MCP Tool PRD (Grafo 4)"]
+    RA7["GET /historias/{hid}\nSELECT historiausuario WHERE id=hid"]
+    RA8["GET /prds/{prid}\nSELECT prd WHERE id=prid\n— incluye huIdsJson para mostrar HUs cubiertas"]
+    RA9["GET /features/{fid}/gi\nSELECT artefactomemoriaagente\nWHERE featureId=fid AND tipoArtefacto=GI_FINAL\nORDER BY version DESC LIMIT 1\nEscrito por MCP Tool GI (Grafo 2)\n— response incluye campo nfrs: [ { metrica, valor, unidad, tipo } ]"]
+  end
+
+  %% ── VISOR DE ARTEFACTOS ──────────────────────────────────────────────────
+  %% Endpoints usados por el visor de solo lectura, disponible en cualquier estado >= GI_BORRADOR.
+  %% Permite navegar GI Final, HUs agrupadas por componente, PRDs con sus HUs cubiertas.
+
+  subgraph VISOR["Visor de Artefactos — lectura agregada para el portal"]
+    direction LR
+    V1["GET /features/{fid}/resumen\nAgrega en una respuesta:\n  feature (id, titulo, estadoFlujo)\n  gi_final (contenido, version, nfrs[])\n  componentes_tecnicos[]\n  adrs[]\n  plan_desarrollo (objetivos, componentes)\nSELECT feature + JOIN artefacto WHERE tipoArtefacto=GI_FINAL\n+ SELECT componentetecnico + adr + plandesarrollo WHERE featureId=fid"]
+    V2["GET /features/{fid}/historias?agrupar=componente\nSELECT historiausuario WHERE featureId=fid\nORDER BY componente, estado, creadoEn\n— el portal agrupa en UI por componente\n— cada HU incluye prdId si estado=CON_PRD"]
+    V3["GET /features/{fid}/prds?incluir=historias\nSELECT prd WHERE featureId=fid ORDER BY creadoEn\n— para cada PRD: JOIN historiausuario WHERE id IN huIdsJson\n— devuelve PRD con array historias[] embebidas\n— permite mostrar agrupacion HU a PRD en el visor"]
+  end
+
+  %% ── FASE 0/1: BORRADOR → DIAGNOSTICANDO ─────────────────────────────────
+
+  subgraph F0["BORRADOR a DIAGNOSTICANDO   (PO confirma feature creada)"]
+    direction TB
+    T0_EP["Router Features\nPATCH /features/{fid}/estado\nBody: { estadoFlujo: DIAGNOSTICANDO }"]
+    T0_AUTH["AuthDependency: extrae rol=PO, valida JWT"]
+    T0_SVC["FeatureService: validar transicion BORRADOR a DIAGNOSTICANDO"]
+    T0_R["SQLAlchemy: SELECT feature WHERE id=fid\n— verifica estadoFlujo=BORRADOR"]
+    T0_W["SQLAlchemy: UPDATE feature\nSET estadoFlujo=DIAGNOSTICANDO, actualizadoEn=now\nWHERE id=fid"]
+    T0_DISP["GrafoDispatcher: publicar evento\n{ featureId, tipo: INICIAR_DIAGNOSTICO }\n→ inicia Grafo 1 (Fase 0 + Fase 1)"]
+    T0_EP --> T0_AUTH --> T0_SVC --> T0_R --> T0_W --> T0_DISP
+  end
+
+  %% ── LECTURA DE DIAGNOSTICO ───────────────────────────────────────────────
+
+  subgraph F0_READ["Lectura de diagnostico — portal consulta resultado del agente"]
+    direction TB
+    T0_GET["Router Features\nGET /features/{fid}/diagnostico\nSELECT artefactomemoriaagente\nWHERE featureId=fid\nAND tipoArtefacto IN (DIAGNOSTICO, COMPRENSION)\nORDER BY version DESC LIMIT 1 cada tipo\nEscrito por MCP Tool Diagnostico (Grafo 1 Fase 0/1)"]
+  end
+
+  %% ── DIAGNOSTICANDO → ELICITANDO ─────────────────────────────────────────
+
+  subgraph F1A["DIAGNOSTICANDO a ELICITANDO   (PO aprueba diagnostico y comprension)"]
+    direction TB
+    T1A_EP["Router Features\nPATCH /features/{fid}/estado\nBody: { estadoFlujo: ELICITANDO,\n        diagnostico_aprobado: true,\n        comprension_aprobada: true }"]
+    T1A_AUTH["AuthDependency: extrae rol=PO, valida JWT"]
+    T1A_SVC["FeatureService: validar transicion DIAGNOSTICANDO a ELICITANDO\n— requiere diagnostico_aprobado=true Y comprension_aprobada=true en body"]
+    T1A_R["SQLAlchemy: SELECT feature WHERE id=fid\n— verifica estadoFlujo=DIAGNOSTICANDO"]
+    T1A_W1["SQLAlchemy: UPDATE feature\nSET estadoFlujo=ELICITANDO, actualizadoEn=now\nWHERE id=fid"]
+    T1A_W2["SQLAlchemy: INSERT sesionelicitacion(\n  featureId=fid, tipo=ELICITACION,\n  estadoSesion=ACTIVA, rondaActual=1, creadoEn=now\n)"]
+    T1A_EP --> T1A_AUTH --> T1A_SVC --> T1A_R --> T1A_W1 --> T1A_W2
+  end
+
+  %% ── FASE 1b: ELICITANDO → ELICITACION_COMPLETADA → GI_BORRADOR ──────────
+
+  subgraph F1B["ELICITANDO a ELICITACION_COMPLETADA a GI_BORRADOR   (PO cierra sesion)"]
+    direction TB
+    T1B_EP["Router Features\nPATCH /features/{fid}/estado\nBody: { estadoFlujo: ELICITACION_COMPLETADA, giArtefactoId }"]
+    T1B_AUTH["AuthDependency: extrae rol=PO, valida JWT"]
+    T1B_R["SQLAlchemy: SELECT feature WHERE id=fid\n— verifica estadoFlujo=ELICITANDO"]
+    T1B_W1["SQLAlchemy: UPDATE feature\nSET estadoFlujo=ELICITACION_COMPLETADA, actualizadoEn=now\nWHERE id=fid"]
+    T1B_W2["SQLAlchemy: UPDATE sesionelicitacion\nSET estadoSesion=CERRADA, cerradaEn=now\nWHERE featureId=fid AND tipo=ELICITACION AND estadoSesion=ACTIVA"]
+    T1B_W3["SQLAlchemy: UPDATE feature\nSET estadoFlujo=GI_BORRADOR, actualizadoEn=now\nWHERE id=fid\n(auto-transicion: giArtefactoId confirma GI persistida en MCP)"]
+    T1B_EP --> T1B_AUTH --> T1B_R --> T1B_W1 --> T1B_W2 --> T1B_W3
+  end
+
+  %% ── FASE 2a: GI_BORRADOR → DEFINIENDO_REQ_TECNICOS ──────────────────────
+
+  subgraph F2A["GI_BORRADOR a DEFINIENDO_REQ_TECNICOS   (LT inicia definicion tecnica)"]
+    direction TB
+    T2A_EP["Router Features\nPATCH /features/{fid}/estado\nBody: { estadoFlujo: DEFINIENDO_REQ_TECNICOS }"]
+    T2A_AUTH["AuthDependency: extrae rol=LT, valida JWT"]
+    T2A_R["SQLAlchemy: SELECT feature WHERE id=fid\n— verifica estadoFlujo=GI_BORRADOR"]
+    T2A_W["SQLAlchemy: UPDATE feature\nSET estadoFlujo=DEFINIENDO_REQ_TECNICOS, actualizadoEn=now\nWHERE id=fid"]
+    T2A_DISP["GrafoDispatcher: publicar evento\n{ featureId, tipo: INICIAR_DEF_TECNICA }\n→ inicia Grafo 2"]
+    T2A_EP --> T2A_AUTH --> T2A_R --> T2A_W --> T2A_DISP
+  end
+
+  %% ── FASE 2b: DEFINIENDO_REQ_TECNICOS → GI_FINAL_PENDIENTE ────────────────
+  %% Esta es la unica transicion que el GRAFO senaliza de vuelta a la API.
+  %% Mecanismo: el Grafo 2 NO llama la API directamente.
+  %% Al consolidar GI final en MCP, publica un evento interno en la cola de tareas.
+  %% El worker de la cola ejecuta el PATCH a la API con service token interno.
+
+  subgraph F2B["DEFINIENDO_REQ_TECNICOS a GI_FINAL_PENDIENTE   (senal interna del Grafo 2 via cola de eventos)"]
+    direction TB
+    T2B_NOTE["MECANISMO: el Grafo 2 NO llama la API directamente.\nAl consolidar GI final en MCP, publica un evento interno\nen la cola de tareas (Celery / Redis / equivalente):\n{ featureId, tipo: GI_CONSOLIDADA }\nEl worker de la cola ejecuta el PATCH a la API."]
+    T2B_EP["[Worker de cola] llama\nRouter Features PATCH /features/{fid}/estado\nBody: { estadoFlujo: GI_FINAL_PENDIENTE }\n— usa service token interno, no JWT de usuario"]
+    T2B_R["SQLAlchemy: SELECT feature WHERE id=fid\n— verifica estadoFlujo=DEFINIENDO_REQ_TECNICOS"]
+    T2B_W["SQLAlchemy: UPDATE feature\nSET estadoFlujo=GI_FINAL_PENDIENTE, actualizadoEn=now\nWHERE id=fid"]
+    T2B_NOTE --> T2B_EP --> T2B_R --> T2B_W
+  end
+
+  %% ── FASE 2c: GI_FINAL_PENDIENTE → REQ_TECNICOS_APROBADOS ─────────────────
+  %% Requiere DSR checklist aprobado en el body. Devuelve 422 si algun item DSR falla.
+
+  subgraph F2C["GI_FINAL_PENDIENTE a REQ_TECNICOS_APROBADOS   (LT aprueba GI final + DSR)"]
+    direction TB
+    T2C_EP["Router Features\nPATCH /features/{fid}/estado\nBody: {\n  estadoFlujo: REQ_TECNICOS_APROBADOS,\n  dsr_checklist: {\n    gi_final_con_nfrs_numericos: true,\n    adrs_con_tradeoffs: true,\n    componentes_con_responsabilidades: true,\n    sin_tbds_sin_responsable: true,\n    sesion_elicitacion_cerrada: true,\n    sub_critico_grafo2_aprobo: true\n  }\n}"]
+    T2C_AUTH["AuthDependency: extrae rol=LT, valida JWT"]
+    T2C_R["SQLAlchemy: SELECT feature WHERE id=fid\n— verifica estadoFlujo=GI_FINAL_PENDIENTE"]
+    T2C_DSR["FeatureService: validar DSR checklist\n— si algun item es false → HTTP 422\n  { error: DSR_INCOMPLETO, item_fallido: nombre }\n— gi_final_con_nfrs_numericos: SELECT artefacto con NFRs numericos\n— adrs_con_tradeoffs: SELECT COUNT(adr) >= 1 con alternativas >= 2\n— componentes_con_responsabilidades: SELECT COUNT(componentetecnico) >= 1\n— sin_tbds_sin_responsable: COUNT de TBDs abiertos = 0\n— sesion_elicitacion_cerrada: SELECT sesionelicitacion estadoSesion=CERRADA\n— sub_critico_grafo2_aprobo: SELECT artefacto tipo=CRITICO_APROBACION"]
+    T2C_W["SQLAlchemy: UPDATE feature\nSET estadoFlujo=REQ_TECNICOS_APROBADOS, actualizadoEn=now\nWHERE id=fid"]
+    T2C_EP --> T2C_AUTH --> T2C_R --> T2C_DSR --> T2C_W
+  end
+
+  %% ── FASE 3a: REQ_TECNICOS_APROBADOS → GENERANDO_HU ──────────────────────
+
+  subgraph F3A["REQ_TECNICOS_APROBADOS a GENERANDO_HU   (PO activa generacion de HU)"]
+    direction TB
+    T3A_EP["Router Features\nPATCH /features/{fid}/estado\nBody: { estadoFlujo: GENERANDO_HU }"]
+    T3A_AUTH["AuthDependency: extrae rol=PO, valida JWT"]
+    T3A_R["SQLAlchemy: SELECT feature WHERE id=fid\n— verifica estadoFlujo=REQ_TECNICOS_APROBADOS"]
+    T3A_W["SQLAlchemy: UPDATE feature\nSET estadoFlujo=GENERANDO_HU, actualizadoEn=now\nWHERE id=fid"]
+    T3A_DISP["GrafoDispatcher: publicar evento\n{ featureId, tipo: INICIAR_GEN_HU }\n→ inicia Grafo 3"]
+    T3A_EP --> T3A_AUTH --> T3A_R --> T3A_W --> T3A_DISP
+  end
+
+  %% ── REVISION HU durante Fase 3 ────────────────────────────────────────────
+  %% El PO revisa HU generadas por el Grafo 3. Estado HU: PENDIENTE_REVISION → APROBADA | EN_ITERACION.
+  %% El Grafo 3 lee el estado actualizado via MCP Tool Plan y HU para saber que HUs re-generar.
+
+  subgraph HU_REV["Revision iterativa de HU durante Fase 3 (Router HU)"]
+    direction TB
+    H1["Router HU\nGET /features/{fid}/historias\nSELECT historiausuario WHERE featureId=fid\nORDER BY componente, creadoEn"]
+    H2["Router HU\nPATCH /historias/{hid}\nBody: { estado: APROBADA | EN_ITERACION, comentarioPO }\nSQLAlchemy: UPDATE historiausuario\nSET estado=?, comentarioPO=?, version=version+1, actualizadoEn=now\nWHERE id=hid AND featureId=fid"]
+    H1 --> H2
+  end
+
+  %% ── FASE 3b: GENERANDO_HU → HU_APROBADAS ────────────────────────────────
+
+  subgraph F3B["GENERANDO_HU a HU_APROBADAS   (PO aprueba set final de HU)"]
+    direction TB
+    T3B_EP["Router Features\nPATCH /features/{fid}/estado\nBody: { estadoFlujo: HU_APROBADAS }"]
+    T3B_AUTH["AuthDependency: extrae rol=PO, valida JWT"]
+    T3B_VAL["SQLAlchemy: SELECT COUNT(*) FROM historiausuario\nWHERE featureId=fid\nAND estado NOT IN (APROBADA, CON_PRD)\n— guarda: debe ser 0"]
+    T3B_W["SQLAlchemy: UPDATE feature\nSET estadoFlujo=HU_APROBADAS, actualizadoEn=now\nWHERE id=fid"]
+    T3B_EP --> T3B_AUTH --> T3B_VAL --> T3B_W
+  end
+
+  %% ── FASE 4a: Seleccion de batch y disparo Grafo PRD ──────────────────────
+
+  subgraph F4A["Fase 4 — Seleccion de batch y disparo Grafo PRD (Router PRD)"]
+    direction TB
+    P1["Router PRD\nGET /features/{fid}/historias?estado=APROBADA\nSELECT historiausuario\nWHERE featureId=fid AND estado=APROBADA"]
+    P2["Router PRD\nPOST /features/{fid}/prds/generar\nBody: { huIds: [id1, id2, ...] }\nSELECT historiausuario WHERE id IN (huIds)\n— valida que todas son de fid y estado=APROBADA\nINSERT prd(\n  featureId=fid, huIdsJson=[...], titulo=PRD-batch-N,\n  estado=EN_CONSTRUCCION, creadoEn=now\n)"]
+    P3["GrafoDispatcher: publicar evento\n{ featureId, prdId, huIds, tipo: INICIAR_GEN_PRD }\n→ inicia Grafo 4"]
+    P1 --> P2 --> P3
+  end
+
+  %% ── FASE 4b: Aprobacion de PRD por LT ────────────────────────────────────
+
+  subgraph F4B["Fase 4 — Aprobacion de PRD por LT (Router PRD)"]
+    direction TB
+    PA1["Router PRD\nPATCH /prds/{prid}/estado\nBody: { estado: APROBADO, aprobadoPor }"]
+    PA2["AuthDependency: extrae rol=LT, valida JWT"]
+    PA3["SQLAlchemy: SELECT prd WHERE id=prid\n— obtiene huIdsJson para actualizar HUs cubiertas"]
+    PA4["SQLAlchemy: UPDATE prd\nSET estado=APROBADO, aprobadoPor=?, aprobadoEn=now\nWHERE id=prid"]
+    PA5["SQLAlchemy: UPDATE historiausuario\nSET estado=CON_PRD, actualizadoEn=now\nWHERE id IN (ids de prd.huIdsJson)\nAND featureId=fid"]
+    PA1 --> PA2 --> PA3 --> PA4 --> PA5
+  end
+
+  %% ── FASE 4c: HU_APROBADAS → LISTA_PARA_DESARROLLO ───────────────────────
+
+  subgraph F4C["HU_APROBADAS a LISTA_PARA_DESARROLLO   (LT cierra el feature)"]
+    direction TB
+    TC1["Router Features\nPATCH /features/{fid}/estado\nBody: { estadoFlujo: LISTA_PARA_DESARROLLO }"]
+    TC2["AuthDependency: extrae rol=LT, valida JWT"]
+    TC3["SQLAlchemy: SELECT COUNT(*) FROM historiausuario\nWHERE featureId=fid AND estado != CON_PRD\n— guarda: debe ser 0\n— si > 0: devuelve 422 con ids de HU sin PRD"]
+    TC4["SQLAlchemy: SELECT COUNT(prd) FROM prd\nWHERE featureId=fid AND estado != APROBADO\n— guarda: no debe haber PRDs sin aprobar"]
+    TC5["SQLAlchemy: UPDATE feature\nSET estadoFlujo=LISTA_PARA_DESARROLLO, actualizadoEn=now\nWHERE id=fid"]
+    TC1 --> TC2 --> TC3 --> TC4 --> TC5
+  end
+
+  %% ── HITL — Respuesta humana al grafo en pausa ────────────────────────────
+
+  subgraph HITL_RESP["HITL — Respuesta humana al grafo en pausa (Router HITL)"]
+    direction TB
+    HR1["Router HITL\nPOST /features/{fid}/hitl/responder\nBody: { interruptId, respuesta: texto_libre, rol: PO | LT }\n— valida que el interrupt esta en estado ESPERANDO_RESPUESTA\n— valida que el rol coincide con el actor esperado para ese tipo de interrupt"]
+    HR2["AuthDependency: extrae rol, valida JWT"]
+    HR3["SQLAlchemy: SELECT interrupthitl WHERE id=interruptId AND featureId=fid\n— verifica estadoGrafo=ESPERANDO_RESPUESTA"]
+    HR4["SQLAlchemy: UPDATE interrupthitl\nSET respuestaHumana=respuesta, estadoGrafo=REANUDADO, respondidoEn=now\nWHERE id=interruptId"]
+    HR5["GrafoDispatcher: publicar evento de reanudacion\n{ featureId, interruptId, tipo: REANUDAR_GRAFO }\n→ el grafo en pausa lee la respuesta via MCP Tool InterruptHITL y continua"]
+    HR1 --> HR2 --> HR3 --> HR4 --> HR5
+  end
+
+  %% ── HITL — Lectura de interrupt activo por el portal ─────────────────────
+
+  subgraph HITL_READ["HITL — Lectura de interrupt activo (Router HITL)"]
+    direction TB
+    HG1["Router HITL\nGET /features/{fid}/hitl/activo\nSELECT interrupthitl\nWHERE featureId=fid AND estadoGrafo=ESPERANDO_RESPUESTA\nORDER BY creadoEn DESC LIMIT 1\n— el portal consulta esto por polling o al recibir evento SSE\n— devuelve payloadPregunta para mostrar al humano"]
+  end
+
+  %% ── Feedback LT al PRD (revision puntual o reconstruir) ──────────────────
+
+  subgraph PRD_FEEDBACK["Fase 4 — Feedback LT al PRD (revision puntual o reconstruir)"]
+    direction TB
+    PF1["Router PRD\nPOST /prds/{prid}/feedback\nBody: {\n  tipo: REVISION_PUNTUAL | RECONSTRUIR,\n  comentarios: texto_libre\n}\n— diferente a PATCH /prds/{prid}/estado que es solo para APROBADO"]
+    PF2["AuthDependency: extrae rol=LT, valida JWT"]
+    PF3["SQLAlchemy: SELECT prd WHERE id=prid\n— verifica estado=EN_REVISION_LT"]
+    PF4["SQLAlchemy: UPDATE prd\nSET feedbackRevision=comentarios, estadoFeedback=tipo, actualizadoEn=now\nWHERE id=prid"]
+    PF5["GrafoDispatcher: publicar evento\n{ featureId, prdId, tipo: FEEDBACK_PRD, feedbackTipo: REVISION_PUNTUAL | RECONSTRUIR }\n→ el Grafo 4 en pausa reanuda con el feedback del LT"]
+    PF1 --> PF2 --> PF3 --> PF4 --> PF5
+  end
+
+  %% ── Lectura de NFRs — endpoint dedicado ──────────────────────────────────
+
+  subgraph READ_NFR["Lectura de NFRs — endpoint dedicado"]
+    direction LR
+    NF1["GET /features/{fid}/nfrs\nSELECT nfr WHERE featureId=fid ORDER BY tipo, creadoEn\nEscrito por MCP Tool GI (Grafo 2)\n— response: [ { id, metrica, valor, unidad, tipo, estado } ]\n— estado: EN_REVISION | CONFIRMADO | PENDIENTE"]
+  end

@@ -1,0 +1,172 @@
+%% Secuencia: elicitacion funcional con PO HITL — Fase 0 (diagnostico) + Fase 1 (comprension) + 7 workers + Sub Critico
+%% Fase 0: el agente produce un diagnostico de la idea (vacios, supuestos, contradicciones); PO confirma o corrige.
+%% Fase 1: el agente presenta la comprension completa de la feature; PO aprueba antes de que empiece la elicitacion.
+%% Workers corren en paralelo; Sub Critico evalua completitud y decide si continuar o cerrar.
+%% Canal HITL: el grafo escribe un InterruptHITL via MCP → SSE notifica al portal → PO responde via API → API envía REANUDAR_GRAFO al grafo.
+sequenceDiagram
+  autonumber
+  actor PO as PO
+  participant UI as Portal
+  participant API as API backend
+  participant SSE as SSE / Cola eventos
+  participant ORQ as Orquestador Elicitacion
+  participant WK as Workers IA (x7 paralelo)
+  participant CRIT as Sub Critico
+  participant MCP as MCP
+  participant PG as PostgreSQL
+
+  Note over WK: Funcional · UX · Datos · Impacto · Legal · PO · Contexto
+
+  PO->>UI: Registra idea de feature (nombre + descripcion)
+  UI->>API: POST feature — crea feature en estado BORRADOR
+  API->>PG: INSERT feature (estadoFlujo=BORRADOR)
+  PO->>UI: Confirma feature creada — inicia diagnostico
+  UI->>API: PATCH estado a DIAGNOSTICANDO
+  API->>PG: UPDATE estadoFlujo=DIAGNOSTICANDO
+  API->>SSE: Encola evento INICIAR_DIAGNOSTICO con featureId + idea
+  SSE->>ORQ: Dispara Grafo 1 con payload idea inicial
+
+  Note over ORQ,MCP: ── FASE 0 — Diagnostico de idea ──
+
+  ORQ->>MCP: Tool TOOL_SESION — leer idea (SE_DIAG payload)
+  MCP->>PG: SELECT gobernado
+  PG-->>MCP: Idea inicial
+  MCP-->>ORQ: Payload idea
+
+  ORQ->>ORQ: Analiza idea: detecta vacios, supuestos implicitos,\nposibles contradicciones
+
+  ORQ->>MCP: Tool TOOL_SESION — escribir diagnostico (tipo SE_DIAG,\nvacios, supuestos, contradicciones)
+  MCP->>PG: INSERT gobernado
+
+  ORQ->>MCP: Tool TOOL_INTERRUPT — escribir InterruptHITL\n(tipo DIAGNOSTICO_REVISION, grafo GRAFO_1,\nestado PENDIENTE, payload diagnostico)
+  MCP->>PG: INSERT InterruptHITL
+  MCP->>SSE: Emite evento SSE interrupt_activo al portal
+  SSE->>UI: Notifica interrupt activo (tipo DIAGNOSTICO_REVISION)
+  UI->>PO: Muestra diagnostico: vacios detectados, supuestos, contradicciones
+
+  alt PO corrige el diagnostico
+    PO->>UI: Envia correcciones al diagnostico
+    UI->>API: POST /features/{fid}/hitl/responder\n(interruptId, respuesta con correcciones)
+    API->>MCP: Tool TOOL_INTERRUPT — marcar InterruptHITL respondido
+    MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
+    API->>SSE: Encola REANUDAR_GRAFO con payload correcciones
+    SSE->>ORQ: Reanuda Grafo 1 con correcciones del PO
+    ORQ->>MCP: Tool TOOL_SESION — actualizar diagnostico con correcciones
+    MCP->>PG: UPDATE gobernado
+    ORQ->>MCP: Tool TOOL_INTERRUPT — escribir nuevo InterruptHITL\n(diagnostico corregido, estado PENDIENTE)
+    MCP->>PG: INSERT InterruptHITL
+    MCP->>SSE: Emite evento SSE interrupt_activo
+    SSE->>UI: Notifica nuevo interrupt
+    UI->>PO: Muestra diagnostico actualizado
+  end
+
+  PO->>UI: Confirma diagnostico
+  UI->>API: POST /features/{fid}/hitl/responder (diagnostico_confirmado: true)
+  API->>MCP: Tool TOOL_INTERRUPT — marcar InterruptHITL respondido
+  MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
+  API->>SSE: Encola REANUDAR_GRAFO con diagnostico_confirmado=true
+  SSE->>ORQ: Reanuda Grafo 1 — avanza a Fase 1
+
+  Note over ORQ,MCP: ── FASE 1 — Comprension y validacion ──
+
+  ORQ->>ORQ: Elabora comprension completa:\nque se quiere construir, objetivo de negocio,\nvalor que entrega, alcance de la feature
+
+  ORQ->>MCP: Tool TOOL_SESION — escribir comprension (tipo SE_COMP,\nobjetivo, valor, alcance)
+  MCP->>PG: INSERT gobernado
+
+  ORQ->>MCP: Tool TOOL_INTERRUPT — escribir InterruptHITL\n(tipo COMPRENSION_REVISION, estado PENDIENTE, payload comprension)
+  MCP->>PG: INSERT InterruptHITL
+  MCP->>SSE: Emite evento SSE interrupt_activo
+  SSE->>UI: Notifica interrupt activo (tipo COMPRENSION_REVISION)
+  UI->>PO: Muestra comprension: objetivo, valor, alcance
+
+  alt PO corrige la comprension
+    PO->>UI: Envia correcciones a la comprension
+    UI->>API: POST /features/{fid}/hitl/responder (correcciones comprension)
+    API->>MCP: Tool TOOL_INTERRUPT — marcar InterruptHITL respondido
+    MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
+    API->>SSE: Encola REANUDAR_GRAFO con correcciones
+    SSE->>ORQ: Reanuda Grafo 1 con correcciones del PO
+    ORQ->>MCP: Tool TOOL_SESION — actualizar comprension (SE_COMP)
+    MCP->>PG: UPDATE gobernado
+    ORQ->>MCP: Tool TOOL_INTERRUPT — escribir nuevo InterruptHITL\n(comprension corregida, estado PENDIENTE)
+    MCP->>PG: INSERT InterruptHITL
+    MCP->>SSE: Emite evento SSE interrupt_activo
+    SSE->>UI: Notifica nuevo interrupt
+    UI->>PO: Muestra comprension actualizada
+  end
+
+  PO->>UI: Aprueba comprension de feature ⏸
+  UI->>API: PATCH estado a ELICITANDO\n+ POST /features/{fid}/hitl/responder (comprension_aprobada: true)
+  API->>PG: UPDATE estadoFlujo=ELICITANDO
+  API->>MCP: Tool TOOL_INTERRUPT — marcar InterruptHITL respondido
+  MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
+  API->>SSE: Encola REANUDAR_GRAFO con comprension_aprobada=true
+  SSE->>ORQ: Reanuda Grafo 1 — inicia loop de elicitacion
+
+  Note over ORQ,MCP: ── ELICITACION ESTRUCTURADA — loop de rondas ──
+
+  ORQ->>MCP: Tool TOOL_CONTEXTO — crear proyecto si no existe
+  MCP->>PG: INSERT o no-op gobernado
+  ORQ->>MCP: Tool TOOL_CONTEXTO — persistir contexto inicial idea
+  MCP->>PG: INSERT gobernado
+
+  loop Ronda de elicitacion — repite hasta que Critico confirme completitud
+
+    Note over ORQ,WK: Despacho paralelo: cada worker recibe contexto acumulado
+    ORQ->>WK: Despacha 7 workers con contexto de ronda
+
+    WK->>MCP: Cada worker — Tool TOOL_CONTEXTO lee contexto e historial previo
+    MCP->>PG: SELECT gobernado
+    PG-->>MCP: Contexto acumulado
+    MCP-->>WK: Payload contexto
+
+    WK-->>ORQ: Aportes por perspectiva (7 respuestas)
+
+    ORQ->>ORQ: Sintesis: consolida los 7 aportes
+
+    ORQ->>CRIT: Envia sintesis + historial completo para evaluacion
+    CRIT->>MCP: Tool TOOL_CONTEXTO — lee historial de todas las rondas
+    MCP->>PG: SELECT gobernado
+    PG-->>MCP: Historial
+    MCP-->>CRIT: Historial completo
+
+    CRIT-->>ORQ: Lista items cerrados / items abiertos
+
+    alt Hay items abiertos
+      ORQ->>ORQ: Genera preguntas dirigidas solo a items abiertos
+      ORQ->>MCP: Tool TOOL_SESION — persistir sintesis y tanda de preguntas\n(subagente, preguntas[])
+      MCP->>PG: INSERT gobernado
+      ORQ->>MCP: Tool TOOL_INTERRUPT — escribir InterruptHITL\n(tipo TANDA_PREGUNTAS, estado PENDIENTE, payload preguntas[])
+      MCP->>PG: INSERT InterruptHITL
+      MCP->>SSE: Emite evento SSE interrupt_activo
+      SSE->>UI: Notifica interrupt activo (tanda de preguntas)
+      UI->>PO: Muestra preguntas
+      PO->>UI: Responde tanda
+      UI->>API: POST /features/{fid}/hitl/responder (respuestas[])
+      API->>MCP: Tool TOOL_INTERRUPT — marcar InterruptHITL respondido
+      MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
+      API->>MCP: Tool TOOL_SESION — persistir RespuestaHumano
+      MCP->>PG: INSERT gobernado
+      API->>SSE: Encola REANUDAR_GRAFO con respuestas
+      SSE->>ORQ: Reanuda Grafo 1 con respuestas del PO
+    else Todo cerrado — Sub Critico confirma completitud
+      ORQ->>MCP: Tool TOOL_INTERRUPT — escribir InterruptHITL\n(tipo ELICITACION_LISTA_CIERRE, estado PENDIENTE)
+      MCP->>PG: INSERT InterruptHITL
+      MCP->>SSE: Emite evento SSE interrupt_activo
+      SSE->>UI: Notifica elicitacion lista para cierre
+    end
+
+  end
+
+  PO->>UI: Confirma cierre
+  UI->>API: POST /features/{fid}/hitl/responder (cierre_confirmado: true)
+  API->>MCP: Tool TOOL_INTERRUPT — marcar InterruptHITL respondido
+  MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
+
+  Note over UI,PG: Transicion de estado desde el front via API
+
+  UI->>API: PATCH estado Feature a ELICITACION_COMPLETADA
+  API->>PG: UPDATE estado
+
+  Note over ORQ,MCP: Agentes nunca acceden a PG sin MCP

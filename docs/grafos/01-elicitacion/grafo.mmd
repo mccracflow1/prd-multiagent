@@ -1,0 +1,99 @@
+%% Grafo 1: Elicitacion funcional — 7 workers + Sub Critico
+%% Entrada: feature en estado ELICITANDO (Grafo 0 ya completo; DIAGNOSTICO + COMPRENSION en MCP).
+%% El grafo arranca directamente en el loop de elicitacion; NO incluye Fase 0 ni Fase 1 (esas son del Grafo 0).
+%% Workers corren en paralelo cada ronda; cada uno lee el contexto acumulado via MCP.
+%% Sub Critico evalua completitud tras cada ronda y bloquea cierre mientras haya items abiertos.
+%% Un unico tipo de interrupt en el loop: Sub Critico genera preguntas dirigidas → PO responde → grafo reanuda.
+flowchart TB
+
+  subgraph DISPARO["Disparo"]
+    ELIC["Feature en estado ELICITANDO\nGrafo 0 ya completo\nDIAGNOSTICO + COMPRENSION disponibles en MCP"]
+    CAMBIO["API detecta transicion de estado\ny dispara el Grafo 1 via cola de eventos"]
+    ELIC --> CAMBIO
+  end
+
+  subgraph UI_PO["Portal — Product Owner"]
+    PANT[Pantalla S3 · ELICITANDO\nmuestra preguntas de la tanda actual\ny GI borrador en panel derecho]
+    RESP_PO[PO escribe respuestas\npor pregunta de la tanda]
+    APR[PO confirma cierre de elicitacion\nen pantalla S4 · ELICITACION_COMPLETADA]
+  end
+
+  subgraph GRAFO["LangGraph — Grafo 1 Elicitacion"]
+    direction TB
+
+    LEE["Leer contexto inicial via MCP:\n— payload del evento: { featureId }\n— Tool Contexto: lee DIAGNOSTICO y COMPRENSION\n— Tool Sesion: lee sesiones previas si hay reanudacion\nContexto base establecido para el loop"]
+
+    ORQ["Orquestador de rondas\nDespacha workers con contexto acumulado\nde todas las rondas anteriores\ngestiona interrupt y reanuda tras respuesta PO"]
+
+    subgraph WORKERS["Workers IA — ejecucion paralela"]
+      direction LR
+      W_FUN["Sub Funcional\nReglas de negocio, casos de uso\nCriterios de aceptacion\nAmbiguedades funcionales"]
+      W_UX["Sub UX\nFlujos de pantallas\nEstados: error, carga, vacio\nInteracciones y accesibilidad"]
+      W_DAT["Sub Datos\nEntidades nuevas o modificadas\nOwnership y ciclo de vida del dato\nQue se almacena y por cuanto tiempo"]
+      W_IMP["Sub Impacto\nFeatures y modulos afectados\nUsuarios impactados\nSuperficie de regresion funcional"]
+      W_LEG["Sub Legal\nPrivacidad y consentimiento\nRetencion y auditoria\nRegulaciones aplicables al dominio"]
+      W_PO["Sub PO\nCoherencia con vision de producto\nPrioridad y propuesta de MVP\nAlcance: feature vs epico vs tarea"]
+      W_CTX["Sub Contexto\nDependencias externas e integraciones\nFlujos extremo a extremo\nCasos borde y flujos excepcionales"]
+    end
+
+    SYN["Sintesis de ronda\nConsolida aportes de los 7 workers"]
+
+    CRIT["Sub Critico\nRevisa contexto acumulado TOTAL — no solo la ultima ronda\nProduce lista: cerrados / abiertos\nEscala items sin progreso en N rondas\nBloquea cierre mientras haya items abiertos"]
+
+    PREG["Genera preguntas dirigidas\nSOLO a los items abiertos\nWorkers sin brechas no vuelven a correr"]
+
+    INT[["interrupt PO — tanda de preguntas\nGrafo escribe InterruptHITL { tipo: TANDA_PREGUNTAS, payload: {tandaId, preguntas} }\nMCP emite SSE interrupt_activo al portal\nPO responde via POST /features/{fid}/hitl/responder\nAPI marca interrupt RESPONDIDO y publica REANUDAR_GRAFO\nGrafo lee respuesta via MCP Tool InterruptHITL"]]
+
+    PERSIST["Persistir respuestas del PO\ny estado de sesion via MCP\nTool Sesion { TandaPreguntas, RespuestaHumano }"]
+
+    GI_DRAFT["Consolidar GI borrador\ncon todo el contexto acumulado de la sesion\nTool GI { tipoArtefacto: GI_BORRADOR }"]
+
+    FIN([GI borrador lista para confirmacion del PO])
+
+    LEE --> ORQ
+    ORQ --> W_FUN & W_UX & W_DAT & W_IMP & W_LEG & W_PO & W_CTX
+    W_FUN & W_UX & W_DAT & W_IMP & W_LEG & W_PO & W_CTX --> SYN
+    SYN --> CRIT
+    CRIT -->|items abiertos| PREG --> INT
+    INT -->|PO responde tanda| PERSIST --> ORQ
+    CRIT -->|todo cerrado — Sub Critico propone cierre| GI_DRAFT --> FIN
+  end
+
+  subgraph MCP_S["MCP — unica memoria"]
+    TC[Tool Contexto\nleer DIAGNOSTICO y COMPRENSION del Grafo 0\npersistir contexto acumulado de la sesion]
+    TGI[Tool GI\nescribir y actualizar GI borrador]
+    TSE[Tool Sesion\nescribir TandaPreguntas y RespuestaHumano]
+    TINT[Tool InterruptHITL\nescribir y leer interrupts HITL\nmarcar respondido]
+    G[Gobierno\nACL, auditoria, versionado]
+  end
+
+  subgraph API_S["API backend + Cola"]
+    API[REST dominio estados]
+    COLA["Cola de eventos\nCelery / Redis\nREANUDAR_GRAFO"]
+  end
+
+  PG[(PostgreSQL)]
+
+  CAMBIO -->|"PATCH estado a ELICITANDO ya hecho por Grafo 0"| API
+  API --> PG
+  CAMBIO -.->|"dispara Grafo 1 con featureId"| LEE
+
+  LEE --> TC
+  PERSIST --> TSE
+  PERSIST --> TINT
+  INT -.->|"lee / marca respondido"| TINT
+  GI_DRAFT --> TGI
+
+  INT -->|"PO responde — API publica REANUDAR_GRAFO"| COLA
+  COLA -.->|"REANUDAR_GRAFO"| ORQ
+
+  TC & TGI & TSE & TINT --> G --> PG
+
+  PANT <-->|"SSE notifica tanda activa"| INT
+  RESP_PO -->|"POST /hitl/responder"| INT
+  FIN --> APR
+  APR -->|"PATCH ELICITACION_COMPLETADA + giArtefactoId"| API
+  API <-->|"CRUD"| PG
+
+  style CRIT fill:#f9f,stroke:#333
+  style INT fill:#d1ecf1,stroke:#0c5460

@@ -1,0 +1,41 @@
+flowchart TD
+%% Diagrama de actividad: Grafo 0 — Diagnostico y Comprension de Feature
+%% Estado: DIAGNOSTICANDO. Actor HITL: PO. Sin workers paralelos — solo el Orquestador.
+%% Dos fases secuenciales: Fase 0 (diagnostico) y Fase 1 (comprension).
+%% Salida: artefactos DIAGNOSTICO + COMPRENSION en MCP, estado avanza a ELICITANDO.
+
+  START(["PO registra idea de feature\nnombre + descripcion en portal"])
+  PATCH_DIAG["Portal PATCH estado a DIAGNOSTICANDO\n→ API Backend\nAPI dispara Grafo 0 via cola con payload idea"]
+
+  subgraph FASE0["Fase 0 — Diagnostico de idea"]
+    LEE_IDEA["Orquestador lee payload del evento:\ntituloIdea + descripcionIdea\nPersiste como contexto base via MCP Tool Contexto"]
+    ANALIZA["Orquestador analiza la idea:\n· Vacios: que informacion falta\n· Supuestos: que se asume sin decir\n· Contradicciones: inconsistencias internas\n· Alcance: feature vs epico vs tarea"]
+    PERSIST_D["Persistir diagnostico via MCP\nTool Sesion { tipo: SE_DIAG }\nTool InterruptHITL { tipo: DIAGNOSTICO_REVISION }"]
+    INT_DIAG["SSE notifica portal — interrupt activo\nPortal muestra diagnostico al PO en S2"]
+    PO_DIAG{"PO envia\ncorrecciones?"}
+    CORR_D["Orquestador incorpora correcciones\nActualiza diagnostico via MCP Tool Sesion\nEscribe nuevo InterruptHITL"]
+    CONFIRM_D["PO confirma diagnostico\nvia POST /features/{fid}/hitl/responder\nAPI marca InterruptHITL RESPONDIDO\nAPI publica REANUDAR_GRAFO"]
+  end
+
+  subgraph FASE1["Fase 1 — Comprension y validacion"]
+    ELABORA["Orquestador elabora comprension completa\na partir del diagnostico confirmado:\n· Que se quiere construir\n· Objetivo de negocio\n· Valor que entrega\n· Alcance definitivo (incluye / excluye)\n· Dependencias conocidas"]
+    PERSIST_C["Persistir comprension via MCP\nTool Sesion { tipo: SE_COMP }\nTool InterruptHITL { tipo: COMPRENSION_REVISION }"]
+    INT_COMP["SSE notifica portal — interrupt activo\nPortal muestra comprension al PO en S2"]
+    PO_COMP{"PO envia\ncorrecciones?"}
+    CORR_C["Orquestador incorpora correcciones\nActualiza comprension via MCP Tool Sesion\nEscribe nuevo InterruptHITL"]
+    APR_COMP["PO aprueba comprension\nvia POST /features/{fid}/hitl/responder\nAPI marca InterruptHITL RESPONDIDO\nAPI publica REANUDAR_GRAFO"]
+  end
+
+  PATCH_ELIC["Grafo senaliza PATCH ELICITANDO\nvia cola interna con service token\nAPI actualiza estadoFlujo=ELICITANDO"]
+  FIN(["Grafo 0 completo\nArtefactos DIAGNOSTICO + COMPRENSION en MCP\nGrafo 1 — Elicitacion puede iniciar"])
+
+  START --> PATCH_DIAG --> LEE_IDEA
+  LEE_IDEA --> ANALIZA --> PERSIST_D --> INT_DIAG --> PO_DIAG
+  PO_DIAG -->|"si — con correcciones"| CORR_D --> INT_DIAG
+  PO_DIAG -->|"no — confirma"| CONFIRM_D --> ELABORA
+  ELABORA --> PERSIST_C --> INT_COMP --> PO_COMP
+  PO_COMP -->|"si — con correcciones"| CORR_C --> INT_COMP
+  PO_COMP -->|"no — aprueba"| APR_COMP --> PATCH_ELIC --> FIN
+
+  style FASE0 fill:#fef9e7,stroke:#856404
+  style FASE1 fill:#e8f8f5,stroke:#1a7a4a

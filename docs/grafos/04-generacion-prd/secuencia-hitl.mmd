@@ -1,0 +1,116 @@
+%% Secuencia: generacion de PRD con LT HITL — 7 workers + Sub Consistencia + Sub Critico + Sub Redactor
+%% Sub Consistencia detecta cruces con otras HUs y PRDs existentes del feature.
+%% El LT tiene dos rutas de feedback: revision puntual (secciones) o reconstruir (rebuild completo).
+sequenceDiagram
+  autonumber
+  actor LT as LT humano
+  participant UI as Portal
+  participant API as API backend
+  participant PG as PostgreSQL
+  participant ORQ as Orquestador PRD
+  participant WK as Workers IA (x7 paralelo)
+  participant CONS as Sub Consistencia
+  participant CRIT as Sub Critico
+  participant REDR as Sub Redactor
+  participant MCP as MCP
+
+  Note over WK: Arquitecto · Backend · Frontend · QA · UX · Datos · Seguridad
+  Note over CONS: Corre en paralelo con workers — detecta cruces con otras HUs y PRDs
+
+  Note over UI,PG: Precondicion: feature con estado HU_APROBADAS\nEl LT puede repetir este flujo N veces con distintas selecciones de HUs
+
+  LT->>UI: Selecciona 1 o mas HU aprobadas
+  LT->>UI: Pulsa Generar PRD
+
+  Note over UI,ORQ: Frontend dispara grafo con los IDs de HUs seleccionadas
+
+  ORQ->>MCP: Tool leer HUs seleccionadas
+  ORQ->>MCP: Tool leer GI final y ADRs
+  ORQ->>MCP: Tool leer todos los PRDs existentes del feature
+  ORQ->>MCP: Tool leer todas las HUs del feature
+  MCP->>PG: SELECT gobernado (4 queries)
+  PG-->>MCP: Payload completo
+  MCP-->>ORQ: HUs seleccionadas + GI + PRDs existentes + todas las HUs
+
+  loop Generacion hasta que Sub Critico confirme implementabilidad y sin conflictos
+
+    Note over ORQ,CONS: Workers y Sub Consistencia corren en paralelo
+
+    ORQ->>WK: Despacha 7 workers con HUs + GI + contexto acumulado
+    ORQ->>CONS: Despacha Sub Consistencia con PRDs existentes + todas las HUs
+
+    par Workers generan secciones
+      WK->>MCP: Cada worker lee contexto previo
+      MCP-->>WK: Contexto
+      WK-->>ORQ: Secciones del PRD por dominio
+    and Sub Consistencia verifica cruces
+      CONS->>MCP: Lee PRDs existentes y todas las HUs del feature
+      MCP-->>CONS: Payload
+      CONS-->>ORQ: Mapa de conflictos\n(duplicaciones, contradicciones, solapamientos con referencias)
+    end
+
+    ORQ->>ORQ: Ensambla borrador de PRD + adjunta mapa de conflictos
+
+    ORQ->>CRIT: Envia PRD borrador + mapa de conflictos para validacion
+    CRIT->>MCP: Lee HUs y GI para verificar cobertura
+    MCP-->>CRIT: Contexto
+
+    CRIT-->>ORQ: Evaluacion: implementabilidad OK / secciones problematicas\ny conflictos resueltos / conflictos sin resolver
+
+    alt Secciones problematicas o conflictos sin resolver
+      Note over ORQ,CONS: Solo los workers afectados y Consistencia vuelven a correr
+      ORQ->>WK: Despacha workers relevantes con feedback del Critico
+      ORQ->>CONS: Re-ejecuta Consistencia para verificar resolucion
+      WK-->>ORQ: Secciones corregidas
+      CONS-->>ORQ: Mapa de conflictos actualizado
+    else Implementable y sin conflictos
+      Note over ORQ,REDR: Paso final: Sub Redactor pule el documento completo
+    end
+
+  end
+
+  ORQ->>REDR: Envia PRD ensamblado para pase final de escritura
+  REDR->>MCP: Lee PRD completo, HUs y contexto
+  MCP-->>REDR: Payload
+  REDR-->>ORQ: PRD pulido en Markdown\n(coherencia, estructura, terminologia uniforme)
+
+  ORQ->>MCP: Persistir PRD Markdown (version) via MCP
+  MCP->>PG: INSERT gobernado
+
+  ORQ->>UI: interrupt — PRD listo para revision del LT\n(incluye resumen de conflictos detectados y resueltos)
+  UI->>LT: Muestra PRD en Markdown + conflictos resueltos
+
+  alt LT aprueba
+    LT->>UI: Aprueba PRD
+    UI->>API: PATCH PRD aprobado + HUs seleccionadas a CON_PRD
+    API->>PG: UPDATE estado PRD y HUs
+
+  else LT solicita revision puntual
+    LT->>UI: Escribe comentarios por seccion especifica
+    UI->>ORQ: Reanuda con comentarios de revision puntual
+    Note over ORQ,WK: Solo los workers de las secciones comentadas vuelven a correr
+    Note over CONS: Sub Consistencia re-verifica si aplica
+    Note over REDR: Sub Redactor hace nuevo pase final
+    ORQ->>MCP: Actualizar version del PRD
+    MCP->>PG: UPDATE gobernado
+    ORQ->>UI: interrupt — PRD revisado
+    UI->>LT: Muestra PRD actualizado
+
+  else LT devuelve para reconstruir
+    LT->>UI: Escribe notas generales de reconstruccion
+    UI->>ORQ: Reanuda con notas de rebuild
+    ORQ->>MCP: Persistir notas de rebuild como contexto adicional
+    MCP->>PG: INSERT gobernado
+    Note over ORQ,WK: Todos los workers regeneran sus secciones\nusando las notas del LT como contexto adicional
+    Note over CONS: Sub Consistencia re-verifica todo desde cero
+    Note over REDR: Sub Redactor hace pase final del documento reconstruido
+    ORQ->>MCP: Actualizar version del PRD
+    MCP->>PG: UPDATE gobernado
+    ORQ->>UI: interrupt — PRD reconstruido para revision
+    UI->>LT: Muestra PRD reconstruido
+  end
+
+  Note over LT,UI: LT puede repetir el flujo con otras HUs
+  Note over LT,UI: Cuando todas las HUs tienen CON_PRD\nLT hace PATCH manual a LISTA_PARA_DESARROLLO
+
+  Note over ORQ,MCP: Agentes nunca acceden a PG sin MCP

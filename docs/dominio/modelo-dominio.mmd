@@ -1,0 +1,264 @@
+%% Modelo de dominio - botsquad-studio (cuatro fases)
+classDiagram
+  direction TB
+
+  class Proyecto {
+    id
+    nombre
+    descripcion
+    creadoPor
+    creadoEn
+    actualizadoEn
+  }
+
+  class Feature {
+    id
+    proyectoId
+    ltResponsableId
+    tituloIdea
+    descripcionIdea
+    estadoFlujo
+    giArtefactoId
+    creadoEn
+    actualizadoEn
+  }
+
+  class EstadoFlujoFeature {
+    BORRADOR
+    DIAGNOSTICANDO
+    ELICITANDO
+    ELICITACION_COMPLETADA
+    GI_BORRADOR
+    DEFINIENDO_REQ_TECNICOS
+    GI_FINAL_PENDIENTE
+    REQ_TECNICOS_APROBADOS
+    GENERANDO_HU
+    HU_APROBADAS
+    LISTA_PARA_DESARROLLO
+  }
+
+  class Usuario {
+    id
+    nombre
+    email
+    rol
+  }
+
+  class SesionElicitacion {
+    id
+    featureId
+    tipo
+    estadoSesion
+    ultimaSintesis
+    rondaActual
+    creadoEn
+    cerradaEn
+  }
+
+  class TandaPreguntas {
+    id
+    sesionId
+    subagente
+    orden
+    preguntasJson
+    respondidaEn
+    creadoEn
+  }
+
+  class RespuestaHumano {
+    id
+    tandaId
+    autorRol
+    contenido
+    registradoEn
+  }
+
+  class ComponenteTecnico {
+    id
+    featureId
+    nombre
+    tipo
+    responsabilidades
+    patron
+    tablaDb
+  }
+
+  class Tecnologia {
+    id
+    featureId
+    nombre
+    version
+    justificacion
+  }
+
+  class ADR {
+    id
+    featureId
+    titulo
+    contexto
+    decision
+    consecuencias
+    alternativasJson
+    owner
+    deadline
+    estado
+    creadoEn
+  }
+
+  class NFR {
+    id
+    featureId
+    metrica
+    valor
+    unidad
+    tipo
+    estado
+  }
+
+  class EstadoNFR {
+    EN_REVISION
+    CONFIRMADO
+    PENDIENTE
+  }
+
+  class ArtefactoMemoriaAgente {
+    id
+    featureId
+    sesionId
+    tipoArtefacto
+    payload
+    metadatosGobierno
+    version
+  }
+
+  class PlanDesarrollo {
+    id
+    featureId
+    objetivosJson
+    componentesJson
+    aprobadoPor
+    aprobadoEn
+    version
+  }
+
+  class HistoriaUsuario {
+    id
+    featureId
+    planDesarrolloId
+    titulo
+    rol
+    accion
+    beneficio
+    criteriosAceptacion: CriterioGherkin[]
+    dependenciasJson
+    componente
+    estado
+    comentarioPO
+    workerResponsable
+    prdId
+    version
+    creadoEn
+  }
+
+  class CriterioGherkin {
+    id
+    huId
+    escenario: EXITOSO | ERROR | REGLA_NEGOCIO
+    dado
+    cuando
+    entonces
+  }
+
+  class EstadoHU {
+    PENDIENTE_REVISION
+    APROBADA
+    EN_ITERACION
+    CON_PRD
+  }
+
+  class PRD {
+    id
+    featureId
+    huIdsJson
+    titulo
+    contenidoMarkdown
+    feedbackRevision
+    conflictosJson
+    estadoFeedback
+    version
+    estado
+    aprobadoPor
+    aprobadoEn
+    creadoEn
+  }
+
+  class EstadoPRD {
+    EN_CONSTRUCCION
+    EN_REVISION_LT
+    APROBADO
+  }
+
+  class EstadoFeedback {
+    REVISION_PUNTUAL
+    RECONSTRUIR
+  }
+
+  class InterruptHITL {
+    id
+    featureId
+    grafo
+    tipo
+    estadoGrafo
+    payloadPregunta
+    respuestaHumana
+    creadoEn
+    respondidoEn
+  }
+
+  class GrafoHITL {
+    GRAFO_1
+    GRAFO_2
+    GRAFO_3
+    GRAFO_4
+  }
+
+  class TipoInterruptHITL {
+    DIAGNOSTICO
+    COMPRENSION
+    TANDA_PREGUNTAS
+    PLAN
+    REVISION_HU
+    REVISION_PRD
+  }
+
+  class EstadoGrafoHITL {
+    ESPERANDO_RESPUESTA
+    REANUDADO
+    TIMEOUT
+  }
+
+  Proyecto "1" *-- "*" Feature : contiene
+  Feature --> EstadoFlujoFeature : estadoFlujo
+  Feature --> Usuario : ltResponsable
+  Feature "1" *-- "*" SesionElicitacion : sesiones
+  SesionElicitacion "1" *-- "*" TandaPreguntas : genera
+  TandaPreguntas "1" *-- "0..1" RespuestaHumano : recibe
+  Feature "1" *-- "*" ComponenteTecnico : define
+  Feature "1" *-- "*" Tecnologia : usa
+  Feature "1" *-- "*" ADR : documenta
+  ADR --> alternativasJson
+  Feature "1" *-- "*" NFR : especifica
+  NFR --> EstadoNFR : estado
+  Feature "1" *-- "0..1" PlanDesarrollo : planifica
+  PlanDesarrollo "1" *-- "*" HistoriaUsuario : descompone
+  HistoriaUsuario "1" *-- "*" CriterioGherkin : criteriosAceptacion
+  HistoriaUsuario --> EstadoHU : estado
+  Feature "1" *-- "*" PRD : genera
+  PRD --> EstadoPRD : estado
+  PRD --> EstadoFeedback : estadoFeedback
+  PRD "1" ..> "*" HistoriaUsuario : cubre via huIdsJson
+  Feature "1" ..> "*" ArtefactoMemoriaAgente : memoria agente via MCP
+  Feature --> "0..1" InterruptHITL : interrupt activo
+  InterruptHITL --> GrafoHITL : grafo
+  InterruptHITL --> TipoInterruptHITL : tipo
+  InterruptHITL --> EstadoGrafoHITL : estadoGrafo

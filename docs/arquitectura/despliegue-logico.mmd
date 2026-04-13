@@ -1,0 +1,42 @@
+%% Vista de despliegue logico: como se relacionan los componentes a nivel de servicios
+flowchart TB
+  subgraph BROWSER["Navegador del usuario"]
+    SPA[SPA Portal web\nAngular o React]
+  end
+
+  subgraph BACKEND["Servidor backend"]
+    API[API REST/GraphQL\nDominio proyectos features GI estados]
+    GE[Grafo LangGraph elicitacion\nruntime agentes]
+    GT[Grafo LangGraph definicion tecnica\nruntime agentes]
+    SUBS[Pool subagentes IA\nworkers LLM]
+  end
+
+  subgraph MCP_SERVER["Servidor MCP"]
+    MCP[MCP Server\nherramientas gobernadas\nACL auditoria versionado]
+  end
+
+  subgraph DATA["Capa de datos"]
+    PG[(PostgreSQL\ndominio + memoria agentes)]
+  end
+
+  subgraph EXTERNAL["Servicios externos"]
+    LLM{{Proveedor LLM\nOpenAI Anthropic etc}}
+  end
+
+  SPA <-->|HTTPS JSON| API
+  SPA <-->|WebSocket SSE| GE
+  SPA <-->|WebSocket SSE| GT
+
+  API <-->|SQL ORM| PG
+
+  GE --> SUBS
+  GT --> SUBS
+  GE <-->|MCP protocol| MCP
+  GT <-->|MCP protocol| MCP
+  SUBS <-->|MCP protocol| MCP
+
+  MCP <-->|SQL gobernado| PG
+
+  GE --> LLM
+  GT --> LLM
+  SUBS --> LLM

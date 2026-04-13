@@ -1,0 +1,63 @@
+%% Dos canales hacia la misma BD: API para UI vs MCP para agentes.
+%% Canal aplicacion: Portal -> API Backend -> PostgreSQL (CRUD, transiciones de estado).
+%% Canal agente: LangGraph -> MCP Server -> PostgreSQL (memoria gobernada, artefactos).
+%% Interrupts HITL: MCP emite SSE al portal; portal llama POST /hitl/responder al API;
+%%   API marca InterruptHITL RESPONDIDO en MCP y publica REANUDAR_GRAFO en cola.
+%% Transiciones internas de grafo (sin actor humano): Grafo usa cola interna con service token
+%%   para senalizar PATCH ELICITANDO (Grafo 0) y PATCH GI_FINAL_PENDIENTE (Grafo 2).
+sequenceDiagram
+  autonumber
+  actor USR as PO o LT
+  participant UI as Portal
+  participant API as API backend
+  participant COLA as Cola (Celery/Redis)
+  participant AG as LangGraph y subagentes
+  participant MCP as MCP Server
+  participant PG as PostgreSQL
+
+  rect rgb(230, 240, 255)
+    Note over USR,API: Canal aplicacion: front lee y edita dominio via API
+    USR->>UI: Abre listado o formulario
+    UI->>API: GET features proyectos GI
+    API->>PG: SELECT
+    PG-->>API: Filas
+    API-->>UI: DTO JSON
+    USR->>UI: Cambia estado (ej. DIAGNOSTICANDO)
+    UI->>API: PATCH /features/{fid}/estado
+    API->>PG: UPDATE estadoFlujoFeature
+    API->>COLA: publica disparo-grafo { featureId, estado }
+    COLA-->>AG: evento de disparo — inicia grafo
+  end
+
+  rect rgb(240, 255, 240)
+    Note over AG,PG: Canal agente: memoria exclusiva via MCP
+    AG->>MCP: Tool leer contexto o GI
+    MCP->>PG: SELECT con politicas ACL
+    PG-->>MCP: Datos gobernados
+    MCP-->>AG: Resultado tool
+    AG->>MCP: Tool guardar artefacto (SE_DIAG, SE_COMP, GI borrador, HU, etc.)
+    MCP->>PG: INSERT UPDATE gobernado (ACL + auditoria + version)
+  end
+
+  rect rgb(255, 245, 220)
+    Note over AG,USR: Interrupt HITL: MCP notifica via SSE — actor responde via API
+    AG->>MCP: Tool InterruptHITL POST { tipo, estado: PENDIENTE, payload }
+    MCP-->>UI: SSE interrupt_activo { tipo, payload }
+    UI-->>USR: muestra pantalla de interrupcion (S2 / S3 / S5 / S8 / S10)
+    USR->>UI: envia respuesta al interrupt
+    UI->>API: POST /features/{fid}/hitl/responder { interruptId, respuesta }
+    API->>MCP: Tool InterruptHITL PUT { estado: RESPONDIDO, respuesta }
+    MCP->>PG: UPDATE InterruptHITL
+    API->>COLA: publica REANUDAR_GRAFO { interruptId }
+    COLA-->>AG: grafo reanuda desde interrupt
+  end
+
+  rect rgb(255, 235, 235)
+    Note over AG,API: Transicion interna de grafo (sin actor humano)
+    Note over AG,API: Ej: Grafo 0 senaliza ELICITANDO; Grafo 2 senaliza GI_FINAL_PENDIENTE
+    AG->>COLA: publica PATCH_ESTADO_INTERNO { featureId, estado, serviceToken }
+    COLA->>API: consume mensaje y ejecuta PATCH
+    API->>PG: UPDATE estadoFlujoFeature
+  end
+
+  Note over UI,AG: Front no invoca MCP. Agente no usa API ni SQL directo. Misma BD, dos contratos.

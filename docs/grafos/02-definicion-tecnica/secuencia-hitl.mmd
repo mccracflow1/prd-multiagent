@@ -1,0 +1,118 @@
+%% Secuencia: definicion de requerimientos tecnicos con LT HITL — 8 workers + Sub Critico
+%% Workers corren en paralelo; Sub Critico evalua completitud del GI y decide si continuar o consolidar.
+%% Canal HITL: el grafo escribe un InterruptHITL via MCP → SSE notifica al portal → LT responde via API → API envia REANUDAR_GRAFO.
+%% GI_FINAL_PENDIENTE: el grafo lo senaliza via cola de eventos (Celery/Redis) con service token — no via HTTP directo.
+sequenceDiagram
+  autonumber
+  actor LT as LT humano
+  participant UI as Portal
+  participant API as API backend
+  participant SSE as SSE / Cola eventos
+  participant ORQ as Orquestador Def Tecnica
+  participant WK as Workers IA (x8 paralelo)
+  participant CRIT as Sub Critico
+  participant MCP as MCP
+  participant PG as PostgreSQL
+
+  Note over WK: Arquitecto · Funcional · Datos · Integraciones · Performance · DevOps · Riesgos · Deuda
+  Note over WK: Sub Arquitecto propone NFRs con valores numericos (p95 latencia, uptime %, TPS, umbrales de seguridad)
+
+  Note over UI,PG: Precondicion: feature con estado GI_BORRADOR
+
+  LT->>UI: Inicia definicion tecnica
+  UI->>API: PATCH estado a DEFINIENDO_REQ_TECNICOS
+  API->>PG: UPDATE estado
+  API->>SSE: Encola evento INICIAR_GRAFO_2 con featureId
+  SSE->>ORQ: Dispara Grafo 2
+
+  ORQ->>MCP: Tool TOOL_GI — leer GI borrador
+  MCP->>PG: SELECT gobernado
+  PG-->>MCP: Contenido GI
+  MCP-->>ORQ: Payload GI borrador
+
+  loop Refinamiento tecnico — repite hasta que Critico confirme completitud
+
+    Note over ORQ,WK: Despacho paralelo: cada worker recibe GI borrador + contexto acumulado
+    ORQ->>WK: Despacha 8 workers con GI borrador y contexto de ronda
+
+    WK->>MCP: Cada worker — Tool TOOL_CONTEXTO lee contexto e historial previo
+    MCP->>PG: IO gobernado
+    PG-->>MCP: Contexto acumulado
+    MCP-->>WK: Payload contexto
+
+    WK-->>ORQ: Aportes tecnicos por perspectiva (8 respuestas)
+
+    ORQ->>ORQ: Sintesis: consolida los 8 aportes
+
+    ORQ->>CRIT: Envia sintesis + historial para evaluacion de completitud
+    CRIT->>MCP: Tool TOOL_CONTEXTO — lee historial de todas las rondas
+    MCP->>PG: SELECT gobernado
+    PG-->>MCP: Historial
+    MCP-->>CRIT: Historial completo
+
+    CRIT-->>ORQ: Lista items cerrados / items abiertos
+
+    alt Hay items abiertos
+      ORQ->>ORQ: Genera preguntas tecnicas dirigidas a items abiertos
+      ORQ->>MCP: Tool TOOL_CONTEXTO — persistir sintesis tecnica
+      MCP->>PG: INSERT gobernado
+      ORQ->>MCP: Tool TOOL_INTERRUPT — escribir InterruptHITL\n(tipo TANDA_PREGUNTAS_TECNICAS, grafo GRAFO_2,\nestado PENDIENTE, payload preguntas[])
+      MCP->>PG: INSERT InterruptHITL
+      MCP->>SSE: Emite evento SSE interrupt_activo al portal
+      SSE->>UI: Notifica interrupt activo (tanda preguntas tecnicas)
+      UI->>LT: Muestra preguntas
+      LT->>UI: Responde
+      UI->>API: POST /features/{fid}/hitl/responder (respuestas[])
+      API->>MCP: Tool TOOL_INTERRUPT — marcar InterruptHITL respondido
+      MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
+      API->>MCP: Tool TOOL_CONTEXTO — persistir respuestas
+      MCP->>PG: UPDATE gobernado
+      API->>SSE: Encola REANUDAR_GRAFO con respuestas
+      SSE->>ORQ: Reanuda Grafo 2 con respuestas del LT
+    else Todo cerrado — Sub Critico confirma completitud
+      ORQ->>ORQ: Consolida componentes, tecnologias, ADRs y NFRs
+    end
+
+  end
+
+  ORQ->>MCP: Tool TOOL_GI — persistir GI actualizada con NFRs\n(payload incluye nfrs[] con metrica, valor, unidad, tipo)
+  MCP->>PG: UPDATE INSERT gobernado
+  ORQ->>MCP: Tool TOOL_GI — persistir ComponenteTecnico[], ADR[]
+  MCP->>PG: INSERT gobernado
+
+  Note over ORQ,SSE: Grafo senaliza GI_FINAL_PENDIENTE via cola interna (service token)\nno via HTTP directo — API Backend actualiza el estado al recibir el evento
+
+  ORQ->>SSE: Encola evento interno GI_FINAL_PENDIENTE\n(featureId, service token)
+  SSE->>API: Entrega evento GI_FINAL_PENDIENTE
+  API->>PG: UPDATE estadoFlujo=GI_FINAL_PENDIENTE
+
+  ORQ->>MCP: Tool TOOL_INTERRUPT — escribir InterruptHITL\n(tipo REVISION_GI_FINAL, grafo GRAFO_2,\nestado PENDIENTE, payload GI final con NFRs)
+  MCP->>PG: INSERT InterruptHITL
+  MCP->>SSE: Emite evento SSE interrupt_activo al portal
+  SSE->>UI: Notifica interrupt activo (revision GI final)
+  UI->>LT: Muestra GI consolidada (incluye seccion NFRs con valores numericos)
+
+  alt LT solicita ajustes
+    LT->>UI: Indica ajustes
+    UI->>API: POST /features/{fid}/hitl/responder (ajustes con comentarios)
+    API->>MCP: Tool TOOL_INTERRUPT — marcar InterruptHITL respondido
+    MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
+    API->>SSE: Encola REANUDAR_GRAFO con ajustes
+    SSE->>ORQ: Reanuda Grafo 2 con ajustes del LT
+    Note over ORQ,WK: Vuelve a ronda con workers relevantes
+  else LT conforme
+    LT->>UI: Aprueba GI final con NFRs validados
+    Note over LT,UI: LT verifica DSR checklist (hito bloqueante)
+    Note over LT: DSR — Definition of Spec Ready — 6 items bloqueantes:<br/>1. GI Final con NFRs numericos (p95, uptime, TPS, seguridad)<br/>2. ADRs con minimo 2 alternativas y tradeoffs explicitos<br/>3. ComponentesTecnicos con responsabilidades definidas<br/>4. Sin TBDs sin responsable y plazo asignado<br/>5. SesionElicitacion cerrada formalmente<br/>6. Sub Critico de Grafo 2 aprobo el cierre
+    alt DSR falla — item incumplido identificado
+      UI->>LT: Portal muestra item DSR fallido y bloquea transicion\n(API retorna HTTP 422 con item_fallido)
+      Note over LT,UI: LT debe corregir el item indicado\n(ej: completar NFRs, asignar TBD, etc.) y reintentar DSR
+    else DSR aprobado — todos los items OK
+      UI->>API: POST /features/{fid}/hitl/responder (comprension aprobada)\n+ PATCH estado REQ_TECNICOS_APROBADOS\n(body incluye dsr_checklist con 6 items aprobados)
+      API->>MCP: Tool TOOL_INTERRUPT — marcar InterruptHITL respondido
+      MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
+      API->>PG: UPDATE estadoFlujo=REQ_TECNICOS_APROBADOS
+    end
+  end
+
+  Note over ORQ,MCP: Agentes nunca acceden a PG sin MCP

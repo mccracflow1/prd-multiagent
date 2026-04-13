@@ -1,0 +1,131 @@
+%% Maquina de estados completa del feature / GI
+stateDiagram-v2
+  [*] --> Borrador: PO registra idea de feature
+
+  Borrador --> Diagnosticando: PO confirma feature creada
+
+  state Diagnosticando {
+    [*] --> AnalizandoIdea
+    AnalizandoIdea --> DiagnosticoListo: Orquestador produce diagnostico — vacios, supuestos, contradicciones
+    DiagnosticoListo --> ComprensionPresentada: PO confirma o corrige diagnostico
+    ComprensionPresentada --> ComprensionAprobada: Orquestador presenta comprension completa — objetivo, valor, alcance
+  }
+
+  Diagnosticando --> Elicitando: PO aprueba comprension de feature
+
+  state Elicitando {
+    [*] --> RondaElic
+    RondaElic --> RondaElic: Workers paralelos — Sub Critico evalua brechas o propone cierre
+  }
+
+  Elicitando --> ElicitacionCompletada: PO confirma cierre — PATCH via API
+
+  ElicitacionCompletada --> GIBorrador: Feature persistida como GI borrador
+
+  GIBorrador --> DefiniendoReqTecnicos: LT inicia def tecnica — PATCH via API
+
+  state DefiniendoReqTecnicos {
+    [*] --> RondaTec
+    RondaTec --> RondaTec: Workers paralelos — Sub Critico evalua brechas o consolida
+  }
+
+  DefiniendoReqTecnicos --> GIFinalPendiente: Agente consolida componentes y ADRs via MCP
+
+  GIFinalPendiente --> ReqTecnicosAprobados: [DSR aprobado] LT completa DSR checklist — PATCH via API
+
+  ReqTecnicosAprobados --> GenerandoHU: PO solicita generacion de HU — PATCH via API
+
+  state GenerandoHU {
+    [*] --> Planificando
+    Planificando --> PlanEnRevision: Sub Planificador genera plan — interrupt 1
+    PlanEnRevision --> GenerandoHistorias: PO aprueba plan — workers generan HU
+    GenerandoHistorias --> HUEnRevision: Sub Critico valida cobertura — interrupt 2
+    HUEnRevision --> HUEnRevision: PO itera HU marcadas — workers refinan
+  }
+
+  GenerandoHU --> HUAprobadas: PO aprueba set final de HU — PATCH via API
+
+  state HUAprobadas {
+    [*] --> SeleccionBatch
+    SeleccionBatch --> GenerandoPRD: LT selecciona batch de HUs — dispara Grafo 4
+    GenerandoPRD --> PRDEnRevision: Workers + Sub Consistencia + Sub Critico — interrupt LT
+    PRDEnRevision --> PRDAprobado: LT aprueba PRD
+    PRDEnRevision --> PRDEnRevision: LT pide revision puntual — workers afectados regeneran
+    PRDEnRevision --> GenerandoPRD: LT pide reconstruir — todos los workers regeneran
+    PRDAprobado --> HUConPRD: HUs cubiertas pasan a CON_PRD — Sub Redactor paso final
+    HUConPRD --> SeleccionBatch: Quedan HUs sin PRD — LT selecciona siguiente batch
+  }
+
+  HUAprobadas --> ListaParaDesarrollo: LT confirma todos los PRDs listos — PATCH via API
+
+  ListaParaDesarrollo --> [*]: Feature completamente especificada
+
+  note right of Diagnosticando
+    HITL: PO humano.
+    Fase 0 — Diagnostico: agente lee idea y produce
+    mapa de vacios, supuestos e inconsistencias.
+    PO confirma o corrige el diagnostico.
+    Fase 1 — Comprension: agente presenta objetivo,
+    valor de negocio y alcance de la feature.
+    PO aprueba antes de iniciar elicitacion.
+    Memoria agente: solo MCP.
+  end note
+
+  note right of Elicitando
+    HITL: PO humano.
+    Memoria agente: solo MCP.
+    Workers (paralelo): Funcional, UX, Datos,
+    Impacto, Legal, PO, Contexto.
+    Validador: Sub Critico.
+  end note
+
+  note right of DefiniendoReqTecnicos
+    HITL: LT humano.
+    Memoria agente: solo MCP.
+    Salida: componentes, tecnologias, ADRs.
+    Workers (paralelo): Arquitecto, Funcional,
+    Datos, Integraciones, Performance,
+    DevOps, Riesgos, Deuda.
+    Validador: Sub Critico.
+  end note
+
+  note right of GenerandoHU
+    HITL: PO humano. Dos interrupts:
+    1. Aprobacion del plan de desarrollo.
+    2. Revision iterativa del JSON de HU.
+    Primer paso secuencial: Sub Planificador.
+    Workers (paralelo): Dev Backend, Dev Frontend,
+    QA, UX, Seguridad, DevOps, Datos.
+    Validador: Sub Critico (cobertura total GI).
+  end note
+
+  note right of HUAprobadas
+    Grafo 4 se invoca N veces (una por batch).
+    Cada invocacion: LT elige 1+ HUs.
+    Workers (paralelo): Arquitecto, Backend,
+    Frontend, QA, UX, Datos, Seguridad.
+    Sub Consistencia (paralelo con workers):
+    detecta conflictos entre PRDs existentes.
+    Sub Critico: cero TBD, cero ambiguedad.
+    Sub Redactor (secuencial, ultimo paso):
+    coherencia y lenguaje del Markdown final.
+    HITL LT: aprobar / revision puntual / reconstruir.
+    Salida por HU: APROBADA a CON_PRD.
+  end note
+
+  note left of GIBorrador : Contenido funcional listo para capa tecnica
+  note left of ReqTecnicosAprobados : GI FINAL persistida por API
+  note left of HUAprobadas : HU en JSON listas para generacion de PRDs
+  note left of ListaParaDesarrollo : Todos los PRDs aprobados y guardados en MCP
+
+  note right of GIFinalPendiente
+    DSR — Definition of Spec Ready (hito bloqueante).
+    El LT debe validar los 6 items antes de avanzar:
+    1. GI Final con NFRs numericos (p95, uptime, TPS, seguridad).
+    2. ADRs con minimo 2 alternativas y tradeoffs explicitos.
+    3. ComponentesTecnicos con responsabilidades definidas.
+    4. Sin TBDs sin responsable y plazo asignado.
+    5. SesionElicitacion cerrada formalmente.
+    6. Sub Critico de Grafo 2 aprobo el cierre.
+    El portal bloquea la transicion si algun item falla.
+  end note

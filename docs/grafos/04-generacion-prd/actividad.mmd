@@ -1,0 +1,62 @@
+flowchart TD
+%% Diagrama de actividad: generacion de PRD — 7 workers + Sub Consistencia + Sub Critico + Sub Redactor (LT HITL)
+%% Sub Consistencia corre en paralelo con workers y detecta cruces con otras HUs y PRDs existentes del feature.
+%% El LT tiene tres rutas de decision: aprobar / revision puntual / reconstruir.
+%% Este flujo se repite N veces por feature (uno por cada batch de HUs que el LT seleccione).
+  START([Feature en estado HU_APROBADAS])
+  SEL[LT selecciona 1 o mas HU aprobadas en el portal]
+  BTN["LT pulsa Generar PRD\nFront envia HU IDs al grafo"]
+  DISPARO[Backend dispara grafo PRD con HU IDs]
+
+  LEER["Orquestador lee via MCP:\nHUs seleccionadas · GI final · ADRs\nTodos los PRDs existentes del feature\nTodas las HUs del feature"]
+
+  WORKERS["7 workers generan secciones del PRD en paralelo\nArquitecto · Backend · Frontend · QA\nUX · Datos · Seguridad\nCada uno lee contexto acumulado via MCP"]
+  CONS["Sub Consistencia (paralelo con workers)\nLee PRDs existentes y TODAS las HUs del feature via MCP\nDetecta: duplicaciones, contradicciones, solapamientos\nProduce: mapa de conflictos con referencias especificas"]
+
+  MERGE["Orquestador combina secciones del PRD\ncon el mapa de conflictos de Sub Consistencia"]
+
+  EVALUA["Sub Critico evalua:\nImplementabilidad — cero TBD, cero ambiguedades\nConflictos del mapa — todos resueltos o excluidos"]
+  IMPL{"Implementable\ny sin conflictos?"}
+
+  REFINA["Workers afectados y Sub Consistencia\nvuelven a correr con feedback del Sub Critico"]
+
+  REDACTAR["Sub Redactor — pase final secuencial\nRevisa y reescribe el PRD completo\nCoherencia, estructura, terminologia uniforme\nMarkdown bien formateado"]
+  PERSIST_PRD["Persistir PRD Markdown via MCP\ncon resumen de conflictos detectados y resueltos"]
+
+  INT_PRD["interrupt: enviar PRD Markdown + conflictos al LT"]
+  LT_REV["LT revisa el PRD en el portal"]
+  DECISION{"Que decide\nel LT?"}
+
+  APR["LT aprueba PRD en portal"]
+  PATCH["API actualiza PRD a APROBADO\ny HUs cubiertas a CON_PRD"]
+
+  REV_PNTL["LT escribe comentarios por seccion especifica"]
+  WORKERS_REL["Solo workers de las secciones comentadas re-generan\nSub Consistencia re-verifica si aplica"]
+  REDACTAR2["Sub Redactor hace nuevo pase final"]
+  PERSIST_VER["Actualizar version del PRD via MCP"]
+
+  REBUILD_NOTAS["LT escribe notas generales de reconstruccion"]
+  PERSIST_NOTAS["Persistir notas de rebuild\ncomo contexto adicional via MCP"]
+  WORKERS_ALL["Todos los workers regeneran sus secciones\nusando las notas del LT como contexto adicional\nSub Consistencia re-verifica todo desde cero"]
+  REDACTAR3["Sub Redactor hace pase final\ndel documento reconstruido"]
+  PERSIST_VER2["Actualizar version del PRD via MCP"]
+
+  MAS_HU{"LT quiere generar\notro PRD con mas HUs?"}
+  CERRAR["LT indica que todos los PRDs estan listos\nFront PATCH a LISTA_PARA_DESARROLLO via API"]
+  FIN([Feature en estado LISTA_PARA_DESARROLLO])
+
+  START --> SEL --> BTN --> DISPARO --> LEER
+  LEER --> WORKERS & CONS
+  WORKERS & CONS --> MERGE --> EVALUA --> IMPL
+  IMPL -->|no — secciones problematicas o conflictos sin resolver| REFINA
+  REFINA --> WORKERS & CONS
+  IMPL -->|si — implementable y sin conflictos| REDACTAR
+
+  REDACTAR --> PERSIST_PRD --> INT_PRD --> LT_REV --> DECISION
+
+  DECISION -->|aprueba| APR --> PATCH --> MAS_HU
+  DECISION -->|revision puntual| REV_PNTL --> WORKERS_REL --> REDACTAR2 --> PERSIST_VER --> INT_PRD
+  DECISION -->|reconstruir| REBUILD_NOTAS --> PERSIST_NOTAS --> WORKERS_ALL --> REDACTAR3 --> PERSIST_VER2 --> INT_PRD
+
+  MAS_HU -->|si| SEL
+  MAS_HU -->|no — todas las HU tienen CON_PRD| CERRAR --> FIN
