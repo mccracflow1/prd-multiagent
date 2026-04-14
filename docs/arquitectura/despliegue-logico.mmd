@@ -1,42 +1,75 @@
 %% Vista de despliegue logico: como se relacionan los componentes a nivel de servicios
+%% Actualizado: incluye 5 grafos (0-4), cola de eventos, canal SSE para HITL
 flowchart TB
-  subgraph BROWSER["Navegador del usuario"]
-    SPA[SPA Portal web\nAngular o React]
+  subgraph BROWSER["Navegador del usuario (PO / LT)"]
+    SPA["Portal web Angular\nS0-S12 screens\nconexion SSE para interrupts HITL"]
   end
 
-  subgraph BACKEND["Servidor backend"]
-    API[API REST/GraphQL\nDominio proyectos features GI estados]
-    GE[Grafo LangGraph elicitacion\nruntime agentes]
-    GT[Grafo LangGraph definicion tecnica\nruntime agentes]
-    SUBS[Pool subagentes IA\nworkers LLM]
+  subgraph BACKEND["API Backend — FastAPI"]
+    API["REST API\nRouters: Features, HU, PRD, HITL\nFeatureService + GrafoDispatcher\nSQLAlchemy ORM"]
+    COLA["Cola de eventos\nCelery + Redis\nEventos: INICIAR_DIAGNOSTICO, INICIAR_ELICITACION,\nINICIAR_DEF_TECNICA, INICIAR_GEN_HU, INICIAR_GEN_PRD,\nREANUDAR_GRAFO, PATCH_ESTADO_INTERNO"]
+    SSE_EP["Endpoint SSE\n/features/{fid}/hitl/stream\nemite interrupt_activo al portal"]
   end
 
-  subgraph MCP_SERVER["Servidor MCP"]
-    MCP[MCP Server\nherramientas gobernadas\nACL auditoria versionado]
+  subgraph GRAFOS["Runtime LangGraph — 5 grafos independientes"]
+    G0["Grafo 0\nDiagnostico + Comprension\nOrquestador unico\nno workers paralelos"]
+    G1["Grafo 1\nElicitacion\nOrquestador + 7 workers\nSub Critico"]
+    G2["Grafo 2\nDefinicion Tecnica\nOrquestador + 8 workers\nSub Critico"]
+    G3["Grafo 3\nGeneracion HU\nSub Planificador + 7 workers\nSub Critico"]
+    G4["Grafo 4\nGeneracion PRD\nOrquestador + 7 workers\nSub Consistencia + Sub Critico + Sub Redactor"]
   end
 
-  subgraph DATA["Capa de datos"]
-    PG[(PostgreSQL\ndominio + memoria agentes)]
+  subgraph MCP_SERVER["Servidor MCP — unica memoria de agentes"]
+    MCP["MCP Server Python\n6 Tools: GI, Sesion, Plan y HU, PRD, Contexto, InterruptHITL\nGobierno: ACL + Auditoria + Versionado"]
+    MCP_SSE["SSE emitter\nnotifica al API cuando se crea InterruptHITL"]
+  end
+
+  subgraph DATA["Capa de datos — dos canales"]
+    PG[("PostgreSQL\nCanal Aplicacion: Feature, Proyecto, Usuario, estadoFlujo\nCanal Agente: ArtefactoMemoriaAgente, SesionElicitacion,\nComponenteTecnico, ADR, NFR, PlanDesarrollo,\nHistoriaUsuario, CriterioGherkin, PRD, InterruptHITL")]
   end
 
   subgraph EXTERNAL["Servicios externos"]
-    LLM{{Proveedor LLM\nOpenAI Anthropic etc}}
+    LLM{{"Proveedor LLM\nOpenAI / Anthropic\nAPI llamadas de workers"}}
   end
 
-  SPA <-->|HTTPS JSON| API
-  SPA <-->|WebSocket SSE| GE
-  SPA <-->|WebSocket SSE| GT
+  %% Flujo usuario -> API -> Cola -> Grafos
+  SPA -->|"HTTPS REST\nPATCH /features/{fid}/estado\nPOST /hitl/responder"| API
+  SPA -.->|"SSE subscribe\ninterrupt_activo"| SSE_EP
+  
+  API -->|"SQLAlchemy ORM\nescribe: Feature.estadoFlujo\nlee: artefactos de agente"| PG
+  API -->|"publica eventos\ndisparo de grafos"| COLA
+  
+  COLA -->|"consume evento\ninicia grafo"| G0
+  COLA -->|"consume evento\ninicia grafo"| G1
+  COLA -->|"consume evento\ninicia grafo"| G2
+  COLA -->|"consume evento\ninicia grafo"| G3
+  COLA -->|"consume evento\ninicia grafo"| G4
 
-  API <-->|SQL ORM| PG
+  %% Grafos <-> MCP (unico canal de memoria agente)
+  G0 <-->|"MCP protocol\nlee: idea\nescribe: DIAGNOSTICO, COMPRENSION"| MCP
+  G1 <-->|"MCP protocol\nlee: DIAGNOSTICO + COMPRENSION\nescribe: GI_BORRADOR"| MCP
+  G2 <-->|"MCP protocol\nlee: GI_BORRADOR\nescribe: GI_FINAL, ADR, NFR, ComponenteTecnico"| MCP
+  G3 <-->|"MCP protocol\nlee: GI_FINAL\nescribe: PlanDesarrollo, HistoriaUsuario"| MCP
+  G4 <-->|"MCP protocol\nlee: GI_FINAL + HU batch\nescribe: PRD"| MCP
 
-  GE --> SUBS
-  GT --> SUBS
-  GE <-->|MCP protocol| MCP
-  GT <-->|MCP protocol| MCP
-  SUBS <-->|MCP protocol| MCP
+  %% MCP <-> PostgreSQL (canal agente)
+  MCP -->|"SQL gobernado\nACL + Auditoria + Versionado\nescribe: todos los artefactos de agente"| PG
+  
+  %% MCP -> API via SSE
+  MCP_SSE -.->|"emite evento SSE\nal crear InterruptHITL PENDIENTE"| SSE_EP
 
-  MCP <-->|SQL gobernado| PG
+  %% Grafos -> LLM
+  G0 -->|"llamadas LLM\nOrquestador unico"| LLM
+  G1 -->|"llamadas LLM\nOrquestador + workers"| LLM
+  G2 -->|"llamadas LLM\nOrquestador + workers"| LLM
+  G3 -->|"llamadas LLM\nSub Planificador + workers"| LLM
+  G4 -->|"llamadas LLM\nworkers + Sub Consistencia + Sub Redactor"| LLM
 
-  GE --> LLM
-  GT --> LLM
-  SUBS --> LLM
+  %% Notas aclaratorias
+  classDef canalApp fill:#e1f5ff,stroke:#0277bd,stroke-width:2px
+  classDef canalAgente fill:#fff3e0,stroke:#ef6c00,stroke-width:2px
+  classDef grafo fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
+  
+  class API,COLA,SSE_EP canalApp
+  class MCP,MCP_SSE,G0,G1,G2,G3,G4 canalAgente
+  class G0,G1,G2,G3,G4 grafo

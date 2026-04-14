@@ -51,7 +51,7 @@ These skills are active globally and provide specialized context for this projec
 
 - **Agents never call the API or query SQL directly.** All agent persistence goes through governed MCP tools.
 - **The frontend never calls MCP.** State transitions are always a `PATCH` to the API backend.
-- State transitions in the API fire the corresponding LangGraph graph via event/worker (not a direct call).
+- State transitions in the API fire the corresponding LangGraph graph directly as a background task.
 
 ---
 
@@ -86,11 +86,11 @@ BORRADOR → DIAGNOSTICANDO → ELICITANDO → ELICITACION_COMPLETADA → GI_BOR
 |---|---|---|---|
 | `BORRADOR` | PO creates feature | — | — |
 | `DIAGNOSTICANDO` | PO confirms feature created | PO | Grafo 0 (diagnóstico + comprensión) |
-| `ELICITANDO` | Grafo 0 signals via internal queue (service token) | — (auto) | Grafo 1 (elicitation loop) |
+| `ELICITANDO` | Grafo 0 signals via HTTP call to API (service token) | — (auto) | Grafo 1 (elicitation loop) |
 | `ELICITACION_COMPLETADA` | PO closes elicitation session | PO | — |
 | `GI_BORRADOR` | Auto-advance on session close + giArtefactoId | — | — |
 | `DEFINIENDO_REQ_TECNICOS` | LT starts technical definition | LT | Grafo 2 |
-| `GI_FINAL_PENDIENTE` | Triggered by Grafo 2 itself via internal queue (not by human) | — | — |
+| `GI_FINAL_PENDIENTE` | Triggered by Grafo 2 itself via HTTP call to API (service token, not by human) | — | — |
 | `REQ_TECNICOS_APROBADOS` | LT completes **DSR checklist** (6 items, blocking) | LT | — |
 | `GENERANDO_HU` | PO button | PO | Grafo 3 |
 | `HU_APROBADAS` | PO approves all HUs | PO | Grafo 4 (N times) |
@@ -107,15 +107,15 @@ All 6 items must be green. The portal returns HTTP 422 with the failing item if 
 5. Elicitation session formally closed
 6. Sub Crítico of Grafo 2 approved closure
 
-API: `PATCH /features/{id}/estado` with body `{ estado: "REQ_TECNICOS_APROBADOS", dsr_checklist: { nfrs_con_valores: bool, adrs_aprobados: bool, componentes_definidos: bool, sin_tbds: bool, sesion_cerrada: bool, sub_critico_aprobado: bool } }`
+API: `PATCH /features/{id}/estado` with body `{ estado: "REQ_TECNICOS_APROBADOS", dsr_checklist: { gi_final_con_nfrs_numericos: bool, adrs_con_tradeoffs: bool, componentes_con_responsabilidades: bool, sin_tbds_sin_responsable: bool, sesion_elicitacion_cerrada: bool, sub_critico_grafo2_aprobo: bool } }`
 
 ---
 
 ## Grafo 0 — Diagnóstico y Comprensión
 
 State: `DIAGNOSTICANDO`. HITL actor: PO. Single actor: Orchestrator only (no parallel workers).
-Output: `ArtefactoMemoriaAgente { SE_DIAG }` + `ArtefactoMemoriaAgente { SE_COMP }` in MCP.
-On completion, signals `PATCH ELICITANDO` via internal queue with service token — no human triggers this.
+Output: `ArtefactoMemoriaAgente { DIAGNOSTICO }` + `ArtefactoMemoriaAgente { COMPRENSION }` in MCP.
+On completion, signals `PATCH ELICITANDO` via HTTP call to API with service token — no human triggers this.
 
 ### Fase 0 — Diagnóstico
 - Orchestrator reads idea (nombre + descripción) via MCP Tool Contexto
@@ -125,7 +125,7 @@ On completion, signals `PATCH ELICITANDO` via internal queue with service token 
 ### Fase 1 — Comprensión y validación
 - Orchestrator presents complete feature understanding: what is being built, business objective, value delivered, scope, known dependencies
 - HITL interrupt (SSE): PO approves comprehension
-- On approval: graph signals `PATCH ELICITANDO` via internal queue → Grafo 1 fires
+- On approval: graph signals `PATCH ELICITANDO` via HTTP call to API → Grafo 1 fires
 
 ---
 
@@ -266,12 +266,12 @@ Single agent memory layer. Must provide governed tools for:
 - Read/write plan de desarrollo and HU JSON — HU payload includes `criteriosAceptacion: CriterioGherkin[]`
 - Read/write PRD Markdown and version history
 - Read/write session context and `ArtefactoMemoriaAgente`
-- Read/write diagnosis and feature comprehension artefacts (Grafo 0 — `SE_DIAG`, `SE_COMP`)
+- Read/write diagnosis and feature comprehension artefacts (Grafo 0 — `DIAGNOSTICO`, `COMPRENSION`)
 - Read/write HITL interrupts (`InterruptHITL`) — emits SSE to portal on each new pending interrupt
 - ACL, auditing, and versioning on all writes
 
 **Gobierno ACL matrix** — each graph type can only write specific `tipoArtefacto` values:
-- Grafo 0: `SE_DIAG`, `SE_COMP`, `InterruptHITL` (tipos: `DIAGNOSTICO_REVISION`, `COMPRENSION_REVISION`)
+- Grafo 0: `DIAGNOSTICO`, `COMPRENSION`, `InterruptHITL` (tipos: `DIAGNOSTICO_REVISION`, `COMPRENSION_REVISION`)
 - Grafo 1: `GI_BORRADOR`, `SESION_ELICITACION`, `InterruptHITL` (tipo: `TANDA_PREGUNTAS`)
 - Grafo 2: `GI_FINAL`, `COMPONENTE_TECNICO`, `ADR`, `NFR`, `InterruptHITL`
 - Grafo 3: `PLAN_DESARROLLO`, `HISTORIA_USUARIO` (with `criteriosAceptacion`), `InterruptHITL`
@@ -292,7 +292,7 @@ Portal ↔ LangGraph graphs communicate via **WebSocket or SSE** — not plain H
 
 ## Mockup — frontend.pen
 
-Complete mockup with 12 screens at `E:\Proyectos\botsquad-studio\frontend.pen`.
+Complete mockup with 13 screens (S0–S12) at `C:\Users\hfrodrigueac\Desktop\botsquad-studio\frontend.pen`.
 
 ### Main screens (y=0)
 

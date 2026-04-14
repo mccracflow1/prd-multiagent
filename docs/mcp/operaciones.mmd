@@ -16,7 +16,7 @@ flowchart TB
   subgraph TOOL_GI["Tool GI — artefacto GI borrador y GI final"]
     direction TB
 
-    GI_R0["Grafo 1 — lee idea inicial al arrancar (parametro del disparo, NO llamada API)\nEl GrafoDispatcher incluye en el evento de disparo:\n{ featureId, tituloIdea, descripcionIdea, proyectoId, ltResponsableId }\n— estos datos viajan como payload del evento, no se consultan por HTTP\n— el Orquestador los persiste en MCP como contexto base al inicio del grafo"]
+    GI_R0["Grafo 0 — lee idea inicial al arrancar (parametro del disparo, NO llamada API)\nEl GrafoDispatcher incluye en el evento de disparo:\n{ featureId, tituloIdea, descripcionIdea, proyectoId, ltResponsableId }\n— estos datos viajan como payload del evento, no se consultan por HTTP\n— el Orquestador los persiste en MCP como contexto base al inicio del grafo"]
 
     GI_W1["Grafo 1 — escribe GI borrador al cierre de la sesion de elicitacion\nPOST ArtefactoMemoriaAgente {\n  featureId,\n  tipoArtefacto: GI_BORRADOR,\n  version: 1,\n  payload: {\n    tituloIdea, descripcionIdea,\n    contextoFuncional,\n    reglasNegocio: [ { id, descripcion, prioridad } ],\n    criteriosAceptacion: [ { id, texto, verificable } ],\n    entidadesAfectadas: [ { nombre, cambio } ],\n    impactoModulos: [ { modulo, descripcion } ],\n    dependenciasExternas: [ { nombre, tipo } ]\n  }\n}"]
 
@@ -32,17 +32,18 @@ flowchart TB
   end
 
   %% ── TOOL SESION ELICITACION ───────────────────────────────────────────────
-  %% Solo opera en Fase 1 (Grafo 1).
-  %% Persiste el dialogo completo entre el grafo y el PO ronda por ronda.
+  %% Opera en Grafo 0 (diagnostico y comprension) y Grafo 1 (elicitacion).
+  %% Grafo 0 escribe DIAGNOSTICO y COMPRENSION.
+  %% Grafo 1 persiste el dialogo completo entre el grafo y el PO ronda por ronda.
 
-  subgraph TOOL_SESION["Tool Sesion Elicitacion — solo Fase 1 (Grafo 1)"]
+  subgraph TOOL_SESION["Tool Sesion Elicitacion — Grafo 0 y Grafo 1"]
     direction TB
 
+    SE_DIAG["Grafo 0 — Orquestador escribe artefacto de diagnostico (Fase 0)\nPOST ArtefactoMemoriaAgente {\n  featureId,\n  tipoArtefacto: DIAGNOSTICO,\n  version: 1,\n  payload: {\n    vaciosDetectados: [ { area, descripcion } ],\n    supuestosImplicitos: [ { supuesto, riesgo } ],\n    contradiccionesDetectadas: [ { descripcion, elementos } ],\n    correccionesPO: texto_libre_nullable\n  }\n}"]
+
+    SE_COMP["Grafo 0 — Orquestador escribe artefacto de comprension (Fase 1)\nPOST ArtefactoMemoriaAgente {\n  featureId,\n  tipoArtefacto: COMPRENSION,\n  version: 1,\n  payload: {\n    queSeVaAConstruir: texto,\n    objetivoNegocio: texto,\n    valorEntregado: texto,\n    alcance: texto,\n    fueraDeAlcance: texto_libre_nullable,\n    correccionesPO: texto_libre_nullable\n  }\n}"]
+
     SE_W1["Grafo 1 — Orquestador crea sesion al inicio del grafo\nPOST SesionElicitacion {\n  featureId,\n  tipo: ELICITACION,\n  estadoSesion: ACTIVA,\n  rondaActual: 1,\n  creadoEn: now\n}"]
-
-    SE_DIAG["Grafo 1 — Orquestador escribe artefacto de diagnostico (Fase 0)\nPOST ArtefactoMemoriaAgente {\n  featureId,\n  tipoArtefacto: DIAGNOSTICO,\n  version: 1,\n  payload: {\n    vaciosDetectados: [ { area, descripcion } ],\n    supuestosImplicitos: [ { supuesto, riesgo } ],\n    contradiccionesDetectadas: [ { descripcion, elementos } ],\n    correccionesPO: texto_libre_nullable\n  }\n}"]
-
-    SE_COMP["Grafo 1 — Orquestador escribe artefacto de comprension (Fase 1)\nPOST ArtefactoMemoriaAgente {\n  featureId,\n  tipoArtefacto: COMPRENSION,\n  version: 1,\n  payload: {\n    queSeVaAConstruir: texto,\n    objetivoNegocio: texto,\n    valorEntregado: texto,\n    alcance: texto,\n    fueraDeAlcance: texto_libre_nullable,\n    correccionesPO: texto_libre_nullable\n  }\n}"]
 
     SE_R_CTX["Grafo 1 — Orquestador y workers leen contexto al inicio de cada ronda\nGET SesionElicitacion + TandaPreguntas[] + RespuestaHumano[]\n  WHERE sesionId=sesionActiva\nRetorna: historial completo de la sesion\n— incluye todas las tandas y todas las respuestas del PO\n— cada worker recibe el contexto acumulado total, no solo la ultima ronda"]
 
@@ -52,7 +53,7 @@ flowchart TB
 
     SE_UPD["Grafo 1 — Orquestador avanza contador al inicio de cada nueva ronda\nPUT SesionElicitacion\n  SET rondaActual=rondaActual+1\n  WHERE id=sesionId"]
 
-    SE_W1 --> SE_DIAG --> SE_COMP --> SE_R_CTX --> SE_W2 --> SE_W3 --> SE_UPD
+    SE_DIAG --> SE_COMP --> SE_W1 --> SE_R_CTX --> SE_W2 --> SE_W3 --> SE_UPD
     SE_UPD -->|"nueva ronda"| SE_R_CTX
   end
 
@@ -134,11 +135,11 @@ flowchart TB
   subgraph TOOL_INTERRUPT["Tool InterruptHITL — canal formal portal y grafo en pausa (todos los grafos)"]
     direction TB
 
-    INT_W["Grafo (cualquiera) — escribe interrupt al alcanzar un nodo de pausa HITL\nPOST InterruptHITL {\n  featureId,\n  grafo: GRAFO_1 | GRAFO_2 | GRAFO_3 | GRAFO_4,\n  tipo: DIAGNOSTICO | COMPRENSION | TANDA_PREGUNTAS | PLAN | REVISION_HU | REVISION_PRD,\n  estadoGrafo: ESPERANDO_RESPUESTA,\n  payloadPregunta: {\n    para TANDA_PREGUNTAS: { tandaId, preguntas: [{texto, subagente}] },\n    para PLAN: { planId, objetivos[], componentes[] },\n    para REVISION_HU: { huIds: [], totalPendientes: N },\n    para REVISION_PRD: { prdId, contenidoMarkdown, conflictosJson },\n    para DIAGNOSTICO y COMPRENSION: { contenido: texto }\n  },\n  creadoEn: now\n}\n— el portal consulta GET /features/{fid}/hitl/activo para mostrar el interrupt al humano\n— SSE notifica al portal cuando se crea un nuevo interrupt"]
+    INT_W["Grafo (cualquiera) — escribe interrupt al alcanzar un nodo de pausa HITL\nPOST InterruptHITL {\n  featureId,\n  grafo: GRAFO_0 | GRAFO_1 | GRAFO_2 | GRAFO_3 | GRAFO_4,\n  tipo: DIAGNOSTICO | COMPRENSION | TANDA_PREGUNTAS | PLAN | REVISION_HU | REVISION_PRD,\n  estado: PENDIENTE,\n  payloadPregunta: {\n    para DIAGNOSTICO y COMPRENSION: { contenido: texto },\n    para TANDA_PREGUNTAS: { tandaId, preguntas: [{texto, subagente}] },\n    para PLAN: { planId, objetivos[], componentes[] },\n    para REVISION_HU: { huIds: [], totalPendientes: N },\n    para REVISION_PRD: { prdId, contenidoMarkdown, conflictosJson }\n  },\n  creadoEn: now\n}\n— el portal consulta GET /features/{fid}/hitl/activo para mostrar el interrupt al humano\n— SSE notifica al portal cuando se crea un nuevo interrupt"]
 
-    INT_R["Grafo (cualquiera) — lee la respuesta humana tras reanudar\nGET InterruptHITL\n  WHERE featureId=? AND estadoGrafo=REANUDADO\n  ORDER BY respondidoEn DESC LIMIT 1\nRetorna: respuestaHumana (texto libre del PO/LT)\n— el grafo usa esta respuesta para continuar la ronda o tomar decisiones\n— despues de leer, el grafo actualiza estadoGrafo=PROCESADO via MCP"]
+    INT_R["Grafo (cualquiera) — lee la respuesta humana tras reanudar\nGET InterruptHITL\n  WHERE featureId=? AND estado=RESPONDIDO\n  ORDER BY respondidoEn DESC LIMIT 1\nRetorna: respuestaHumana (texto libre del PO/LT)\n— el grafo usa esta respuesta para continuar la ronda o tomar decisiones"]
 
-    INT_UPD["Grafo (cualquiera) — marca el interrupt como procesado\nPUT InterruptHITL\n  SET estadoGrafo=PROCESADO\n  WHERE id=interruptId\n— indica que la respuesta ya fue consumida por el grafo\n— permite al portal saber que el grafo esta corriendo de nuevo"]
+    INT_UPD["API Backend (no el grafo) — marca el interrupt como respondido\nPUT InterruptHITL\n  SET estado=RESPONDIDO, respuestaHumana=texto, respondidoEn=now\n  WHERE id=interruptId\n— esto ocurre cuando el PO/LT responde via POST /features/{fid}/hitl/responder\n— el grafo lee el interrupt con estado=RESPONDIDO para continuar"]
 
     INT_W --> INT_R --> INT_UPD
   end
@@ -148,7 +149,7 @@ flowchart TB
   subgraph GOB["Gobierno — transversal a todos los tools (ACL, Auditoria, Versionado)"]
     direction LR
 
-    GOB_WRITE["Toda ESCRITURA pasa por Gobierno:\n1. ACL: verifica que el grafo emisor tiene permiso\n   de escribir ese tipoArtefacto en esa fase\n   — Grafo 1: puede escribir DIAGNOSTICO, COMPRENSION, GI_BORRADOR,\n     SESION_ELICITACION, CONTEXTO_SESION, INTERRUPT_HITL\n   — Grafo 2: puede escribir GI_FINAL, COMPONENTE_TECNICO,\n     ADR, NFR, CONTEXTO_SESION, INTERRUPT_HITL\n   — Grafo 3: puede escribir PLAN_DESARROLLO, HISTORIA_USUARIO,\n     CONTEXTO_SESION, INTERRUPT_HITL\n   — Grafo 4: puede escribir PRD, CONTEXTO_SESION, INTERRUPT_HITL\n   — Ningun grafo puede escribir tipoArtefacto fuera de su lista\n2. INSERT en tabla auditoria {\n     herramienta, grafo, featureId,\n     tipoArtefacto, accion: ESCRITURA,\n     usuarioAgente, timestamp\n   }\n3. version: asigna N+1 en cada PUT\n4. Rechaza si estadoFlujo del feature\n   no es compatible con el tipo de escritura"]
+    GOB_WRITE["Toda ESCRITURA pasa por Gobierno:\n1. ACL: verifica que el grafo emisor tiene permiso\n   de escribir ese tipoArtefacto en esa fase\n   — Grafo 0: puede escribir DIAGNOSTICO, COMPRENSION,\n     CONTEXTO_SESION, INTERRUPT_HITL\n   — Grafo 1: puede escribir GI_BORRADOR,\n     SESION_ELICITACION, CONTEXTO_SESION, INTERRUPT_HITL\n   — Grafo 2: puede escribir GI_FINAL, COMPONENTE_TECNICO,\n     ADR, NFR, CONTEXTO_SESION, INTERRUPT_HITL\n   — Grafo 3: puede escribir PLAN_DESARROLLO, HISTORIA_USUARIO,\n     CONTEXTO_SESION, INTERRUPT_HITL\n   — Grafo 4: puede escribir PRD, CONTEXTO_SESION, INTERRUPT_HITL\n   — Ningun grafo puede escribir tipoArtefacto fuera de su lista\n2. INSERT en tabla auditoria {\n     herramienta, grafo, featureId,\n     tipoArtefacto, accion: ESCRITURA,\n     usuarioAgente, timestamp\n   }\n3. version: asigna N+1 en cada PUT\n4. Rechaza si estadoFlujo del feature\n   no es compatible con el tipo de escritura"]
 
     GOB_READ["LECTURAS SENSIBLES (GI_FINAL, PRD) pasan por Gobierno:\n1. Verifica que el grafo tiene permiso de lectura\n2. INSERT en tabla auditoria {\n     herramienta, grafo, featureId,\n     tipoArtefacto, accion: LECTURA, timestamp\n   }\nLecturas no sensibles (CONTEXTO_SESION, TandaPreguntas)\n— verificacion de ACL pero sin auditoria de lectura"]
   end

@@ -38,7 +38,7 @@ flowchart TB
   subgraph GRAFO0["Grafo 0 — Diagnostico y Comprension  |  Estado: DIAGNOSTICANDO"]
     direction TB
     D_START([Recibe payload idea de feature])
-    D_ORQ["Orquestador Grafo 0\n— unico actor, sin workers paralelos —\nLee idea (titulo + descripcion) via MCP\nEscribe SE_DIAG y SE_COMP en MCP\nSenaliza PATCH ELICITANDO via cola interna"]
+    D_ORQ["Orquestador Grafo 0\n— unico actor, sin workers paralelos —\nLee idea (titulo + descripcion) via MCP\nEscribe DIAGNOSTICO y COMPRENSION en MCP\nSenaliza PATCH ELICITANDO via cola interna"]
     D_INT_DIAG[["interrupt PO — confirmar diagnostico\n(SSE → portal S2 → POST /hitl/responder)"]]
     D_INT_COMP[["interrupt PO — aprobar comprension\n(SSE → portal S2 → POST /hitl/responder)"]]
     D_FIN([DIAGNOSTICO + COMPRENSION en MCP\nControl cede a Grafo 1])
@@ -193,7 +193,7 @@ flowchart TB
   end
 
   subgraph MCP_SRV["Servidor MCP — unica memoria agentes"]
-    MCP_TOOLS[Tools: contexto proyecto\nGI borrador y GI final con NFRs\nADRs · sesion elicitacion (SE_DIAG SE_COMP)\nplan desarrollo · HU JSON con CriterioGherkin\nPRD Markdown · InterruptHITL]
+    MCP_TOOLS["Tools: contexto proyecto\nGI borrador y GI final con NFRs\nADRs · sesion elicitacion (DIAGNOSTICO COMPRENSION)\nplan desarrollo · HU JSON con CriterioGherkin\nPRD Markdown · InterruptHITL"]
     MCP_SSE["SSE endpoint\nEmite interrupt_activo al portal\ncuando un grafo escribe un InterruptHITL"]
     MCP_GOB[Gobierno: ACL auditoria versionado]
     MCP_TOOLS --- MCP_SSE

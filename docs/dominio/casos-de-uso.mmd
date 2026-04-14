@@ -23,7 +23,7 @@ flowchart LR
     end
     subgraph FASE2["Fase 2 — Definicion tecnica"]
       UC6[Iniciar definicion tecnica\ncambio de estado]
-      UC6b[Ver interrupt HITL activo\nGET /features/{fid}/hitl/activo\npara mostrar preguntas tecnicas al LT]
+      UC6b["Ver interrupt HITL activo\nGET /features/{fid}/hitl/activo\npara mostrar preguntas tecnicas al LT"]
       UC6c[Responder interrupt HITL tecnico\nvia POST /hitl/responder]
       UC7[Responder preguntas\ntecnicas HITL]
       UC8[Revisar y aprobar\nGI final]
@@ -43,9 +43,9 @@ flowchart LR
       UC18b[Ver mapa de conflictos en PRD\nconflictosJson generado por Sub Consistencia]
       UC19[Aprobar PRD]
       UC20[Solicitar revision puntual\ncomentarios por seccion]
-      UC20b[Enviar feedback de revision puntual\nPOST /prds/{prid}/feedback { tipo: REVISION_PUNTUAL }]
+      UC20b["Enviar feedback de revision puntual\nPOST /prds/{prid}/feedback tipo: REVISION_PUNTUAL"]
       UC21[Devolver para reconstruir\nnotas generales]
-      UC21b[Enviar solicitud de reconstruccion\nPOST /prds/{prid}/feedback { tipo: RECONSTRUIR }]
+      UC21b["Enviar solicitud de reconstruccion\nPOST /prds/{prid}/feedback tipo: RECONSTRUIR"]
       UC22[Marcar feature lista\npara desarrollo]
     end
     subgraph VISOR["Visor de Artefactos — disponible desde LISTA_PARA_DESARROLLO"]

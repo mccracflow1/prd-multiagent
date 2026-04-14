@@ -54,7 +54,8 @@ sequenceDiagram
 
   rect rgb(255, 235, 235)
     Note over AG,API: Transicion interna de grafo (sin actor humano)
-    Note over AG,API: Ej: Grafo 0 senaliza ELICITANDO; Grafo 2 senaliza GI_FINAL_PENDIENTE
+    Note over AG,API: Ej: Grafo 0 senaliza ELICITANDO
+    Note over AG,API: Grafo 2 senaliza GI_FINAL_PENDIENTE
     AG->>COLA: publica PATCH_ESTADO_INTERNO { featureId, estado, serviceToken }
     COLA->>API: consume mensaje y ejecuta PATCH
     API->>PG: UPDATE estadoFlujoFeature

@@ -11,7 +11,7 @@ stateDiagram-v2
     ComprensionPresentada --> ComprensionAprobada: Orquestador presenta comprension completa — objetivo, valor, alcance
   }
 
-  Diagnosticando --> Elicitando: PO aprueba comprension de feature
+  Diagnosticando --> Elicitando: Grafo 0 señaliza via cola interna (no PO manual)
 
   state Elicitando {
     [*] --> RondaElic
@@ -114,7 +114,7 @@ stateDiagram-v2
   end note
 
   note left of GIBorrador : Contenido funcional listo para capa tecnica
-  note left of ReqTecnicosAprobados : GI FINAL persistida por API
+  note left of ReqTecnicosAprobados : GI FINAL persistida por MCP
   note left of HUAprobadas : HU en JSON listas para generacion de PRDs
   note left of ListaParaDesarrollo : Todos los PRDs aprobados y guardados en MCP
 

@@ -17,10 +17,10 @@ flowchart TD
   PREGUNTAS[Sub Critico genera preguntas dirigidas\nsolo a los items abiertos]
   PERSIST_PREG[Persistir TandaPreguntas via MCP Tool Sesion]
   INTERRUPT[["interrupt PO — tanda de preguntas\nMCP emite SSE interrupt_activo\nPortal S3 muestra tanda al PO"]]
-  RESPONDE[PO responde tanda\nvia POST /features/{fid}/hitl/responder]
+  RESPONDE["PO responde tanda\nvia POST /features/{fid}/hitl/responder"]
   PERSIST_RESP[Persistir RespuestaHumano via MCP Tool Sesion\nAPI publica REANUDAR_GRAFO via cola]
 
-  GI_DRAFT[Orquestador consolida GI borrador\nPersistir via MCP Tool GI { tipoArtefacto: GI_BORRADOR }]
+  GI_DRAFT["Orquestador consolida GI borrador\nPersistir via MCP Tool GI con tipoArtefacto GI_BORRADOR"]
   LISTO[Sub Critico confirma completitud total\nOrquestador notifica elicitacion lista]
   CONFIRM[PO confirma cierre en portal S4\nELICITACION_COMPLETADA]
   PATCH[Portal PATCH ELICITACION_COMPLETADA + giArtefactoId via API]

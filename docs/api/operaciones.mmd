@@ -25,15 +25,14 @@ flowchart TB
 
   subgraph READ_AGT["Lectura de artefactos de agente — solo lectura via API"]
     direction LR
-    RA1["GET /features/{fid}/componentes-tecnicos\nSELECT componentetecnico WHERE featureId=fid\nEscrito por MCP Tool GI (Grafo 2)"]
-    RA2["GET /features/{fid}/tecnologias\nSELECT tecnologia WHERE featureId=fid\nEscrito por MCP Tool GI (Grafo 2)"]
-    RA3["GET /features/{fid}/adrs\nSELECT adr WHERE featureId=fid ORDER BY creadoEn\nEscrito por MCP Tool GI (Grafo 2)"]
-    RA4["GET /features/{fid}/plan\nSELECT plandesarrollo WHERE featureId=fid\nORDER BY version DESC LIMIT 1\nEscrito por MCP Tool Plan y HU (Grafo 3)"]
-    RA5["GET /features/{fid}/historias\nSELECT historiausuario WHERE featureId=fid\nORDER BY componente, creadoEn\nEscrito por MCP Tool Plan y HU (Grafo 3)"]
-    RA6["GET /features/{fid}/prds\nSELECT prd WHERE featureId=fid ORDER BY creadoEn\nEscrito por MCP Tool PRD (Grafo 4)"]
-    RA7["GET /historias/{hid}\nSELECT historiausuario WHERE id=hid"]
-    RA8["GET /prds/{prid}\nSELECT prd WHERE id=prid\n— incluye huIdsJson para mostrar HUs cubiertas"]
-    RA9["GET /features/{fid}/gi\nSELECT artefactomemoriaagente\nWHERE featureId=fid AND tipoArtefacto=GI_FINAL\nORDER BY version DESC LIMIT 1\nEscrito por MCP Tool GI (Grafo 2)\n— response incluye campo nfrs: [ { metrica, valor, unidad, tipo } ]"]
+    RA1["GET /features/{fid}/componentes-tecnicos\nSELECT componentetecnico WHERE featureId=fid\nEscrito por MCP Tool GI (Grafo 2)\n— response incluye campo tecnologias: string[] (no es tabla separada)"]
+    RA2["GET /features/{fid}/adrs\nSELECT adr WHERE featureId=fid ORDER BY creadoEn\nEscrito por MCP Tool GI (Grafo 2)"]
+    RA3["GET /features/{fid}/plan\nSELECT plandesarrollo WHERE featureId=fid\nORDER BY version DESC LIMIT 1\nEscrito por MCP Tool Plan y HU (Grafo 3)"]
+    RA4["GET /features/{fid}/historias\nSELECT historiausuario WHERE featureId=fid\nORDER BY componente, creadoEn\nEscrito por MCP Tool Plan y HU (Grafo 3)"]
+    RA5["GET /features/{fid}/prds\nSELECT prd WHERE featureId=fid ORDER BY creadoEn\nEscrito por MCP Tool PRD (Grafo 4)"]
+    RA6["GET /historias/{hid}\nSELECT historiausuario WHERE id=hid"]
+    RA7["GET /prds/{prid}\nSELECT prd WHERE id=prid\n— incluye huIdsJson para mostrar HUs cubiertas"]
+    RA8["GET /features/{fid}/gi\nSELECT artefactomemoriaagente\nWHERE featureId=fid AND tipoArtefacto=GI_FINAL\nORDER BY version DESC LIMIT 1\nEscrito por MCP Tool GI (Grafo 2)\n— response incluye campo nfrs: [ { metrica, valor, unidad, tipo } ]"]
   end
 
   %% ── VISOR DE ARTEFACTOS ──────────────────────────────────────────────────
@@ -56,7 +55,7 @@ flowchart TB
     T0_SVC["FeatureService: validar transicion BORRADOR a DIAGNOSTICANDO"]
     T0_R["SQLAlchemy: SELECT feature WHERE id=fid\n— verifica estadoFlujo=BORRADOR"]
     T0_W["SQLAlchemy: UPDATE feature\nSET estadoFlujo=DIAGNOSTICANDO, actualizadoEn=now\nWHERE id=fid"]
-    T0_DISP["GrafoDispatcher: publicar evento\n{ featureId, tipo: INICIAR_DIAGNOSTICO }\n→ inicia Grafo 1 (Fase 0 + Fase 1)"]
+    T0_DISP["GrafoDispatcher: publicar evento\n{ featureId, tipo: INICIAR_DIAGNOSTICO }\n→ inicia Grafo 0 (diagnostico + comprension)"]
     T0_EP --> T0_AUTH --> T0_SVC --> T0_R --> T0_W --> T0_DISP
   end
 
@@ -68,16 +67,20 @@ flowchart TB
   end
 
   %% ── DIAGNOSTICANDO → ELICITANDO ─────────────────────────────────────────
+  %% Esta transicion es AUTOMATICA: senalizada por Grafo 0 via cola interna con service token.
+  %% NO existe endpoint manual PATCH para esta transicion.
+  %% El PO aprueba diagnostico y comprension dentro del Grafo 0 via HITL,
+  %% y el propio Grafo 0 publica el evento interno que dispara la transicion.
 
-  subgraph F1A["DIAGNOSTICANDO a ELICITANDO   (PO aprueba diagnostico y comprension)"]
+  subgraph F1A["DIAGNOSTICANDO a ELICITANDO   (senalizada por Grafo 0 via cola interna)"]
     direction TB
-    T1A_EP["Router Features\nPATCH /features/{fid}/estado\nBody: { estadoFlujo: ELICITANDO,\n        diagnostico_aprobado: true,\n        comprension_aprobada: true }"]
-    T1A_AUTH["AuthDependency: extrae rol=PO, valida JWT"]
-    T1A_SVC["FeatureService: validar transicion DIAGNOSTICANDO a ELICITANDO\n— requiere diagnostico_aprobado=true Y comprension_aprobada=true en body"]
+    T1A_NOTE["MECANISMO: Grafo 0 completa Fase 0 (diagnostico) y Fase 1 (comprension).\nPO aprueba ambos via HITL dentro del grafo.\nGrafo 0 publica evento interno en cola de tareas:\n{ featureId, tipo: DIAGNOSTICO_COMPLETADO }\nEl worker de la cola ejecuta el PATCH a la API con service token interno."]
+    T1A_EP["[Worker de cola] llama\nRouter Features PATCH /features/{fid}/estado\nBody: { estadoFlujo: ELICITANDO }\n— usa service token interno, no JWT de usuario"]
     T1A_R["SQLAlchemy: SELECT feature WHERE id=fid\n— verifica estadoFlujo=DIAGNOSTICANDO"]
     T1A_W1["SQLAlchemy: UPDATE feature\nSET estadoFlujo=ELICITANDO, actualizadoEn=now\nWHERE id=fid"]
     T1A_W2["SQLAlchemy: INSERT sesionelicitacion(\n  featureId=fid, tipo=ELICITACION,\n  estadoSesion=ACTIVA, rondaActual=1, creadoEn=now\n)"]
-    T1A_EP --> T1A_AUTH --> T1A_SVC --> T1A_R --> T1A_W1 --> T1A_W2
+    T1A_DISP["GrafoDispatcher: publicar evento\n{ featureId, tipo: INICIAR_ELICITACION }\n→ inicia Grafo 1"]
+    T1A_NOTE --> T1A_EP --> T1A_R --> T1A_W1 --> T1A_W2 --> T1A_DISP
   end
 
   %% ── FASE 1b: ELICITANDO → ELICITACION_COMPLETADA → GI_BORRADOR ──────────
@@ -205,10 +208,10 @@ flowchart TB
 
   subgraph HITL_RESP["HITL — Respuesta humana al grafo en pausa (Router HITL)"]
     direction TB
-    HR1["Router HITL\nPOST /features/{fid}/hitl/responder\nBody: { interruptId, respuesta: texto_libre, rol: PO | LT }\n— valida que el interrupt esta en estado ESPERANDO_RESPUESTA\n— valida que el rol coincide con el actor esperado para ese tipo de interrupt"]
+    HR1["Router HITL\nPOST /features/{fid}/hitl/responder\nBody: { interruptId, respuesta: texto_libre, rol: PO | LT }\n— valida que el interrupt esta en estado PENDIENTE\n— valida que el rol coincide con el actor esperado para ese tipo de interrupt"]
     HR2["AuthDependency: extrae rol, valida JWT"]
-    HR3["SQLAlchemy: SELECT interrupthitl WHERE id=interruptId AND featureId=fid\n— verifica estadoGrafo=ESPERANDO_RESPUESTA"]
-    HR4["SQLAlchemy: UPDATE interrupthitl\nSET respuestaHumana=respuesta, estadoGrafo=REANUDADO, respondidoEn=now\nWHERE id=interruptId"]
+    HR3["SQLAlchemy: SELECT interrupthitl WHERE id=interruptId AND featureId=fid\n— verifica estado=PENDIENTE"]
+    HR4["SQLAlchemy: UPDATE interrupthitl\nSET respuestaHumana=respuesta, estado=RESPONDIDO, respondidoEn=now\nWHERE id=interruptId"]
     HR5["GrafoDispatcher: publicar evento de reanudacion\n{ featureId, interruptId, tipo: REANUDAR_GRAFO }\n→ el grafo en pausa lee la respuesta via MCP Tool InterruptHITL y continua"]
     HR1 --> HR2 --> HR3 --> HR4 --> HR5
   end
@@ -217,7 +220,7 @@ flowchart TB
 
   subgraph HITL_READ["HITL — Lectura de interrupt activo (Router HITL)"]
     direction TB
-    HG1["Router HITL\nGET /features/{fid}/hitl/activo\nSELECT interrupthitl\nWHERE featureId=fid AND estadoGrafo=ESPERANDO_RESPUESTA\nORDER BY creadoEn DESC LIMIT 1\n— el portal consulta esto por polling o al recibir evento SSE\n— devuelve payloadPregunta para mostrar al humano"]
+    HG1["Router HITL\nGET /features/{fid}/hitl/activo\nSELECT interrupthitl\nWHERE featureId=fid AND estado=PENDIENTE\nORDER BY creadoEn DESC LIMIT 1\n— el portal consulta esto por polling o al recibir evento SSE\n— devuelve payloadPregunta para mostrar al humano"]
   end
 
   %% ── Feedback LT al PRD (revision puntual o reconstruir) ──────────────────
@@ -236,5 +239,5 @@ flowchart TB
 
   subgraph READ_NFR["Lectura de NFRs — endpoint dedicado"]
     direction LR
-    NF1["GET /features/{fid}/nfrs\nSELECT nfr WHERE featureId=fid ORDER BY tipo, creadoEn\nEscrito por MCP Tool GI (Grafo 2)\n— response: [ { id, metrica, valor, unidad, tipo, estado } ]\n— estado: EN_REVISION | CONFIRMADO | PENDIENTE"]
+    NF1["GET /features/{fid}/nfrs\nSELECT nfr WHERE featureId=fid ORDER BY tipo, creadoEn\nEscrito por MCP Tool GI (Grafo 2)\n— response: [ { id, metrica, valor, unidad, tipo, estado } ]\n— estado: BORRADOR | EN_REVISION | CONFIRMADO"]
   end
