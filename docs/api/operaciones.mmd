@@ -55,7 +55,7 @@ flowchart TB
     T0_SVC["FeatureService: validar transicion BORRADOR a DIAGNOSTICANDO"]
     T0_R["SQLAlchemy: SELECT feature WHERE id=fid\n— verifica estadoFlujo=BORRADOR"]
     T0_W["SQLAlchemy: UPDATE feature\nSET estadoFlujo=DIAGNOSTICANDO, actualizadoEn=now\nWHERE id=fid"]
-    T0_DISP["GrafoDispatcher: publicar evento\n{ featureId, tipo: INICIAR_DIAGNOSTICO }\n→ inicia Grafo 0 (diagnostico + comprension)"]
+    T0_DISP["GrafoDispatcher: publicar evento\n{ featureId, tipo: INICIAR_DIAGNOSTICO }\n→ inicia Grafo 0 (Diagnóstico + Comprensión)"]
     T0_EP --> T0_AUTH --> T0_SVC --> T0_R --> T0_W --> T0_DISP
   end
 
@@ -63,23 +63,23 @@ flowchart TB
 
   subgraph F0_READ["Lectura de diagnostico — portal consulta resultado del agente"]
     direction TB
-    T0_GET["Router Features\nGET /features/{fid}/diagnostico\nSELECT artefactomemoriaagente\nWHERE featureId=fid\nAND tipoArtefacto IN (DIAGNOSTICO, COMPRENSION)\nORDER BY version DESC LIMIT 1 cada tipo\nEscrito por MCP Tool Diagnostico (Grafo 1 Fase 0/1)"]
+    T0_GET["Router Features\nGET /features/{fid}/diagnostico\nSELECT artefactomemoriaagente\nWHERE featureId=fid\nAND tipoArtefacto IN (SE_DIAG, SE_COMP)\nORDER BY version DESC LIMIT 1 cada tipo\nEscrito por MCP Tool Sesion (Grafo 0)"]
   end
 
   %% ── DIAGNOSTICANDO → ELICITANDO ─────────────────────────────────────────
-  %% Esta transicion es AUTOMATICA: senalizada por Grafo 0 via cola interna con service token.
+  %% Esta transicion es AUTOMATICA: senalizada por Grafo 0 via HTTP POST directo con service token.
   %% NO existe endpoint manual PATCH para esta transicion.
   %% El PO aprueba diagnostico y comprension dentro del Grafo 0 via HITL,
-  %% y el propio Grafo 0 publica el evento interno que dispara la transicion.
+  %% y el propio Grafo 0 ejecuta HTTP POST directo al endpoint /internal/ del API.
 
-  subgraph F1A["DIAGNOSTICANDO a ELICITANDO   (senalizada por Grafo 0 via cola interna)"]
+  subgraph F1A_INT["DIAGNOSTICANDO a ELICITANDO   (señalizada por Grafo 0 via HTTP POST directo con service token)"]
     direction TB
-    T1A_NOTE["MECANISMO: Grafo 0 completa Fase 0 (diagnostico) y Fase 1 (comprension).\nPO aprueba ambos via HITL dentro del grafo.\nGrafo 0 publica evento interno en cola de tareas:\n{ featureId, tipo: DIAGNOSTICO_COMPLETADO }\nEl worker de la cola ejecuta el PATCH a la API con service token interno."]
-    T1A_EP["[Worker de cola] llama\nRouter Features PATCH /features/{fid}/estado\nBody: { estadoFlujo: ELICITANDO }\n— usa service token interno, no JWT de usuario"]
+    T1A_NOTE["MECANISMO: Grafo 0 completa diagnóstico y comprensión.\nPO aprueba ambos via HITL dentro del grafo.\nGrafo 0 ejecuta HTTP POST directo:\nPOST /internal/features/{fid}/estado\nBody: { estadoFlujo: ELICITANDO }\nHeaders: { X-Service-Token: <token interno> }\n— NO es un usuario JWT, es un service token exclusivo para grafos"]
+    T1A_EP["Router Internal (solo service token)\nPOST /internal/features/{fid}/estado\nBody: { estadoFlujo: ELICITANDO }\n— verifica X-Service-Token en header\n— rechaza si no es service token válido"]
     T1A_R["SQLAlchemy: SELECT feature WHERE id=fid\n— verifica estadoFlujo=DIAGNOSTICANDO"]
     T1A_W1["SQLAlchemy: UPDATE feature\nSET estadoFlujo=ELICITANDO, actualizadoEn=now\nWHERE id=fid"]
     T1A_W2["SQLAlchemy: INSERT sesionelicitacion(\n  featureId=fid, tipo=ELICITACION,\n  estadoSesion=ACTIVA, rondaActual=1, creadoEn=now\n)"]
-    T1A_DISP["GrafoDispatcher: publicar evento\n{ featureId, tipo: INICIAR_ELICITACION }\n→ inicia Grafo 1"]
+    T1A_DISP["BackgroundTaskRunner: lanzar Grafo 1\ngraph_1.ainvoke(payload={\n  featureId: fid,\n  config: { thread_id: generate_thread_id() }\n})"]
     T1A_NOTE --> T1A_EP --> T1A_R --> T1A_W1 --> T1A_W2 --> T1A_DISP
   end
 
@@ -109,15 +109,13 @@ flowchart TB
   end
 
   %% ── FASE 2b: DEFINIENDO_REQ_TECNICOS → GI_FINAL_PENDIENTE ────────────────
-  %% Esta es la unica transicion que el GRAFO senaliza de vuelta a la API.
-  %% Mecanismo: el Grafo 2 NO llama la API directamente.
-  %% Al consolidar GI final en MCP, publica un evento interno en la cola de tareas.
-  %% El worker de la cola ejecuta el PATCH a la API con service token interno.
+  %% Esta es la segunda transicion automatica: senalizada por Grafo 2 via HTTP POST directo con service token.
+  %% Mecanismo: el Grafo 2 ejecuta HTTP POST al endpoint /internal/ del API tras consolidar GI final en MCP.
 
-  subgraph F2B["DEFINIENDO_REQ_TECNICOS a GI_FINAL_PENDIENTE   (senal interna del Grafo 2 via cola de eventos)"]
+  subgraph F2B_INT["DEFINIENDO_REQ_TECNICOS a GI_FINAL_PENDIENTE   (señal interna del Grafo 2 via HTTP POST directo con service token)"]
     direction TB
-    T2B_NOTE["MECANISMO: el Grafo 2 NO llama la API directamente.\nAl consolidar GI final en MCP, publica un evento interno\nen la cola de tareas (Celery / Redis / equivalente):\n{ featureId, tipo: GI_CONSOLIDADA }\nEl worker de la cola ejecuta el PATCH a la API."]
-    T2B_EP["[Worker de cola] llama\nRouter Features PATCH /features/{fid}/estado\nBody: { estadoFlujo: GI_FINAL_PENDIENTE }\n— usa service token interno, no JWT de usuario"]
+    T2B_NOTE["MECANISMO: Grafo 2 consolida GI final en MCP.\nGrafo 2 ejecuta HTTP POST directo:\nPOST /internal/features/{fid}/estado\nBody: { estadoFlujo: GI_FINAL_PENDIENTE }\nHeaders: { X-Service-Token: <token interno> }\n— NO es un usuario JWT, es un service token exclusivo para grafos"]
+    T2B_EP["Router Internal (solo service token)\nPOST /internal/features/{fid}/estado\nBody: { estadoFlujo: GI_FINAL_PENDIENTE }\n— verifica X-Service-Token en header\n— rechaza si no es service token válido"]
     T2B_R["SQLAlchemy: SELECT feature WHERE id=fid\n— verifica estadoFlujo=DEFINIENDO_REQ_TECNICOS"]
     T2B_W["SQLAlchemy: UPDATE feature\nSET estadoFlujo=GI_FINAL_PENDIENTE, actualizadoEn=now\nWHERE id=fid"]
     T2B_NOTE --> T2B_EP --> T2B_R --> T2B_W
@@ -186,9 +184,9 @@ flowchart TB
     direction TB
     PA1["Router PRD\nPATCH /prds/{prid}/estado\nBody: { estado: APROBADO, aprobadoPor }"]
     PA2["AuthDependency: extrae rol=LT, valida JWT"]
-    PA3["SQLAlchemy: SELECT prd WHERE id=prid\n— obtiene huIdsJson para actualizar HUs cubiertas"]
+    PA3["SQLAlchemy: SELECT prd WHERE id=prid\n— obtiene huIdsJson para validar PRD"]
     PA4["SQLAlchemy: UPDATE prd\nSET estado=APROBADO, aprobadoPor=?, aprobadoEn=now\nWHERE id=prid"]
-    PA5["SQLAlchemy: UPDATE historiausuario\nSET estado=CON_PRD, actualizadoEn=now\nWHERE id IN (ids de prd.huIdsJson)\nAND featureId=fid"]
+    PA5["BackgroundTaskRunner: señaliza a Grafo 4\ngraph_4.ainvoke(Command(resume=\"APROBADO\"), config={\"thread_id\": threadId})\n— Grafo 4 actualiza HistoriaUsuario.estado=CON_PRD via MCP Tool Plan y HU\n— API NUNCA escribe artefactos de agente"]
     PA1 --> PA2 --> PA3 --> PA4 --> PA5
   end
 
@@ -208,11 +206,11 @@ flowchart TB
 
   subgraph HITL_RESP["HITL — Respuesta humana al grafo en pausa (Router HITL)"]
     direction TB
-    HR1["Router HITL\nPOST /features/{fid}/hitl/responder\nBody: { interruptId, respuesta: texto_libre, rol: PO | LT }\n— valida que el interrupt esta en estado PENDIENTE\n— valida que el rol coincide con el actor esperado para ese tipo de interrupt"]
+    HR1["Router HITL\nPOST /features/{fid}/hitl/responder\nBody: { interruptId, respuesta: texto_libre, rol: PO | LT }\n— valida que el interrupt esta en estado ESPERANDO_RESPUESTA\n— valida que el rol coincide con el actor esperado para ese tipo de interrupt"]
     HR2["AuthDependency: extrae rol, valida JWT"]
-    HR3["SQLAlchemy: SELECT interrupthitl WHERE id=interruptId AND featureId=fid\n— verifica estado=PENDIENTE"]
+    HR3["SQLAlchemy: SELECT interrupthitl WHERE id=interruptId AND featureId=fid\n— verifica estado=ESPERANDO_RESPUESTA"]
     HR4["SQLAlchemy: UPDATE interrupthitl\nSET respuestaHumana=respuesta, estado=RESPONDIDO, respondidoEn=now\nWHERE id=interruptId"]
-    HR5["GrafoDispatcher: publicar evento de reanudacion\n{ featureId, interruptId, tipo: REANUDAR_GRAFO }\n→ el grafo en pausa lee la respuesta via MCP Tool InterruptHITL y continua"]
+    HR5["BackgroundTaskRunner: reanudar grafo pausado\ngraph.ainvoke(Command(resume=respuesta), config={\"thread_id\": threadId})\n— lee threadId almacenado en el interrupt\n— el grafo lee la respuesta via MCP Tool InterruptHITL y continua\n— tras procesar: grafo actualiza estado=PROCESADO"]
     HR1 --> HR2 --> HR3 --> HR4 --> HR5
   end
 
@@ -220,7 +218,7 @@ flowchart TB
 
   subgraph HITL_READ["HITL — Lectura de interrupt activo (Router HITL)"]
     direction TB
-    HG1["Router HITL\nGET /features/{fid}/hitl/activo\nSELECT interrupthitl\nWHERE featureId=fid AND estado=PENDIENTE\nORDER BY creadoEn DESC LIMIT 1\n— el portal consulta esto por polling o al recibir evento SSE\n— devuelve payloadPregunta para mostrar al humano"]
+    HG1["Router HITL\nGET /features/{fid}/hitl/activo\nSELECT interrupthitl\nWHERE featureId=fid AND estado=ESPERANDO_RESPUESTA\nORDER BY creadoEn DESC LIMIT 1\n— el portal consulta esto por polling o al recibir evento SSE\n— devuelve payloadPregunta para mostrar al humano"]
   end
 
   %% ── Feedback LT al PRD (revision puntual o reconstruir) ──────────────────
@@ -240,4 +238,18 @@ flowchart TB
   subgraph READ_NFR["Lectura de NFRs — endpoint dedicado"]
     direction LR
     NF1["GET /features/{fid}/nfrs\nSELECT nfr WHERE featureId=fid ORDER BY tipo, creadoEn\nEscrito por MCP Tool GI (Grafo 2)\n— response: [ { id, metrica, valor, unidad, tipo, estado } ]\n— estado: BORRADOR | EN_REVISION | CONFIRMADO"]
+  end
+
+  %% ── ENDPOINT INTERNO — Señalización automática de grafos ─────────────────
+
+  subgraph INT_INTERNO["Señalización interna de grafos — Router Internal (X-Service-Token required)"]
+    direction TB
+    INT_NOTE["USO: Solo grafos pueden llamar este endpoint.\nPOST /internal/features/{fid}/estado\nHeaders: { X-Service-Token: <service_token> }\nBody: { estadoFlujo: ELICITANDO | GI_FINAL_PENDIENTE }\n— Grafo 0 lo usa para señalizar ELICITANDO tras aprobación PO\n— Grafo 2 lo usa para señalizar GI_FINAL_PENDIENTE tras consolidar GI Final\n— El API rechaza con 401 si X-Service-Token no es válido\n— El API rechaza con 403 si el estado no es permitido para señalización interna"]
+    INT_EP["Router Internal\nPOST /internal/features/{fid}/estado\nBody: { estadoFlujo }"]
+    INT_AUTH["ServiceTokenDependency: valida X-Service-Token\n— rechaza si token no coincide con ENV var SERVICE_TOKEN"]
+    INT_VAL["FeatureService: validar estado permitido\n— solo ELICITANDO y GI_FINAL_PENDIENTE permitidos\n— rechaza otros estados con HTTP 403"]
+    INT_R["SQLAlchemy: SELECT feature WHERE id=fid\n— verifica estado previo es válido para la transición"]
+    INT_W["SQLAlchemy: UPDATE feature\nSET estadoFlujo=<nuevo_estado>, actualizadoEn=now\nWHERE id=fid"]
+    INT_DISP["Condicional: si estado=ELICITANDO\n→ BackgroundTaskRunner: lanzar Grafo 1\n   graph_1.ainvoke(payload={featureId}, config={thread_id})\nSi estado=GI_FINAL_PENDIENTE\n→ NO lanza grafo; espera HITL LT para revisión GI Final"]
+    INT_NOTE --> INT_EP --> INT_AUTH --> INT_VAL --> INT_R --> INT_W --> INT_DISP
   end

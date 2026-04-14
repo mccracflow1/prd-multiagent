@@ -4,11 +4,12 @@
 %% Workers corren en paralelo cada ronda; cada uno lee el contexto acumulado via MCP.
 %% Sub Critico evalua completitud tras cada ronda y bloquea cierre mientras haya items abiertos.
 %% Un unico tipo de interrupt en el loop: Sub Critico genera preguntas dirigidas → PO responde → grafo reanuda.
+%% Lanzamiento: FastAPI BackgroundTasks. Reanudacion tras HITL: LangGraph ainvoke(Command(resume=...)).
 flowchart TB
 
   subgraph DISPARO["Disparo"]
     ELIC["Feature en estado ELICITANDO\nGrafo 0 ya completo\nDIAGNOSTICO + COMPRENSION disponibles en MCP"]
-    CAMBIO["API detecta transicion de estado\ny dispara el Grafo 1 via cola de eventos"]
+    CAMBIO["API lanza Grafo 1 via BackgroundTasks\ncon thread_id = featureId\nLee contexto desde MCP"]
     ELIC --> CAMBIO
   end
 
@@ -42,7 +43,7 @@ flowchart TB
 
     PREG["Genera preguntas dirigidas\nSOLO a los items abiertos\nWorkers sin brechas no vuelven a correr"]
 
-    INT[["interrupt PO — tanda de preguntas\nGrafo escribe InterruptHITL { tipo: TANDA_PREGUNTAS, payload: {tandaId, preguntas} }\nMCP emite SSE interrupt_activo al portal\nPO responde via POST /features/{fid}/hitl/responder\nAPI marca interrupt RESPONDIDO y publica REANUDAR_GRAFO\nGrafo lee respuesta via MCP Tool InterruptHITL"]]
+    INT[["interrupt PO — tanda de preguntas\nGrafo escribe InterruptHITL { tipo: TANDA_PREGUNTAS, estado: ESPERANDO_RESPUESTA, payload: {tandaId, preguntas} }\nMCP emite SSE relayed por API backend al portal\nPO responde via POST /features/{fid}/hitl/responder\nAPI marca interrupt RESPONDIDO\nAPI reanuda grafo via ainvoke(Command(resume=...))\nGrafo lee respuesta via MCP Tool InterruptHITL"]]
 
     PERSIST["Persistir respuestas del PO\ny estado de sesion via MCP\nTool Sesion { TandaPreguntas, RespuestaHumano }"]
 
@@ -67,29 +68,29 @@ flowchart TB
     G[Gobierno\nACL, auditoria, versionado]
   end
 
-  subgraph API_S["API backend + Cola"]
-    API[REST dominio estados]
-    COLA["Cola de eventos\nCelery / Redis\nREANUDAR_GRAFO"]
+  subgraph API_S["API backend"]
+    API[REST dominio estados\nPOST /hitl/responder]
+    BG[FastAPI BackgroundTasks\nlanzar_grafo_1()\nreanudar_grafo()]
   end
 
   PG[(PostgreSQL)]
 
   CAMBIO -->|"PATCH estado a ELICITANDO ya hecho por Grafo 0"| API
   API --> PG
-  CAMBIO -.->|"dispara Grafo 1 con featureId"| LEE
+  CAMBIO -.->|"lanza Grafo 1 via BackgroundTasks"| LEE
 
   LEE --> TC
   PERSIST --> TSE
   PERSIST --> TINT
-  INT -.->|"lee / marca respondido"| TINT
+  INT -.->|"lee / marca RESPONDIDO / PROCESADO"| TINT
   GI_DRAFT --> TGI
 
-  INT -->|"PO responde — API publica REANUDAR_GRAFO"| COLA
-  COLA -.->|"REANUDAR_GRAFO"| ORQ
+  INT -->|"PO responde — API reanuda via BackgroundTasks"| BG
+  BG -.->|"ainvoke(Command(resume=...))"| ORQ
 
   TC & TGI & TSE & TINT --> G --> PG
 
-  PANT <-->|"SSE notifica tanda activa"| INT
+  PANT <-->|"SSE relay tanda activa"| INT
   RESP_PO -->|"POST /hitl/responder"| INT
   FIN --> APR
   APR -->|"PATCH ELICITACION_COMPLETADA + giArtefactoId"| API

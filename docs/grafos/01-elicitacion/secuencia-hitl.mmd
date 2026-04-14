@@ -1,14 +1,15 @@
-%% Secuencia: elicitacion funcional con PO HITL — Fase 0 (diagnostico) + Fase 1 (comprension) + 7 workers + Sub Critico
-%% Fase 0: el agente produce un diagnostico de la idea (vacios, supuestos, contradicciones); PO confirma o corrige.
-%% Fase 1: el agente presenta la comprension completa de la feature; PO aprueba antes de que empiece la elicitacion.
+%% Secuencia HITL: Grafo 1 — Elicitacion funcional (7 workers + Sub Critico)
+%% IMPORTANTE: Este es Grafo 1 (elicitacion). Fase 0/1 (diagnostico + comprension) son del Grafo 0.
+%% Precondicion: Grafo 0 ya completo; feature en estado ELICITANDO; DIAGNOSTICO + COMPRENSION disponibles en MCP.
 %% Workers corren en paralelo; Sub Critico evalua completitud y decide si continuar o cerrar.
-%% Canal HITL: el grafo escribe un InterruptHITL via MCP → SSE notifica al portal → PO responde via API → API envía REANUDAR_GRAFO al grafo.
+%% Canal HITL: el grafo escribe un InterruptHITL via MCP → SSE relayed por API → PO responde via API → API reanuda grafo via ainvoke.
+%% Lanzamiento: FastAPI BackgroundTasks. Reanudacion: LangGraph ainvoke(Command(resume=...)).
 sequenceDiagram
   autonumber
   actor PO as PO
   participant UI as Portal
   participant API as API backend
-  participant SSE as SSE / Cola eventos
+  participant BG as FastAPI BackgroundTasks
   participant ORQ as Orquestador Elicitacion
   participant WK as Workers IA (x7 paralelo)
   participant CRIT as Sub Critico
@@ -16,17 +17,12 @@ sequenceDiagram
   participant PG as PostgreSQL
 
   Note over WK: Funcional · UX · Datos · Impacto · Legal · PO · Contexto
+  Note over UI,PG: Precondicion: Grafo 0 ya completo; feature en estado ELICITANDO; DIAGNOSTICO+COMPRENSION en MCP
 
-  PO->>UI: Registra idea de feature (nombre + descripcion)
-  UI->>API: POST feature — crea feature en estado BORRADOR
-  API->>PG: INSERT feature (estadoFlujo=BORRADOR)
-  PO->>UI: Confirma feature creada — inicia diagnostico
-  UI->>API: PATCH estado a DIAGNOSTICANDO
-  API->>PG: UPDATE estadoFlujo=DIAGNOSTICANDO
-  API->>SSE: Encola evento INICIAR_DIAGNOSTICO con featureId + idea
-  SSE->>ORQ: Dispara Grafo 1 con payload idea inicial
+  API->>BG: add_task(lanzar_grafo_1, featureId, thread_id)
+  BG->>ORQ: ainvoke Grafo 1 con thread_id
 
-  Note over ORQ,MCP: ── FASE 0 — Diagnostico de idea ──
+  Note over ORQ,MCP: ── ELICITACION — Grafo 1 lee contexto y arranca loop ──
 
   ORQ->>MCP: Tool TOOL_SESION — leer idea (SE_DIAG payload)
   MCP->>PG: SELECT gobernado

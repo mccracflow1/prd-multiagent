@@ -186,15 +186,17 @@ flowchart TB
 
   subgraph BACKEND["API backend"]
     API[REST/GraphQL + ORM]
-    COLA_API["Cola de eventos (Celery/Redis)\nREANUDAR_GRAFO\nPATCH_ESTADO_INTERNO\ndisparo de grafos"]
+    BG_API["FastAPI BackgroundTasks\nlanzar_grafo()\nreanudar_grafo()"]
     HITL_ROUTER["Router HITL\nGET /hitl/activo\nPOST /hitl/responder"]
-    API --- COLA_API
+    INT_ROUTER["Router Internal\nPOST /internal/features/{fid}/estado\nX-Service-Token required"]
+    API --- BG_API
     API --- HITL_ROUTER
+    API --- INT_ROUTER
   end
 
   subgraph MCP_SRV["Servidor MCP — unica memoria agentes"]
     MCP_TOOLS["Tools: contexto proyecto\nGI borrador y GI final con NFRs\nADRs · sesion elicitacion (DIAGNOSTICO COMPRENSION)\nplan desarrollo · HU JSON con CriterioGherkin\nPRD Markdown · InterruptHITL"]
-    MCP_SSE["SSE endpoint\nEmite interrupt_activo al portal\ncuando un grafo escribe un InterruptHITL"]
+    MCP_SSE["SSE endpoint /mcp/sse/interrupts\nEmite eventos relayed por API backend\ncuando un grafo escribe un InterruptHITL"]
     MCP_GOB[Gobierno: ACL auditoria versionado]
     MCP_TOOLS --- MCP_SSE
     MCP_TOOLS --> MCP_GOB

@@ -1,13 +1,14 @@
 %% Secuencia: definicion de requerimientos tecnicos con LT HITL — 8 workers + Sub Critico
 %% Workers corren en paralelo; Sub Critico evalua completitud del GI y decide si continuar o consolidar.
-%% Canal HITL: el grafo escribe un InterruptHITL via MCP → SSE notifica al portal → LT responde via API → API envia REANUDAR_GRAFO.
-%% GI_FINAL_PENDIENTE: el grafo lo senaliza via cola de eventos (Celery/Redis) con service token — no via HTTP directo.
+%% Canal HITL: el grafo escribe un InterruptHITL via MCP → SSE relayed por API → LT responde via API → API reanuda grafo via ainvoke.
+%% GI_FINAL_PENDIENTE: el grafo lo senaliza via HTTP POST /internal/features/{fid}/estado con service token.
+%% Lanzamiento: FastAPI BackgroundTasks. Reanudacion: LangGraph ainvoke(Command(resume=...)).
 sequenceDiagram
   autonumber
   actor LT as LT humano
   participant UI as Portal
   participant API as API backend
-  participant SSE as SSE / Cola eventos
+  participant BG as FastAPI BackgroundTasks
   participant ORQ as Orquestador Def Tecnica
   participant WK as Workers IA (x8 paralelo)
   participant CRIT as Sub Critico
@@ -22,8 +23,8 @@ sequenceDiagram
   LT->>UI: Inicia definicion tecnica
   UI->>API: PATCH estado a DEFINIENDO_REQ_TECNICOS
   API->>PG: UPDATE estado
-  API->>SSE: Encola evento INICIAR_GRAFO_2 con featureId
-  SSE->>ORQ: Dispara Grafo 2
+  API->>BG: add_task(lanzar_grafo_2, featureId, thread_id)
+  BG->>ORQ: ainvoke Grafo 2 con thread_id
 
   ORQ->>MCP: Tool TOOL_GI — leer GI borrador
   MCP->>PG: SELECT gobernado
@@ -80,16 +81,15 @@ sequenceDiagram
   ORQ->>MCP: Tool TOOL_GI — persistir ComponenteTecnico[], ADR[]
   MCP->>PG: INSERT gobernado
 
-  Note over ORQ,SSE: Grafo senaliza GI_FINAL_PENDIENTE via cola interna (service token)\nno via HTTP directo — API Backend actualiza el estado al recibir el evento
+  Note over ORQ,API: Grafo senaliza GI_FINAL_PENDIENTE via HTTP POST /internal/ (service token)\nNO via usuario JWT — API Backend actualiza el estado directamente
 
-  ORQ->>SSE: Encola evento interno GI_FINAL_PENDIENTE\n(featureId, service token)
-  SSE->>API: Entrega evento GI_FINAL_PENDIENTE
+  ORQ->>API: HTTP POST /internal/features/{fid}/estado\nHeader: X-Service-Token\nBody: { estadoFlujo: GI_FINAL_PENDIENTE }
   API->>PG: UPDATE estadoFlujo=GI_FINAL_PENDIENTE
 
-  ORQ->>MCP: Tool TOOL_INTERRUPT — escribir InterruptHITL\n(tipo REVISION_GI_FINAL, grafo GRAFO_2,\nestado PENDIENTE, payload GI final con NFRs)
-  MCP->>PG: INSERT InterruptHITL
-  MCP->>SSE: Emite evento SSE interrupt_activo al portal
-  SSE->>UI: Notifica interrupt activo (revision GI final)
+  ORQ->>MCP: Tool TOOL_INTERRUPT — escribir InterruptHITL\n(tipo REVISION_GI_FINAL, grafo GRAFO_2,\nestado ESPERANDO_RESPUESTA, payload GI final con NFRs)
+  MCP->>PG: INSERT InterruptHITL (estado pausado en checkpointer)
+  MCP->>API: SSE /mcp/sse/interrupts
+  API->>UI: SSE relay /features/{fid}/hitl/stream
   UI->>LT: Muestra GI consolidada (incluye seccion NFRs con valores numericos)
 
   alt LT solicita ajustes
@@ -97,8 +97,8 @@ sequenceDiagram
     UI->>API: POST /features/{fid}/hitl/responder (ajustes con comentarios)
     API->>MCP: Tool TOOL_INTERRUPT — marcar InterruptHITL respondido
     MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
-    API->>SSE: Encola REANUDAR_GRAFO con ajustes
-    SSE->>ORQ: Reanuda Grafo 2 con ajustes del LT
+    API->>BG: add_task(reanudar_grafo_2, thread_id, interruptId, ajustes)
+    BG->>ORQ: ainvoke(Command(resume=ajustes), config={thread_id})
     Note over ORQ,WK: Vuelve a ronda con workers relevantes
   else LT conforme
     LT->>UI: Aprueba GI final con NFRs validados

@@ -1,16 +1,17 @@
 %% Dos canales hacia la misma BD: API para UI vs MCP para agentes.
 %% Canal aplicacion: Portal -> API Backend -> PostgreSQL (CRUD, transiciones de estado).
 %% Canal agente: LangGraph -> MCP Server -> PostgreSQL (memoria gobernada, artefactos).
-%% Interrupts HITL: MCP emite SSE al portal; portal llama POST /hitl/responder al API;
-%%   API marca InterruptHITL RESPONDIDO en MCP y publica REANUDAR_GRAFO en cola.
-%% Transiciones internas de grafo (sin actor humano): Grafo usa cola interna con service token
-%%   para senalizar PATCH ELICITANDO (Grafo 0) y PATCH GI_FINAL_PENDIENTE (Grafo 2).
+%% Interrupts HITL: MCP emite SSE relayed por API backend; portal llama POST /hitl/responder al API;
+%%   API marca InterruptHITL RESPONDIDO en MCP y reanuda el grafo via LangGraph ainvoke(Command(resume=...)).
+%% Transiciones internas de grafo (sin actor humano): Grafo usa HTTP POST /internal/features/{fid}/estado
+%%   con service token para senalizar PATCH ELICITANDO (Grafo 0) y PATCH GI_FINAL_PENDIENTE (Grafo 2).
+%% Lanzamiento de grafos: API backend usa FastAPI BackgroundTasks; estado de pausa en LangGraph PostgreSQL checkpointer.
 sequenceDiagram
   autonumber
   actor USR as PO o LT
   participant UI as Portal
   participant API as API backend
-  participant COLA as Cola (Celery/Redis)
+  participant BG as FastAPI BackgroundTasks
   participant AG as LangGraph y subagentes
   participant MCP as MCP Server
   participant PG as PostgreSQL
@@ -25,8 +26,8 @@ sequenceDiagram
     USR->>UI: Cambia estado (ej. DIAGNOSTICANDO)
     UI->>API: PATCH /features/{fid}/estado
     API->>PG: UPDATE estadoFlujoFeature
-    API->>COLA: publica disparo-grafo { featureId, estado }
-    COLA-->>AG: evento de disparo — inicia grafo
+    API->>BG: add_task(lanzar_grafo, featureId, estado)
+    BG->>AG: ainvoke grafo con thread_id — inicia grafo
   end
 
   rect rgb(240, 255, 240)
@@ -37,28 +38,33 @@ sequenceDiagram
     MCP-->>AG: Resultado tool
     AG->>MCP: Tool guardar artefacto (SE_DIAG, SE_COMP, GI borrador, HU, etc.)
     MCP->>PG: INSERT UPDATE gobernado (ACL + auditoria + version)
+    Note over AG,PG: LangGraph guarda estado de pausa en PG checkpointer nativo
   end
 
   rect rgb(255, 245, 220)
-    Note over AG,USR: Interrupt HITL: MCP notifica via SSE — actor responde via API
-    AG->>MCP: Tool InterruptHITL POST { tipo, estado: PENDIENTE, payload }
-    MCP-->>UI: SSE interrupt_activo { tipo, payload }
+    Note over AG,USR: Interrupt HITL: MCP emite SSE relayed por API — actor responde via API
+    AG->>MCP: Tool InterruptHITL POST { tipo, estado: ESPERANDO_RESPUESTA, payload }
+    MCP->>PG: INSERT InterruptHITL (estado pausado en checkpointer)
+    MCP-->>API: SSE /mcp/sse/interrupts { interruptId, tipo, payload }
+    API-->>UI: SSE relay /features/{fid}/hitl/stream
     UI-->>USR: muestra pantalla de interrupcion (S2 / S3 / S5 / S8 / S10)
     USR->>UI: envia respuesta al interrupt
     UI->>API: POST /features/{fid}/hitl/responder { interruptId, respuesta }
     API->>MCP: Tool InterruptHITL PUT { estado: RESPONDIDO, respuesta }
     MCP->>PG: UPDATE InterruptHITL
-    API->>COLA: publica REANUDAR_GRAFO { interruptId }
-    COLA-->>AG: grafo reanuda desde interrupt
+    API->>BG: add_task(reanudar_grafo, thread_id, interruptId, respuesta)
+    BG->>AG: ainvoke(Command(resume={interruptId: respuesta}), config={thread_id})
+    AG->>MCP: Tool InterruptHITL PUT { estado: PROCESADO }
   end
 
   rect rgb(255, 235, 235)
     Note over AG,API: Transicion interna de grafo (sin actor humano)
     Note over AG,API: Ej: Grafo 0 senaliza ELICITANDO
     Note over AG,API: Grafo 2 senaliza GI_FINAL_PENDIENTE
-    AG->>COLA: publica PATCH_ESTADO_INTERNO { featureId, estado, serviceToken }
-    COLA->>API: consume mensaje y ejecuta PATCH
+    AG->>API: HTTP POST /internal/features/{fid}/estado (Header: X-Service-Token)
     API->>PG: UPDATE estadoFlujoFeature
+    API-->>AG: 200 OK
+    Note over AG: Continua ejecucion tras senalizacion exitosa
   end
 
   Note over UI,AG: Front no invoca MCP. Agente no usa API ni SQL directo. Misma BD, dos contratos.

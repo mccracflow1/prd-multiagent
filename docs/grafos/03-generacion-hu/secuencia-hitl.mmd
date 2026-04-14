@@ -1,12 +1,13 @@
 %% Secuencia: generacion de HU con PO HITL — Sub Planificador + 7 workers + Sub Critico
 %% Dos puntos de interrupcion: (1) aprobacion del plan, (2) revision iterativa de HU en JSON.
-%% Canal HITL: el grafo escribe un InterruptHITL via MCP → SSE notifica al portal → PO responde via API → API envia REANUDAR_GRAFO.
+%% Canal HITL: el grafo escribe un InterruptHITL via MCP → SSE relayed por API → PO responde via API → API reanuda grafo via ainvoke.
+%% Lanzamiento: FastAPI BackgroundTasks. Reanudacion: LangGraph ainvoke(Command(resume=...)).
 sequenceDiagram
   autonumber
   actor PO as PO
   participant UI as Portal
   participant API as API backend
-  participant SSE as SSE / Cola eventos
+  participant BG as FastAPI BackgroundTasks
   participant ORQ as Orquestador Generacion HU
   participant PLAN as Sub Planificador
   participant WK as Workers IA (x7 paralelo)
@@ -22,8 +23,8 @@ sequenceDiagram
   PO->>UI: Pulsa boton Generar Historias de Usuario
   UI->>API: PATCH estado a GENERANDO_HU
   API->>PG: UPDATE estado
-  API->>SSE: Encola evento INICIAR_GRAFO_3 con featureId
-  SSE->>ORQ: Dispara Grafo 3
+  API->>BG: add_task(lanzar_grafo_3, featureId, thread_id)
+  BG->>ORQ: ainvoke Grafo 3 con thread_id
 
   ORQ->>MCP: Tool TOOL_GI — leer GI final (componentes, ADRs, ACs)
   MCP->>PG: SELECT gobernado

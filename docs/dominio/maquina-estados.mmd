@@ -11,7 +11,7 @@ stateDiagram-v2
     ComprensionPresentada --> ComprensionAprobada: Orquestador presenta comprension completa — objetivo, valor, alcance
   }
 
-  Diagnosticando --> Elicitando: Grafo 0 señaliza via cola interna (no PO manual)
+  Diagnosticando --> Elicitando: Grafo 0 señaliza via HTTP POST /internal/ con service token (no PO manual)
 
   state Elicitando {
     [*] --> RondaElic
@@ -113,10 +113,10 @@ stateDiagram-v2
     Salida por HU: APROBADA a CON_PRD.
   end note
 
-  note left of GIBorrador : Contenido funcional listo para capa tecnica
-  note left of ReqTecnicosAprobados : GI FINAL persistida por MCP
-  note left of HUAprobadas : HU en JSON listas para generacion de PRDs
-  note left of ListaParaDesarrollo : Todos los PRDs aprobados y guardados en MCP
+  note left of GIBorrador : GI Borrador persistido por MCP (Grafo 1)
+  note left of ReqTecnicosAprobados : GI FINAL persistida por MCP (Grafo 2) — API solo lee
+  note left of HUAprobadas : HU persistidas por MCP (Grafo 3) — API solo lee
+  note left of ListaParaDesarrollo : Todos los PRDs persistidos por MCP (Grafo 4) — API solo lee
 
   note right of GIFinalPendiente
     DSR — Definition of Spec Ready (hito bloqueante).

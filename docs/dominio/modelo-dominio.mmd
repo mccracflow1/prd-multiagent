@@ -83,8 +83,9 @@ classDiagram
 
   class EstadoInterruptHITL {
     <<enumeration>>
-    PENDIENTE
+    ESPERANDO_RESPUESTA
     RESPONDIDO
+    PROCESADO
   }
 
   %% ─────────────────────────────────────────
@@ -134,7 +135,15 @@ classDiagram
     +UUID featureId
     +string nombre
     +text responsabilidad
-    +string[] tecnologias
+    +timestamp creadoEn
+  }
+
+  class Tecnologia {
+    +UUID id
+    +UUID componenteTecnicoId
+    +string nombre
+    +string version
+    +text justificacion
     +timestamp creadoEn
   }
 
@@ -200,8 +209,8 @@ classDiagram
 
   class TipoArtefacto {
     <<enumeration>>
-    DIAGNOSTICO
-    COMPRENSION
+    SE_DIAG
+    SE_COMP
     GI_BORRADOR
     GI_FINAL
     SESION_ELICITACION
@@ -258,6 +267,7 @@ classDiagram
   class EstadoHU {
     <<enumeration>>
     BORRADOR
+    PENDIENTE_REVISION
     EN_REVISION
     APROBADA
     EN_ITERACION
@@ -315,6 +325,7 @@ classDiagram
 
   %% Canal agente — artefactos técnicos
   Feature "1" *-- "*" ComponenteTecnico : define
+  ComponenteTecnico "1" *-- "*" Tecnologia : utiliza
   Feature "1" *-- "*" ADR : documenta
   ADR "1" *-- "2..*" AlternativaADR : alternativas
   ADR --> EstadoADR : estado
@@ -337,3 +348,5 @@ classDiagram
   PRD --> EstadoPRD : estado
   PRD --> EstadoFeedback : estadoFeedback
   PRD "*" ..> "*" HistoriaUsuario : cubre (via prd_historia)
+
+  note for HistoriaUsuario "OWNERSHIP HÍBRIDO:\nContenido (titulo, descripcion, criteriosAceptacion): MCP (Grafo 3)\nEstado de revision (estado, comentarioPO): API (PO marca APROBADA/EN_ITERACION)\nTransicion CON_PRD: MCP (Grafo 4 tras aprobacion de PRD)\nGrafo 3 lee estado via MCP para saber que HUs re-generar"

@@ -31,11 +31,11 @@ These skills are active globally and provide specialized context for this projec
 |---|---|
 | Portal (frontend) | Angular |
 | API Backend | FastAPI (Python) |
-| Agent graphs | LangGraph (Python) |
+| Agent graphs | LangGraph (Python) with PostgreSQL checkpointer |
 | Agent framework | LangChain (Python) |
 | Agent memory layer | MCP Server (Python) |
 | Database | PostgreSQL (via SQLAlchemy) |
-| Real-time transport | WebSocket or SSE |
+| Real-time transport | SSE (relay via API Backend) |
 | Styling | CSS (architecture + responsive) |
 
 ---
@@ -51,7 +51,8 @@ These skills are active globally and provide specialized context for this projec
 
 - **Agents never call the API or query SQL directly.** All agent persistence goes through governed MCP tools.
 - **The frontend never calls MCP.** State transitions are always a `PATCH` to the API backend.
-- State transitions in the API fire the corresponding LangGraph graph directly as a background task.
+- Graphs are launched as FastAPI BackgroundTasks by the API. Graph resumption after HITL is via LangGraph `ainvoke` with `Command(resume=...)` and `thread_id`.
+- Internal state transitions (Grafo 0 → ELICITANDO, Grafo 2 → GI_FINAL_PENDIENTE) are signaled via HTTP POST to `/internal/features/{fid}/estado` with service token.
 
 ---
 
@@ -234,8 +235,7 @@ See `docs/dominio/modelo-dominio.mmd` for the full model. Key relationships:
 Proyecto (1) → (*) Feature
 Feature → EstadoFlujoFeature (enum)
 Feature (1) → (*) SesionElicitacion → (*) TandaPreguntas → (0..1) RespuestaHumano
-Feature (1) → (*) ComponenteTecnico
-Feature (1) → (*) Tecnologia
+Feature (1) → (*) ComponenteTecnico → (*) Tecnologia
 Feature (1) → (*) ADR
 Feature (1) → (*) NFR                           ← added
 Feature (1) → (0..1) PlanDesarrollo → (*) HistoriaUsuario → (*) CriterioGherkin   ← added
@@ -266,12 +266,12 @@ Single agent memory layer. Must provide governed tools for:
 - Read/write plan de desarrollo and HU JSON — HU payload includes `criteriosAceptacion: CriterioGherkin[]`
 - Read/write PRD Markdown and version history
 - Read/write session context and `ArtefactoMemoriaAgente`
-- Read/write diagnosis and feature comprehension artefacts (Grafo 0 — `DIAGNOSTICO`, `COMPRENSION`)
+- Read/write diagnosis and feature comprehension artefacts (Grafo 0 — `SE_DIAG`, `SE_COMP`)
 - Read/write HITL interrupts (`InterruptHITL`) — emits SSE to portal on each new pending interrupt
 - ACL, auditing, and versioning on all writes
 
 **Gobierno ACL matrix** — each graph type can only write specific `tipoArtefacto` values:
-- Grafo 0: `DIAGNOSTICO`, `COMPRENSION`, `InterruptHITL` (tipos: `DIAGNOSTICO_REVISION`, `COMPRENSION_REVISION`)
+- Grafo 0: `SE_DIAG`, `SE_COMP`, `InterruptHITL` (tipos: `DIAGNOSTICO_REVISION`, `COMPRENSION_REVISION`)
 - Grafo 1: `GI_BORRADOR`, `SESION_ELICITACION`, `InterruptHITL` (tipo: `TANDA_PREGUNTAS`)
 - Grafo 2: `GI_FINAL`, `COMPONENTE_TECNICO`, `ADR`, `NFR`, `InterruptHITL`
 - Grafo 3: `PLAN_DESARROLLO`, `HISTORIA_USUARIO` (with `criteriosAceptacion`), `InterruptHITL`
@@ -281,12 +281,13 @@ Single agent memory layer. Must provide governed tools for:
 
 ## Real-time transport
 
-Portal ↔ LangGraph graphs communicate via **WebSocket or SSE** — not plain HTTP polling.
+Portal ↔ LangGraph graphs communicate via **SSE relay through API Backend** — not plain HTTP polling.
 
-- MCP Server emits SSE `interrupt_activo` to the portal when a graph writes a pending `InterruptHITL`.
+- MCP Server emits SSE events when a graph writes a pending `InterruptHITL`.
+- API Backend relays SSE events to Portal via `/features/{fid}/hitl/stream` endpoint.
 - Portal calls `POST /features/{fid}/hitl/responder` on the API backend when the actor responds.
-- API marks the interrupt `RESPONDIDO` in MCP and publishes `REANUDAR_GRAFO` on the Celery/Redis queue.
-- Graphs signal internal state transitions (no human actor) via the same queue with a service token.
+- API Backend resumes the paused graph via LangGraph `ainvoke(Command(resume=...))` with the stored `thread_id`.
+- Graphs signal internal state transitions (no human actor) via HTTP POST to `/internal/features/{fid}/estado` with service token.
 
 ---
 

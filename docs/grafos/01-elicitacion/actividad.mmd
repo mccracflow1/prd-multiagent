@@ -3,7 +3,7 @@ flowchart TD
 %% Entrada: feature en estado ELICITANDO; DIAGNOSTICO y COMPRENSION ya disponibles en MCP (producidos por Grafo 0).
 %% El loop arranca directamente con los 7 workers — Fase 0/1 (diagnostico y comprension) pertenecen al Grafo 0.
   START([Feature en estado ELICITANDO\nGrafo 0 ya completo\nDIAGNOSTICO + COMPRENSION en MCP])
-  TRIGGER[API dispara Grafo 1 via cola de eventos]
+  TRIGGER[API lanza Grafo 1 via BackgroundTasks\ncon thread_id=featureId]
 
   LEE_CTX[Orquestador lee contexto via MCP:\nDIAGNOSTICO + COMPRENSION del Grafo 0\ny sesiones previas si las hay]
 

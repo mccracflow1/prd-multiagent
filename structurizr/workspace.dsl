@@ -1,4 +1,4 @@
-workspace "botsquad-studio" "Plataforma de agentes IA con cinco grafos LangGraph para la especificacion completa de features: diagnostico y comprension de idea (Grafo 0), elicitacion funcional (Grafo 1), definicion tecnica (Grafo 2), generacion de HU (Grafo 3) y generacion de PRD (Grafo 4). Memoria de agentes gobernada via MCP. Interrupts HITL via SSE; reanudacion de grafos via cola Celery/Redis." {
+workspace "botsquad-studio" "Plataforma de agentes IA con cinco grafos LangGraph para la especificacion completa de features: diagnostico y comprension de idea (Grafo 0), elicitacion funcional (Grafo 1), definicion tecnica (Grafo 2), generacion de HU (Grafo 3) y generacion de PRD (Grafo 4). Memoria de agentes gobernada via MCP. Interrupts HITL via SSE; reanudacion de grafos via LangGraph ainvoke con Command(resume=...) y thread_id." {
 
   model {
 
@@ -35,26 +35,26 @@ workspace "botsquad-studio" "Plataforma de agentes IA con cinco grafos LangGraph
         ui_auth_svc  = component "AuthService + JWT Interceptor" "Autenticacion, sesion de usuario, adjunta JWT en cada peticion HTTP." "Angular Service"
       }
 
-      api = container "API backend" "Dominio: proyectos, features, GI, estados de flujo, HU, PRD. Detecta transiciones de estado y dispara el grafo correspondiente via cola. Recibe respuestas HITL del portal y publica REANUDAR_GRAFO. Canal de aplicacion hacia PostgreSQL." "FastAPI + SQLAlchemy + Celery/Redis" {
+      api = container "API backend" "Dominio: proyectos, features, GI, estados de flujo, HU, PRD. Detecta transiciones de estado y dispara el grafo correspondiente via BackgroundTasks. Recibe respuestas HITL del portal y reanuda grafos via LangGraph ainvoke. Canal de aplicacion hacia PostgreSQL." "FastAPI + SQLAlchemy" {
         tags "Backend"
 
         api_router_feat = component "Router Features"        "PATCH /features/{fid}/estado para todas las transiciones de EstadoFlujoFeature. GET/POST de proyectos y features. Valida transicion de estado previa y delega a FeatureService." "FastAPI Router"
         api_router_hu   = component "Router HU"              "GET /features/{fid}/historias y PATCH /historias/{hid} con { estado, comentarioPO }. PO usa este router para marcar HU como APROBADA o EN_ITERACION durante Grafo 3." "FastAPI Router"
         api_router_prd  = component "Router PRD"             "GET /features/{fid}/historias?estado=APROBADA para seleccion de batch. POST /features/{fid}/prds/generar con huIds. PATCH /prds/{prid}/estado para aprobar PRD y transicionar HUs a CON_PRD." "FastAPI Router"
-        api_router_hitl = component "Router HITL"            "GET /features/{fid}/hitl/activo — portal lee el interrupt pendiente para mostrarlo al actor. POST /features/{fid}/hitl/responder — actor envia respuesta; API marca el InterruptHITL como RESPONDIDO en MCP y publica REANUDAR_GRAFO en la cola." "FastAPI Router"
+        api_router_hitl = component "Router HITL"            "GET /features/{fid}/hitl/activo — portal lee el interrupt pendiente para mostrarlo al actor. POST /features/{fid}/hitl/responder — actor envia respuesta; API marca el InterruptHITL como RESPONDIDO en MCP y reanuda grafo via LangGraph ainvoke con Command(resume=...) y thread_id." "FastAPI Router"
+        api_router_int  = component "Router Internal"       "POST /internal/features/{fid}/estado con X-Service-Token header — solo para grafos. Usado por Grafo 0 para PATCH ELICITANDO y Grafo 2 para PATCH GI_FINAL_PENDIENTE sin actor humano." "FastAPI Router (service token only)"
         api_svc_feat    = component "FeatureService"         "Orquesta todas las transiciones de EstadoFlujoFeature. En ELICITANDO: INSERT SesionElicitacion. En ELICITACION_COMPLETADA: cierra sesion y auto-avanza a GI_BORRADOR si giArtefactoId presente. En LISTA_PARA_DESARROLLO: valida que todas las HU tienen estado CON_PRD antes de permitir la transicion." "FastAPI Service"
-        api_dispatcher  = component "GrafoDispatcher"        "Publica eventos a la cola Celery/Redis para disparar o reanudar grafos. DIAGNOSTICANDO → dispara Grafo 0. ELICITANDO → dispara Grafo 1. DEFINIENDO_REQ_TECNICOS → dispara Grafo 2. GENERANDO_HU → dispara Grafo 3. Grafo 4 se invoca directamente desde POST /prds/generar. HITL respondido → publica REANUDAR_GRAFO con interruptId." "Background Task / Celery"
-        api_cola        = component "Cola de eventos"        "Celery + Redis. Colas: disparo-grafos (inicia Grafo 0/1/2/3), reanudar-grafo (reanuda grafo tras HITL respondido), patch-estado-interno (usado por Grafo 0 para PATCH ELICITANDO y Grafo 2 para PATCH GI_FINAL_PENDIENTE sin actor humano)." "Celery Worker"
+        api_dispatcher  = component "BackgroundTaskRunner"   "Lanza grafos LangGraph como tareas asincronas via FastAPI BackgroundTasks. DIAGNOSTICANDO → lanza Grafo 0. ELICITANDO → lanza Grafo 1. DEFINIENDO_REQ_TECNICOS → lanza Grafo 2. GENERANDO_HU → lanza Grafo 3. Grafo 4 se invoca desde POST /prds/generar. HITL respondido → reanuda grafo pausado via LangGraph ainvoke(Command(resume=...), config={thread_id})." "FastAPI BackgroundTasks + LangGraph"
         api_repo        = component "SQLAlchemyRepository"   "Ejecuta todas las operaciones SQL del canal aplicacion: INSERT/UPDATE Feature, SesionElicitacion. SELECT de artefactos escritos por MCP (ComponenteTecnico, Tecnologia, ADR, HistoriaUsuario, PlanDesarrollo, PRD) para servirlos al portal. NUNCA escribe artefactos de agente." "SQLAlchemy Repository"
-        api_auth        = component "AuthDependency"          "Dependencia FastAPI: valida JWT, extrae rol (PO / LT / BPA). Restringe transiciones segun rol: ELICITANDO y HU_APROBADAS solo PO; DEFINIENDO_REQ_TECNICOS, REQ_TECNICOS_APROBADOS y LISTA_PARA_DESARROLLO solo LT." "FastAPI Dependency"
+        api_auth        = component "AuthDependency"          "Dependencia FastAPI: valida JWT, extrae rol (PO / LT / BPA). Restringe transiciones segun rol: ELICITANDO y HU_APROBADAS solo PO; DEFINIENDO_REQ_TECNICOS, REQ_TECNICOS_APROBADOS y LISTA_PARA_DESARROLLO solo LT. Router Internal valida X-Service-Token en lugar de JWT." "FastAPI Dependency"
       }
 
       // ── Grafo 0 — Diagnostico y Comprension ─────────────────────────────
 
-      grafo0 = container "Grafo 0 — Diagnostico y Comprension" "Estado: DIAGNOSTICANDO. Actor unico: Orquestador sin workers paralelos. HITL con PO en dos interrupts via SSE: confirmacion de diagnostico y aprobacion de comprension. Produce SE_DIAG y SE_COMP en MCP. Al completar, senaliza PATCH ELICITANDO via cola interna." "LangGraph + LLM" {
+      grafo0 = container "Grafo 0 — Diagnostico y Comprension" "Estado: DIAGNOSTICANDO. Actor unico: Orquestador sin workers paralelos. HITL con PO en dos interrupts via SSE: confirmacion de diagnostico y aprobacion de comprension. Produce SE_DIAG y SE_COMP en MCP. Al completar, senaliza PATCH ELICITANDO via HTTP POST /internal/ con service token." "LangGraph + LLM + PostgreSQL checkpointer" {
         tags "LangGraph"
 
-        g0_orq = component "Orquestador Grafo 0" "Actor unico del grafo. Lee idea (titulo + descripcion) via MCP Tool Contexto. Fase 0: analiza vacios, supuestos y contradicciones; escribe SE_DIAG. Interrupt PO (SSE). Fase 1: elabora comprension completa (que se construye, objetivo, valor, alcance, dependencias); escribe SE_COMP. Interrupt PO (SSE). Al aprobar: senaliza PATCH ELICITANDO via cola interna con service token." "LangGraph node"
+        g0_orq = component "Orquestador Grafo 0" "Actor unico del grafo. Lee idea (titulo + descripcion) via MCP Tool Contexto. Fase 0: analiza vacios, supuestos y contradicciones; escribe SE_DIAG. Interrupt PO (SSE). Fase 1: elabora comprension completa (que se construye, objetivo, valor, alcance, dependencias); escribe SE_COMP. Interrupt PO (SSE). Al aprobar: senaliza PATCH ELICITANDO via HTTP POST directo a /internal/ con service token." "LangGraph node"
       }
 
       // ── Grafo 1 — Elicitacion ───────────────────────────────────────────
@@ -75,10 +75,10 @@ workspace "botsquad-studio" "Plataforma de agentes IA con cinco grafos LangGraph
 
       // ── Grafo 2 — Definicion Tecnica ────────────────────────────────────
 
-      grafo2 = container "Grafo 2 — Definicion Tecnica" "Estado: DEFINIENDO_REQ_TECNICOS. Desde GI borrador via MCP. 8 workers en paralelo mas Sub Critico. HITL con LT (rondas + revision GI final). Sub Arquitecto genera NFRs con valores numericos. Transicion GI_FINAL_PENDIENTE disparada por el grafo via cola (no por humano). Produce GI final, ComponenteTecnico, NFR y ADR en MCP." "LangGraph + LLM" {
+      grafo2 = container "Grafo 2 — Definicion Tecnica" "Estado: DEFINIENDO_REQ_TECNICOS. Desde GI borrador via MCP. 8 workers en paralelo mas Sub Critico. HITL con LT (rondas + revision GI final). Sub Arquitecto genera NFRs con valores numericos. Transicion GI_FINAL_PENDIENTE disparada por el grafo via HTTP POST /internal/ con service token (no por humano). Produce GI final, ComponenteTecnico, NFR y ADR en MCP." "LangGraph + LLM + PostgreSQL checkpointer" {
         tags "LangGraph"
 
-        g2_orq  = component "Orquestador"       "Coordina analisis tecnico, sintesis, consolida GI Final con NFRs numericos, componentes y ADRs. Gestiona interrupts del LT. Senaliza GI_FINAL_PENDIENTE via cola interna con service token." "LangGraph node"
+        g2_orq  = component "Orquestador"       "Coordina analisis tecnico, sintesis, consolida GI Final con NFRs numericos, componentes y ADRs. Gestiona interrupts del LT. Senaliza GI_FINAL_PENDIENTE via HTTP POST directo a /internal/ con service token." "LangGraph node"
         g2_arq  = component "Sub Arquitecto"    "Componentes del sistema, patrones de diseno, tecnologias, ADRs con tradeoffs explicitos (minimo 2 alternativas). NFRs con valores numericos: p95 latencia, uptime %, TPS, umbrales de seguridad." "LLM worker"
         g2_fun  = component "Sub Funcional"     "Verifica que el diseno no contradiga reglas de negocio. Valida cobertura de todos los ACs." "LLM worker"
         g2_dat  = component "Sub Datos"         "Cambios de esquema, migraciones, compatibilidad, indices y patrones de consulta." "LLM worker"
@@ -132,11 +132,11 @@ workspace "botsquad-studio" "Plataforma de agentes IA con cinco grafos LangGraph
 
         mcp_tool_gi      = component "Tool GI"                 "Grafo 1 escribe GI_BORRADOR al cierre de elicitacion. Grafo 2 lee GI_BORRADOR y escribe GI_FINAL (payload incluye nfrs[]). Grafos 3 y 4 solo leen GI_FINAL." "MCP Tool"
         mcp_tool_sesion  = component "Tool Sesion"             "Grafo 0 escribe SE_DIAG (Fase 0) y SE_COMP (Fase 1) — unico propietario de estos tipos. Grafo 1 escribe TandaPreguntas y RespuestaHumano por ronda. GET contexto acumulado al inicio de cada ronda para todos los workers." "MCP Tool"
-        mcp_tool_int     = component "Tool InterruptHITL"      "Todos los grafos. POST InterruptHITL { tipo, estado: PENDIENTE, payload }. GET interrupt pendiente (usado por Router HITL del API). PUT marcar RESPONDIDO + payload respuesta. MCP emite SSE interrupt_activo al portal tras cada POST con estado PENDIENTE." "MCP Tool"
+        mcp_tool_int     = component "Tool InterruptHITL"      "Todos los grafos. POST InterruptHITL { tipo, estado: ESPERANDO_RESPUESTA, payload }. GET interrupt pendiente (usado por Router HITL del API). PUT marcar RESPONDIDO + payload respuesta. MCP emite SSE interrupt_activo al portal tras cada POST con estado ESPERANDO_RESPUESTA." "MCP Tool"
         mcp_tool_plan_hu = component "Tool Plan y HU"          "Grafo 3: Sub Planificador POST PlanDesarrollo; workers POST HistoriaUsuario[] con criteriosAceptacion: CriterioGherkin[]; Sub Critico GET todas las HU para validar cobertura. Grafo 4: Sub Consistencia GET todas las HU; Grafo 4 PUT estado=CON_PRD en HUs cubiertas por el PRD aprobado." "MCP Tool"
         mcp_tool_prd     = component "Tool PRD"                "Solo Grafo 4. Sub Consistencia GET PRDs existentes para mapa de conflictos. Sub Redactor POST nuevo PRD (EN_REVISION_LT). Revision puntual: PUT secciones revisadas. Tras aprobacion LT: PUT estado=APROBADO." "MCP Tool"
         mcp_tool_ctx     = component "Tool Contexto"           "Todos los grafos. UPSERT ArtefactoMemoriaAgente CONTEXTO_SESION por ronda. Workers GET contexto acumulado total al inicio de cada ronda. Grafo 2: workers GET ArtefactoMemoriaAgente tipo ADR y COMPONENTE_TECNICO para no contradecir decisiones del Sub Arquitecto." "MCP Tool"
-        mcp_sse          = component "SSE endpoint"            "Emite evento interrupt_activo al portal cuando Tool InterruptHITL recibe un POST con estado PENDIENTE. El portal identifica al actor (PO o LT) por el tipo de interrupt y muestra la pantalla correspondiente." "SSE"
+        mcp_sse          = component "SSE endpoint"            "Emite evento interrupt_activo al portal cuando Tool InterruptHITL recibe un POST con estado ESPERANDO_RESPUESTA. El portal identifica al actor (PO o LT) por el tipo de interrupt y muestra la pantalla correspondiente. API Backend relay este SSE al portal via /features/{fid}/hitl/stream." "SSE"
         mcp_gobierno     = component "Gobierno"                "Toda escritura: verifica ACL (grafo emisor con permiso para ese tipoArtefacto en esa fase), INSERT en tabla auditoria, asigna version=N+1, rechaza si estadoFlujo del feature no es compatible. Lecturas sensibles (GI_FINAL, PRD): verifica ACL e INSERT en auditoria." "Governance Layer"
         mcp_repo         = component "MCPRepository"           "Unico punto de acceso a PostgreSQL en el canal agente. Expone operaciones tipadas por entidad: ArtefactoMemoriaAgente, SesionElicitacion, TandaPreguntas, RespuestaHumano, InterruptHITL, PlanDesarrollo, HistoriaUsuario, CriterioGherkin, PRD. Solo accesible via Gobierno." "Repository"
       }
@@ -162,27 +162,34 @@ workspace "botsquad-studio" "Plataforma de agentes IA con cinco grafos LangGraph
     ui  -> api "JSON / HTTPS — consultas, edicion, transiciones de estado"
     api -> pg  "CRUD dominio + transiciones de estado" "ORM / SQL"
 
-    // HITL: Portal recibe SSE del MCP; responde via API
-    mcp  -> ui     "SSE — interrupt_activo al portal" "SSE"
+    // HITL: Portal recibe SSE relay del API; responde via API
+    mcp  -> api    "Emite SSE interrupt_activo" "SSE"
+    api  -> ui     "SSE relay /features/{fid}/hitl/stream" "SSE"
     ui   -> api    "POST /hitl/responder — actor envia respuesta" "HTTPS"
-    api  -> mcp    "Marca InterruptHITL RESPONDIDO; publica REANUDAR_GRAFO en cola" "MCP Tool"
+    api  -> mcp    "Marca InterruptHITL RESPONDIDO; reanuda grafo via LangGraph ainvoke" "MCP Tool + LangGraph"
 
-    // API dispara grafos via cola al detectar cambios de estado
-    api -> grafo0 "Dispara al detectar DIAGNOSTICANDO" "Celery / Cola"
-    api -> grafo1 "Dispara al detectar ELICITANDO" "Celery / Cola"
-    api -> grafo2 "Dispara al detectar DEFINIENDO_REQ_TECNICOS" "Celery / Cola"
-    api -> grafo3 "Dispara al detectar GENERANDO_HU" "Celery / Cola"
+    // API dispara grafos via BackgroundTasks al detectar cambios de estado
+    api -> grafo0 "Lanza al detectar DIAGNOSTICANDO" "BackgroundTask"
+    api -> grafo1 "Lanza al detectar ELICITANDO" "BackgroundTask"
+    api -> grafo2 "Lanza al detectar DEFINIENDO_REQ_TECNICOS" "BackgroundTask"
+    api -> grafo3 "Lanza al detectar GENERANDO_HU" "BackgroundTask"
 
-    // Grafos senalizan transiciones internas via cola (sin actor humano)
-    grafo0 -> api "PATCH ELICITANDO via cola interna (service token)" "Celery / Cola"
-    grafo2 -> api "PATCH GI_FINAL_PENDIENTE via cola interna (service token)" "Celery / Cola"
+    // Grafos senalizan transiciones internas via HTTP POST /internal/ (sin actor humano)
+    grafo0 -> api "HTTP POST /internal/ ELICITANDO con service token" "HTTPS + X-Service-Token"
+    grafo2 -> api "HTTP POST /internal/ GI_FINAL_PENDIENTE con service token" "HTTPS + X-Service-Token"
 
     // Canal agente: Grafos -> MCP -> PostgreSQL  (NUNCA directo agente a PG)
+    // LangGraph checkpointer almacena estado de pausa/reanudacion en PostgreSQL
     grafo0 -> mcp "Escribe SE_DIAG, SE_COMP, InterruptHITL (diagnostico y comprension)" "MCP tools"
-    grafo1 -> mcp "Lee DIAGNOSTICO+COMPRENSION; escribe TandaPreguntas, GI borrador" "MCP tools"
+    grafo0 -> pg  "Checkpointer almacena estado de pausa tras interrupt" "LangGraph PostgreSQL checkpointer"
+    grafo1 -> mcp "Lee SE_DIAG+SE_COMP; escribe TandaPreguntas, GI borrador" "MCP tools"
+    grafo1 -> pg  "Checkpointer almacena estado de pausa tras interrupt" "LangGraph PostgreSQL checkpointer"
     grafo2 -> mcp "Lee GI borrador; escribe GI final con NFRs, ComponenteTecnico, ADR" "MCP tools"
+    grafo2 -> pg  "Checkpointer almacena estado de pausa tras interrupt" "LangGraph PostgreSQL checkpointer"
     grafo3 -> mcp "Lee GI final; escribe PlanDesarrollo, HistoriaUsuario[] con CriterioGherkin[]" "MCP tools"
+    grafo3 -> pg  "Checkpointer almacena estado de pausa tras interrupt" "LangGraph PostgreSQL checkpointer"
     grafo4 -> mcp "Lee HUs, GI final, PRDs existentes; escribe PRD Markdown aprobado" "MCP tools"
+    grafo4 -> pg  "Checkpointer almacena estado de pausa tras interrupt" "LangGraph PostgreSQL checkpointer"
     mcp    -> pg  "Persistencia gobernada — ACL, auditoria, versionado" "SQL"
 
     // Grafos -> LLM
@@ -207,8 +214,7 @@ workspace "botsquad-studio" "Plataforma de agentes IA con cinco grafos LangGraph
     ui_mod_prd   -> ui_hitl_svc  "recibe SSE interrupt — muestra PRD Markdown"
     ui_auth_svc  -> ui_api_svc   "adjunta JWT"
     ui_api_svc   -> api          "JSON / HTTPS"
-    ui_hitl_svc  -> mcp_sse      "suscribe SSE" "SSE"
-    ui_hitl_svc  -> api          "POST /hitl/responder con respuesta del actor" "HTTPS"
+    ui_hitl_svc  -> api          "Suscribe SSE via /features/{fid}/hitl/stream; POST /hitl/responder" "HTTPS + SSE"
 
     // ── Relaciones — Nivel Component — API backend ────────────────────────────
 
@@ -216,23 +222,24 @@ workspace "botsquad-studio" "Plataforma de agentes IA con cinco grafos LangGraph
     api_router_hu   -> api_auth      "Depends()"
     api_router_prd  -> api_auth      "Depends()"
     api_router_hitl -> api_auth      "Depends()"
+    api_router_int  -> api_auth      "Valida X-Service-Token"
     api_router_feat -> api_svc_feat  "delega logica"
     api_router_hu   -> api_svc_feat  "delega logica"
     api_router_prd  -> api_svc_feat  "delega logica"
     api_router_hitl -> mcp_tool_int  "GET interrupt pendiente; PUT marcar respondido"
-    api_router_hitl -> api_dispatcher "notifica HITL respondido — publica REANUDAR_GRAFO"
+    api_router_hitl -> api_dispatcher "notifica HITL respondido — reanuda grafo via LangGraph ainvoke"
+    api_router_int  -> api_svc_feat  "delega transicion de estado interna"
     api_svc_feat    -> api_repo      "acceso a datos"
-    api_svc_feat    -> api_dispatcher "notifica cambio de estado"
-    api_dispatcher  -> api_cola      "publica mensajes"
-    api_cola        -> grafo0        "dispara Grafo 0 (DIAGNOSTICANDO)" "Celery / Cola"
-    api_cola        -> grafo1        "dispara Grafo 1 (ELICITANDO)" "Celery / Cola"
-    api_cola        -> grafo2        "dispara Grafo 2 (DEFINIENDO_REQ_TECNICOS)" "Celery / Cola"
-    api_cola        -> grafo3        "dispara Grafo 3 (GENERANDO_HU)" "Celery / Cola"
-    api_cola        -> grafo0        "REANUDAR_GRAFO tras HITL respondido" "Celery / Cola"
-    api_cola        -> grafo1        "REANUDAR_GRAFO tras HITL respondido" "Celery / Cola"
-    api_cola        -> grafo2        "REANUDAR_GRAFO tras HITL respondido" "Celery / Cola"
-    api_cola        -> grafo3        "REANUDAR_GRAFO tras HITL respondido" "Celery / Cola"
-    api_cola        -> grafo4        "REANUDAR_GRAFO tras HITL respondido" "Celery / Cola"
+    api_svc_feat    -> api_dispatcher "notifica cambio de estado — lanza grafo via BackgroundTask"
+    api_dispatcher  -> grafo0        "lanza Grafo 0 (DIAGNOSTICANDO)" "BackgroundTask + LangGraph"
+    api_dispatcher  -> grafo1        "lanza Grafo 1 (ELICITANDO)" "BackgroundTask + LangGraph"
+    api_dispatcher  -> grafo2        "lanza Grafo 2 (DEFINIENDO_REQ_TECNICOS)" "BackgroundTask + LangGraph"
+    api_dispatcher  -> grafo3        "lanza Grafo 3 (GENERANDO_HU)" "BackgroundTask + LangGraph"
+    api_dispatcher  -> grafo0        "reanuda grafo pausado tras HITL respondido via ainvoke Command(resume=...)" "LangGraph"
+    api_dispatcher  -> grafo1        "reanuda grafo pausado tras HITL respondido via ainvoke Command(resume=...)" "LangGraph"
+    api_dispatcher  -> grafo2        "reanuda grafo pausado tras HITL respondido via ainvoke Command(resume=...)" "LangGraph"
+    api_dispatcher  -> grafo3        "reanuda grafo pausado tras HITL respondido via ainvoke Command(resume=...)" "LangGraph"
+    api_dispatcher  -> grafo4        "reanuda grafo pausado tras HITL respondido via ainvoke Command(resume=...)" "LangGraph"
     api_repo        -> pg            "ORM / SQL"
 
     // ── Relaciones — Nivel Component — Servidor MCP ───────────────────────────
@@ -243,7 +250,7 @@ workspace "botsquad-studio" "Plataforma de agentes IA con cinco grafos LangGraph
     mcp_tool_plan_hu -> mcp_gobierno  "escribe"
     mcp_tool_prd     -> mcp_gobierno  "escribe"
     mcp_tool_ctx     -> mcp_gobierno  "escribe"
-    mcp_tool_int     -> mcp_sse       "emite SSE cuando estado = PENDIENTE"
+    mcp_tool_int     -> mcp_sse       "emite SSE cuando estado = ESPERANDO_RESPUESTA"
     mcp_gobierno     -> mcp_repo      "persistencia gobernada"
     mcp_repo         -> pg            "SQL"
 
@@ -273,7 +280,7 @@ workspace "botsquad-studio" "Plataforma de agentes IA con cinco grafos LangGraph
     g0_orq -> mcp_tool_ctx    "lee idea; escribe contexto base"
     g0_orq -> mcp_tool_sesion "escribe SE_DIAG (Fase 0) y SE_COMP (Fase 1)"
     g0_orq -> mcp_tool_int    "escribe InterruptHITL DIAGNOSTICO_REVISION y COMPRENSION_REVISION"
-    g0_orq -> api_cola        "PATCH ELICITANDO via cola interna (service token)"
+    g0_orq -> api_router_int  "HTTP POST /internal/ ELICITANDO con service token" "HTTPS + X-Service-Token"
     g0_orq -> llm             "genera diagnostico y comprension"
 
     // ── Relaciones — Nivel Component — Grafo 1 ────────────────────────────────
@@ -313,6 +320,7 @@ workspace "botsquad-studio" "Plataforma de agentes IA con cinco grafos LangGraph
     g2_rie  -> g2_crit "resultado de ronda"
     g2_deu  -> g2_crit "resultado de ronda"
     g2_crit -> g2_orq  "items abiertos — genera preguntas para LT"
+    g2_orq  -> api_router_int "HTTP POST /internal/ GI_FINAL_PENDIENTE con service token" "HTTPS + X-Service-Token"
 
     // ── Relaciones — Nivel Component — Grafo 3 ────────────────────────────────
 

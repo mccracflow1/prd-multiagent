@@ -1,62 +1,82 @@
 %% Vista de despliegue logico: como se relacionan los componentes a nivel de servicios
-%% Actualizado: incluye 5 grafos (0-4), cola de eventos, canal SSE para HITL
+%% Actualizado: incluye 5 grafos (0-4), BackgroundTaskRunner, canal SSE relay para HITL
 flowchart TB
   subgraph BROWSER["Navegador del usuario (PO / LT)"]
-    SPA["Portal web Angular\nS0-S12 screens\nconexion SSE para interrupts HITL"]
+    SPA["Portal web Angular\nS0-S12 screens\nconexion SSE relay para interrupts HITL"]
   end
 
   subgraph BACKEND["API Backend — FastAPI"]
-    API["REST API\nRouters: Features, HU, PRD, HITL\nFeatureService + GrafoDispatcher\nSQLAlchemy ORM"]
-    COLA["Cola de eventos\nCelery + Redis\nEventos: INICIAR_DIAGNOSTICO, INICIAR_ELICITACION,\nINICIAR_DEF_TECNICA, INICIAR_GEN_HU, INICIAR_GEN_PRD,\nREANUDAR_GRAFO, PATCH_ESTADO_INTERNO"]
-    SSE_EP["Endpoint SSE\n/features/{fid}/hitl/stream\nemite interrupt_activo al portal"]
+    API["REST API\nRouters: Features, HU, PRD, HITL, Internal\nFeatureService + BackgroundTaskRunner\nSQLAlchemy ORM"]
+    BG["BackgroundTaskRunner\nFastAPI BackgroundTasks\nLanza grafos LangGraph como tareas asíncronas\nReanuda grafos pausados via ainvoke Command(resume=...)\nthread_id almacenado en InterruptHITL"]
+    INT_EP["Endpoint /internal/\nX-Service-Token auth\nRecibe señales PATCH_ESTADO_INTERNO\nde Grafo 0 (ELICITANDO) y Grafo 2 (GI_FINAL_PENDIENTE)"]
+    SSE_EP["Endpoint SSE\n/features/{fid}/hitl/stream\nrelay de eventos SSE desde MCP Server"]
   end
 
   subgraph GRAFOS["Runtime LangGraph — 5 grafos independientes"]
-    G0["Grafo 0\nDiagnostico + Comprension\nOrquestador unico\nno workers paralelos"]
-    G1["Grafo 1\nElicitacion\nOrquestador + 7 workers\nSub Critico"]
-    G2["Grafo 2\nDefinicion Tecnica\nOrquestador + 8 workers\nSub Critico"]
-    G3["Grafo 3\nGeneracion HU\nSub Planificador + 7 workers\nSub Critico"]
-    G4["Grafo 4\nGeneracion PRD\nOrquestador + 7 workers\nSub Consistencia + Sub Critico + Sub Redactor"]
+    G0["Grafo 0\nDiagnostico + Comprension\nOrquestador unico\nno workers paralelos\nPostgreSQL checkpointer"]
+    G1["Grafo 1\nElicitacion\nOrquestador + 7 workers\nSub Critico\nPostgreSQL checkpointer"]
+    G2["Grafo 2\nDefinicion Tecnica\nOrquestador + 8 workers\nSub Critico\nPostgreSQL checkpointer"]
+    G3["Grafo 3\nGeneracion HU\nSub Planificador + 7 workers\nSub Critico\nPostgreSQL checkpointer"]
+    G4["Grafo 4\nGeneracion PRD\nOrquestador + 7 workers\nSub Consistencia + Sub Critico + Sub Redactor\nPostgreSQL checkpointer"]
   end
 
   subgraph MCP_SERVER["Servidor MCP — unica memoria de agentes"]
     MCP["MCP Server Python\n6 Tools: GI, Sesion, Plan y HU, PRD, Contexto, InterruptHITL\nGobierno: ACL + Auditoria + Versionado"]
-    MCP_SSE["SSE emitter\nnotifica al API cuando se crea InterruptHITL"]
+    MCP_SSE["SSE emitter\nemite evento SSE al API cuando se crea InterruptHITL ESPERANDO_RESPUESTA"]
   end
 
-  subgraph DATA["Capa de datos — dos canales"]
-    PG[("PostgreSQL\nCanal Aplicacion: Feature, Proyecto, Usuario, estadoFlujo\nCanal Agente: ArtefactoMemoriaAgente, SesionElicitacion,\nComponenteTecnico, ADR, NFR, PlanDesarrollo,\nHistoriaUsuario, CriterioGherkin, PRD, InterruptHITL")]
+  subgraph DATA["Capa de datos — dos canales + checkpointer"]
+    PG[("PostgreSQL\nCanal Aplicacion: Feature, Proyecto, Usuario, estadoFlujo\nCanal Agente: ArtefactoMemoriaAgente, SesionElicitacion,\nComponenteTecnico, Tecnologia, ADR, NFR, PlanDesarrollo,\nHistoriaUsuario, CriterioGherkin, PRD, InterruptHITL\nLangGraph Checkpointer: estado de pausa/reanudacion de grafos")]
   end
 
   subgraph EXTERNAL["Servicios externos"]
     LLM{{"Proveedor LLM\nOpenAI / Anthropic\nAPI llamadas de workers"}}
   end
 
-  %% Flujo usuario -> API -> Cola -> Grafos
+  %% Flujo usuario -> API -> BackgroundTask -> Grafos
   SPA -->|"HTTPS REST\nPATCH /features/{fid}/estado\nPOST /hitl/responder"| API
-  SPA -.->|"SSE subscribe\ninterrupt_activo"| SSE_EP
+  SPA -.->|"SSE subscribe\ninterrupt_activo (relay)"| SSE_EP
   
   API -->|"SQLAlchemy ORM\nescribe: Feature.estadoFlujo\nlee: artefactos de agente"| PG
-  API -->|"publica eventos\ndisparo de grafos"| COLA
+  API -->|"delega lanzamiento\nde grafos"| BG
   
-  COLA -->|"consume evento\ninicia grafo"| G0
-  COLA -->|"consume evento\ninicia grafo"| G1
-  COLA -->|"consume evento\ninicia grafo"| G2
-  COLA -->|"consume evento\ninicia grafo"| G3
-  COLA -->|"consume evento\ninicia grafo"| G4
+  BG -->|"lanza grafo\nLangGraph ainvoke"| G0
+  BG -->|"lanza grafo\nLangGraph ainvoke"| G1
+  BG -->|"lanza grafo\nLangGraph ainvoke"| G2
+  BG -->|"lanza grafo\nLangGraph ainvoke"| G3
+  BG -->|"lanza grafo\nLangGraph ainvoke"| G4
+
+  %% Grafos -> API via /internal/ (señales internas)
+  G0 -->|"HTTP POST /internal/\nPATCH ELICITANDO\nX-Service-Token"| INT_EP
+  G2 -->|"HTTP POST /internal/\nPATCH GI_FINAL_PENDIENTE\nX-Service-Token"| INT_EP
+  INT_EP -->|"actualiza estadoFlujo"| API
 
   %% Grafos <-> MCP (unico canal de memoria agente)
-  G0 <-->|"MCP protocol\nlee: idea\nescribe: DIAGNOSTICO, COMPRENSION"| MCP
-  G1 <-->|"MCP protocol\nlee: DIAGNOSTICO + COMPRENSION\nescribe: GI_BORRADOR"| MCP
+  G0 <-->|"MCP protocol\nlee: idea\nescribe: SE_DIAG, SE_COMP, InterruptHITL"| MCP
+  G1 <-->|"MCP protocol\nlee: SE_DIAG + SE_COMP\nescribe: GI_BORRADOR, TandaPreguntas"| MCP
   G2 <-->|"MCP protocol\nlee: GI_BORRADOR\nescribe: GI_FINAL, ADR, NFR, ComponenteTecnico"| MCP
   G3 <-->|"MCP protocol\nlee: GI_FINAL\nescribe: PlanDesarrollo, HistoriaUsuario"| MCP
   G4 <-->|"MCP protocol\nlee: GI_FINAL + HU batch\nescribe: PRD"| MCP
 
+  %% Grafos -> PostgreSQL Checkpointer (almacenan estado de pausa)
+  G0 -.->|"checkpointer\nalmacena estado tras interrupt"| PG
+  G1 -.->|"checkpointer\nalmacena estado tras interrupt"| PG
+  G2 -.->|"checkpointer\nalmacena estado tras interrupt"| PG
+  G3 -.->|"checkpointer\nalmacena estado tras interrupt"| PG
+  G4 -.->|"checkpointer\nalmacena estado tras interrupt"| PG
+
   %% MCP <-> PostgreSQL (canal agente)
   MCP -->|"SQL gobernado\nACL + Auditoria + Versionado\nescribe: todos los artefactos de agente"| PG
   
-  %% MCP -> API via SSE
-  MCP_SSE -.->|"emite evento SSE\nal crear InterruptHITL PENDIENTE"| SSE_EP
+  %% MCP -> API SSE relay
+  MCP_SSE -->|"emite evento SSE\nal crear InterruptHITL ESPERANDO_RESPUESTA"| SSE_EP
+
+  %% API reanuda grafos tras HITL respondido
+  BG -->|"reanuda grafo pausado\nainvoke Command(resume=...)\nconfig={thread_id}"| G0
+  BG -->|"reanuda grafo pausado\nainvoke Command(resume=...)\nconfig={thread_id}"| G1
+  BG -->|"reanuda grafo pausado\nainvoke Command(resume=...)\nconfig={thread_id}"| G2
+  BG -->|"reanuda grafo pausado\nainvoke Command(resume=...)\nconfig={thread_id}"| G3
+  BG -->|"reanuda grafo pausado\nainvoke Command(resume=...)\nconfig={thread_id}"| G4
 
   %% Grafos -> LLM
   G0 -->|"llamadas LLM\nOrquestador unico"| LLM
@@ -70,6 +90,6 @@ flowchart TB
   classDef canalAgente fill:#fff3e0,stroke:#ef6c00,stroke-width:2px
   classDef grafo fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
   
-  class API,COLA,SSE_EP canalApp
+  class API,BG,INT_EP,SSE_EP canalApp
   class MCP,MCP_SSE,G0,G1,G2,G3,G4 canalAgente
   class G0,G1,G2,G3,G4 grafo

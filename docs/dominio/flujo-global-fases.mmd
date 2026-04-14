@@ -2,7 +2,9 @@
 %% Cubre gestion de proyectos/features, Grafo 0 + 4 fases y el visor de artefactos final.
 %% Dos canales separados: Canal Aplicacion (Portal -> API -> PostgreSQL)
 %%                         Canal Agente   (LangGraph -> MCP -> PostgreSQL)
-%% GI_FINAL_PENDIENTE: transicion disparada por el grafo via cola interna (no por humano).
+%% GI_FINAL_PENDIENTE: transicion disparada por el grafo via HTTP POST /internal/ (no por humano).
+%% Lanzamiento de grafos: FastAPI BackgroundTasks con LangGraph ainvoke(thread_id).
+%% Reanudacion tras HITL: LangGraph ainvoke(Command(resume=...), config={thread_id}).
 flowchart LR
 
   %% ── GESTION DE PROYECTOS Y FEATURES ─────────────────────────────────────
@@ -24,22 +26,22 @@ flowchart LR
 
   %% ── GRAFO 0 — DIAGNOSTICO Y COMPRENSION ─────────────────────────────────
   subgraph GRAFO0["Grafo 0 — Diagnostico y Comprension  |  HITL: PO  |  Estado: DIAGNOSTICANDO"]
-    D_trigger["Portal PATCH DIAGNOSTICANDO\n→ API Backend\nAPI dispara Grafo 0 via cola"]
+    D_trigger["Portal PATCH DIAGNOSTICANDO\n→ API Backend\nAPI lanza Grafo 0 via BackgroundTasks"]
     D_estado[["Estado: DIAGNOSTICANDO"]]
     D_fase0["Fase 0 — Diagnostico:\nOrquestador analiza idea cruda\nvacios · supuestos · contradicciones\nPersiste SE_DIAG en MCP"]
     D_hitl0{{"HITL — PO\nConfirma o corrige\ndiagnostico\nSSE interrupt"}}
     D_fase1["Fase 1 — Comprension:\nOrquestador elabora comprension completa\nobjetivo · valor · alcance · dependencias\nPersiste SE_COMP en MCP"]
     D_hitl1{{"HITL — PO\nAprueba comprension\nde la feature\nSSE interrupt ⏸"}}
-    D_cola["Grafo 0 senaliza via cola interna:\nPATCH estado a ELICITANDO\nservice token — no HTTP directo"]
+    D_http["Grafo 0 senaliza via HTTP POST:\n/internal/features/{fid}/estado\nHeader: X-Service-Token\nBody: { estado: ELICITANDO }"]
     D_trigger --> D_estado --> D_fase0 --> D_hitl0
     D_hitl0 -->|"correccion"| D_fase0
     D_hitl0 -->|"diagnostico confirmado"| D_fase1 --> D_hitl1
-    D_hitl1 -->|"comprension aprobada"| D_cola
+    D_hitl1 -->|"comprension aprobada"| D_http
   end
 
   %% ── GRAFO 1 — ELICITACION ────────────────────────────────────────────────
   subgraph GRAFO1["Grafo 1 — Elicitacion funcional  |  HITL: PO  |  Estado: ELICITANDO"]
-    F1_trigger["API dispara Grafo 1 via cola\nGrafo lee DIAGNOSTICO + COMPRENSION de MCP"]
+    F1_trigger["API lanza Grafo 1 via BackgroundTasks\nGrafo lee DIAGNOSTICO + COMPRENSION de MCP"]
     F1_estado[["Estado: ELICITANDO"]]
     F1_grafo["LangGraph:\n7 workers en paralelo\nSub Critico tras cada ronda"]
     F1_hitl{{"HITL — PO\nResponde tandas de preguntas\nSSE interrupt por ronda"}}
@@ -52,11 +54,11 @@ flowchart LR
 
   %% ── GRAFO 2 — DEFINICION TECNICA ─────────────────────────────────────────
   subgraph GRAFO2["Grafo 2 — Definicion Tecnica  |  HITL: LT  |  Estado: DEFINIENDO_REQ_TECNICOS"]
-    F2_trigger["LT inicia fase\nPortal PATCH DEFINIENDO_REQ_TECNICOS\n→ API Backend\nAPI dispara Grafo 2 via cola"]
+    F2_trigger["LT inicia fase\nPortal PATCH DEFINIENDO_REQ_TECNICOS\n→ API Backend\nAPI lanza Grafo 2 via BackgroundTasks"]
     F2_grafo["LangGraph:\n8 workers en paralelo\nSub Critico tras cada ronda\nlee GI borrador via MCP"]
     F2_hitl{{"HITL — LT\nResponde preguntas tecnicas\nSSE interrupt por ronda"}}
     F2_consolida["Agentes consolidan:\nGI Final · NFRs con valores numericos\nComponenteTecnico · ADR\n→ MCP Tool GI { tipoArtefacto: GI_FINAL }"]
-    F2_cola["Grafo 2 senaliza via cola interna:\nPATCH GI_FINAL_PENDIENTE\n⚠ NO lo hace un humano"]
+    F2_http["Grafo 2 senaliza via HTTP POST:\n/internal/features/{fid}/estado\nHeader: X-Service-Token\nBody: { estado: GI_FINAL_PENDIENTE }\n⚠ NO lo hace un humano"]
     F2_estado1[["Estado: GI_FINAL_PENDIENTE"]]
     F2_revision{{"HITL — LT\nRevisa GI Final en S6\nSSE interrupt"}}
     F2_dsr{{"DSR — Definition of Spec Ready\n6 items bloqueantes\nportal valida via PATCH\nHTTP 422 si falla alguno"}}
@@ -67,7 +69,7 @@ flowchart LR
     F2_grafo --> F2_hitl
     F2_hitl -->|"nueva ronda"| F2_grafo
     F2_hitl -->|"brechas cerradas"| F2_consolida
-    F2_consolida --> F2_cola --> F2_estado1
+    F2_consolida --> F2_http --> F2_estado1
     F2_estado1 --> F2_revision
     F2_revision -->|"solicita ajustes"| F2_grafo
     F2_revision -->|"conforme"| F2_dsr
@@ -77,7 +79,7 @@ flowchart LR
 
   %% ── GRAFO 3 — GENERACION HU ──────────────────────────────────────────────
   subgraph GRAFO3["Grafo 3 — Generacion HU  |  HITL: PO  |  Estado: GENERANDO_HU"]
-    F3_trigger["PO pulsa boton en S7\nPortal PATCH GENERANDO_HU\n→ API Backend\nAPI dispara Grafo 3 via cola"]
+    F3_trigger["PO pulsa boton en S7\nPortal PATCH GENERANDO_HU\n→ API Backend\nAPI lanza Grafo 3 via BackgroundTasks"]
     F3_planificador["Sub Planificador (secuencial)\nDescompone GI Final en plan de desarrollo"]
     F3_plan_hitl{{"HITL — PO\nRevisa y aprueba PlanDesarrollo\nSSE interrupt"}}
     F3_workers["7 workers en paralelo\nGeneran HistoriaUsuario[] con Gherkin\npor componente del plan"]
@@ -134,15 +136,15 @@ flowchart LR
 
   %% ── CANAL APLICACION ─────────────────────────────────────────────────────
   subgraph CANAL_APP["Canal Aplicacion  (Portal → API Backend → PostgreSQL)"]
-    APP_API["API Backend\n+ Cola eventos (Celery/Redis)"]
+    APP_API["API Backend\n+ FastAPI BackgroundTasks\n+ LangGraph PostgreSQL checkpointer"]
     APP_PG[("PostgreSQL\n(dominio)")]
     APP_API --> APP_PG
   end
 
   %% ── CANAL AGENTE ─────────────────────────────────────────────────────────
   subgraph CANAL_AGENTE["Canal Agente  (LangGraph → MCP Server → PostgreSQL)"]
-    AG_MCP["MCP Server\n(memoria gobernada)\n+ SSE al portal para interrupts HITL"]
-    AG_PG[("PostgreSQL\n(memoria)")]
+    AG_MCP["MCP Server\n(memoria gobernada)\n+ SSE relay a API para interrupts HITL"]
+    AG_PG[("PostgreSQL\n(memoria + checkpointer)")]
     AG_MCP --> AG_PG
   end
 
@@ -158,7 +160,7 @@ flowchart LR
   G6 --> E0
   E0 --> E1
   E1 --> D_trigger
-  D_cola -->|"PATCH ELICITANDO via cola"| F1_trigger
+  D_http -->|"HTTP POST /internal/features/{fid}/estado\nX-Service-Token"| F1_trigger
   F1_trigger --> F1_estado --> F1_grafo
   F1_grafo --> F1_hitl
   F1_hitl -->|"nueva ronda"| F1_grafo
@@ -182,10 +184,10 @@ flowchart LR
   G6 -.->|"POST feature"| APP_API
   G3 -.->|"GET features"| APP_API
   D_trigger -.->|"PATCH DIAGNOSTICANDO"| APP_API
-  D_cola -.->|"PATCH ELICITANDO via cola"| APP_API
+  D_http -.->|"HTTP POST /internal/features/{fid}/estado\nX-Service-Token"| APP_API
   F1_patch -.->|"PATCH ELICITACION_COMPLETADA"| APP_API
   F2_trigger -.->|"PATCH DEFINIENDO_REQ_TECNICOS"| APP_API
-  F2_cola -.->|"PATCH GI_FINAL_PENDIENTE via cola\n⚠ no humano"| APP_API
+  F2_http -.->|"HTTP POST /internal/features/{fid}/estado\nX-Service-Token\n⚠ no humano"| APP_API
   F2_patch -.->|"PATCH REQ_TECNICOS_APROBADOS\n+ dsr_checklist"| APP_API
   F3_trigger -.->|"PATCH GENERANDO_HU"| APP_API
   F3_patch -.->|"PATCH HU_APROBADAS"| APP_API

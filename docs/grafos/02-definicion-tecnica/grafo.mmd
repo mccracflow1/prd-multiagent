@@ -34,9 +34,9 @@ flowchart TB
 
     PREG[Genera preguntas dirigidas\na items abiertos]
 
-    INT2[["interrupt LT — tanda de preguntas tecnicas\nGrafo escribe InterruptHITL { tipo: TANDA_PREGUNTAS, grafo: GRAFO_2 }\nSSE notifica portal y muestra preguntas al LT\nLT responde via POST /hitl/responder\nGrafoDispatcher publica REANUDAR_GRAFO\nGrafo lee respuesta via MCP Tool InterruptHITL"]]
+    INT2[["interrupt LT — tanda de preguntas tecnicas\nGrafo escribe InterruptHITL { tipo: TANDA_PREGUNTAS, grafo: GRAFO_2 }\nSSE notifica portal y muestra preguntas al LT\nLT responde via POST /hitl/responder\nAPI reanuda grafo via LangGraph ainvoke Command(resume=...)\nGrafo lee respuesta via MCP Tool InterruptHITL"]]
 
-    CONS["Consolidar y persistir en MCP:\n— GI_FINAL con nfrs[], adrs[], componentesTecnicos[]\n— Publicar evento interno { tipo: GI_CONSOLIDADA }\n→ Worker de cola ejecuta PATCH /features/{fid}/estado\n   { estadoFlujo: GI_FINAL_PENDIENTE }\n   usando service token (no JWT de usuario)"]
+    CONS["Consolidar y persistir en MCP:\n— GI_FINAL con nfrs[], adrs[], componentesTecnicos[]\n— HTTP POST directo a API /internal/features/{fid}/estado\n   { estadoFlujo: GI_FINAL_PENDIENTE }\n   usando service token (no JWT de usuario)"]
 
     REV[["interrupt LT — revision GI final\nGrafo escribe InterruptHITL { tipo: REVISION_GI, grafo: GRAFO_2 }\nLT revisa GI final en el portal\nLT responde conforme o solicita ajustes via POST /hitl/responder\nSi conforme: grafo valida DSR y avanza\nSi ajustes: grafo vuelve a ronda de workers"]]
 
@@ -78,5 +78,5 @@ flowchart TB
   PANT <-->|HITL preguntas| INT2
   PANT <-->|HITL revision| REV
   FIN --> APR
-  APR -->|PATCH GI final y estado| API
-  API <-->|CRUD| PG
+  APR -->|PATCH REQ_TECNICOS_APROBADOS + dsr_checklist| API
+  API <-->|CRUD estadoFlujo solamente| PG

@@ -1,14 +1,15 @@
 %% Secuencia HITL: Grafo 0 — Diagnostico y Comprension de Feature
 %% Estado: DIAGNOSTICANDO. Actor HITL: PO. Sin workers paralelos.
-%% Canal HITL: Grafo escribe InterruptHITL via MCP → SSE notifica portal →
-%%             PO responde via API → API publica REANUDAR_GRAFO → Grafo reanuda.
+%% Canal HITL: Grafo escribe InterruptHITL via MCP → MCP emite SSE relayed por API →
+%%             PO responde via API → API reanuda grafo via LangGraph ainvoke(Command(resume=...)).
 %% Dos interrupts: DIAGNOSTICO_REVISION (Fase 0) + COMPRENSION_REVISION (Fase 1).
+%% Lanzamiento: FastAPI BackgroundTasks. Estado de pausa: LangGraph PostgreSQL checkpointer.
 sequenceDiagram
   autonumber
   actor PO as PO
   participant UI as Portal (S2)
   participant API as API backend
-  participant COLA as Cola eventos (Celery/Redis)
+  participant BG as FastAPI BackgroundTasks
   participant ORQ as Orquestador Grafo 0
   participant MCP as MCP Server
   participant PG as PostgreSQL
@@ -22,8 +23,8 @@ sequenceDiagram
   PO->>UI: Confirma feature creada — inicia diagnostico
   UI->>API: PATCH /features/{fid}/estado { estado: DIAGNOSTICANDO }
   API->>PG: UPDATE estadoFlujo=DIAGNOSTICANDO
-  API->>COLA: Encola INICIAR_GRAFO_0\n{ featureId, tituloIdea, descripcionIdea, proyectoId, ltResponsableId }
-  COLA->>ORQ: Dispara Grafo 0 con payload completo
+  API->>BG: add_task(lanzar_grafo_0, featureId, thread_id=featureId)
+  BG->>ORQ: ainvoke Grafo 0 con thread_id
 
   Note over ORQ,MCP: ── FASE 0 — Diagnostico de idea ──
 
@@ -35,10 +36,10 @@ sequenceDiagram
   ORQ->>MCP: Tool Sesion — escribir diagnostico\n{ tipo: SE_DIAG, vacios[], supuestos[], contradicciones[] }
   MCP->>PG: INSERT gobernado
 
-  ORQ->>MCP: Tool InterruptHITL — escribir interrupt\n{ tipo: DIAGNOSTICO_REVISION, grafo: GRAFO_0,\n  estado: PENDIENTE, payload: diagnostico }
-  MCP->>PG: INSERT InterruptHITL
-  MCP->>COLA: Emite SSE interrupt_activo
-  COLA->>UI: Notifica interrupt activo (tipo DIAGNOSTICO_REVISION)
+  ORQ->>MCP: Tool InterruptHITL — escribir interrupt\n{ tipo: DIAGNOSTICO_REVISION, grafo: GRAFO_0,\n  estado: ESPERANDO_RESPUESTA, payload: diagnostico }
+  MCP->>PG: INSERT InterruptHITL (estado pausado en checkpointer)
+  MCP->>API: SSE /mcp/sse/interrupts { interruptId, tipo, payload }
+  API->>UI: SSE relay /features/{fid}/hitl/stream
   UI->>PO: Muestra diagnostico:\nvacios · supuestos · contradicciones detectadas
 
   alt PO envia correcciones
@@ -48,13 +49,13 @@ sequenceDiagram
     MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
     API->>MCP: Tool Sesion — actualizar diagnostico con correcciones
     MCP->>PG: UPDATE gobernado
-    API->>COLA: Encola REANUDAR_GRAFO_0 con correcciones
-    COLA->>ORQ: Reanuda Grafo 0 con correcciones
+    API->>BG: add_task(reanudar_grafo_0, thread_id, interruptId, correcciones)
+    BG->>ORQ: ainvoke(Command(resume={interruptId: correcciones}), config={thread_id})
     ORQ->>ORQ: Incorpora correcciones al diagnostico
-    ORQ->>MCP: Tool InterruptHITL — escribir nuevo interrupt\n{ tipo: DIAGNOSTICO_REVISION, estado: PENDIENTE }
+    ORQ->>MCP: Tool InterruptHITL — escribir nuevo interrupt\n{ tipo: DIAGNOSTICO_REVISION, estado: ESPERANDO_RESPUESTA }
     MCP->>PG: INSERT InterruptHITL
-    MCP->>COLA: Emite SSE interrupt_activo
-    COLA->>UI: Notifica nuevo interrupt
+    MCP->>API: SSE /mcp/sse/interrupts
+    API->>UI: SSE relay
     UI->>PO: Muestra diagnostico actualizado
   end
 
@@ -62,8 +63,10 @@ sequenceDiagram
   UI->>API: POST /features/{fid}/hitl/responder\n{ interruptId, tipo: CONFIRMACION, diagnostico_confirmado: true }
   API->>MCP: Tool InterruptHITL — marcar RESPONDIDO
   MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
-  API->>COLA: Encola REANUDAR_GRAFO_0 con diagnostico_confirmado=true
-  COLA->>ORQ: Reanuda Grafo 0 — avanza a Fase 1
+  API->>BG: add_task(reanudar_grafo_0, thread_id, interruptId, confirmacion)
+  BG->>ORQ: ainvoke(Command(resume={interruptId: confirmacion}), config={thread_id})
+  ORQ->>MCP: Tool InterruptHITL — marcar PROCESADO
+  MCP->>PG: UPDATE InterruptHITL (estado=PROCESADO)
 
   Note over ORQ,MCP: ── FASE 1 — Comprension y validacion ──
 
@@ -72,10 +75,10 @@ sequenceDiagram
   ORQ->>MCP: Tool Sesion — escribir comprension\n{ tipo: SE_COMP, objetivo, valor, alcance,\n  descripcionTecnica, dependencias[] }
   MCP->>PG: INSERT gobernado
 
-  ORQ->>MCP: Tool InterruptHITL — escribir interrupt\n{ tipo: COMPRENSION_REVISION, grafo: GRAFO_0,\n  estado: PENDIENTE, payload: comprension }
-  MCP->>PG: INSERT InterruptHITL
-  MCP->>COLA: Emite SSE interrupt_activo
-  COLA->>UI: Notifica interrupt activo (tipo COMPRENSION_REVISION)
+  ORQ->>MCP: Tool InterruptHITL — escribir interrupt\n{ tipo: COMPRENSION_REVISION, grafo: GRAFO_0,\n  estado: ESPERANDO_RESPUESTA, payload: comprension }
+  MCP->>PG: INSERT InterruptHITL (estado pausado en checkpointer)
+  MCP->>API: SSE /mcp/sse/interrupts
+  API->>UI: SSE relay /features/{fid}/hitl/stream
   UI->>PO: Muestra comprension:\nque se construye · objetivo · valor · alcance
 
   alt PO envia correcciones
@@ -85,13 +88,13 @@ sequenceDiagram
     MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
     API->>MCP: Tool Sesion — actualizar comprension con correcciones
     MCP->>PG: UPDATE gobernado
-    API->>COLA: Encola REANUDAR_GRAFO_0 con correcciones
-    COLA->>ORQ: Reanuda Grafo 0 con correcciones
+    API->>BG: add_task(reanudar_grafo_0, thread_id, interruptId, correcciones)
+    BG->>ORQ: ainvoke(Command(resume={interruptId: correcciones}), config={thread_id})
     ORQ->>ORQ: Incorpora correcciones a la comprension
-    ORQ->>MCP: Tool InterruptHITL — escribir nuevo interrupt\n{ tipo: COMPRENSION_REVISION, estado: PENDIENTE }
+    ORQ->>MCP: Tool InterruptHITL — escribir nuevo interrupt\n{ tipo: COMPRENSION_REVISION, estado: ESPERANDO_RESPUESTA }
     MCP->>PG: INSERT InterruptHITL
-    MCP->>COLA: Emite SSE interrupt_activo
-    COLA->>UI: Notifica nuevo interrupt
+    MCP->>API: SSE /mcp/sse/interrupts
+    API->>UI: SSE relay
     UI->>PO: Muestra comprension actualizada
   end
 
@@ -99,15 +102,16 @@ sequenceDiagram
   UI->>API: POST /features/{fid}/hitl/responder\n{ interruptId, tipo: APROBACION, comprension_aprobada: true }
   API->>MCP: Tool InterruptHITL — marcar RESPONDIDO
   MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
-  API->>COLA: Encola REANUDAR_GRAFO_0 con comprension_aprobada=true
-  COLA->>ORQ: Reanuda Grafo 0 — avanza a cierre
+  API->>BG: add_task(reanudar_grafo_0, thread_id, interruptId, aprobacion)
+  BG->>ORQ: ainvoke(Command(resume={interruptId: aprobacion}), config={thread_id})
+  ORQ->>MCP: Tool InterruptHITL — marcar PROCESADO
+  MCP->>PG: UPDATE InterruptHITL (estado=PROCESADO)
 
-  Note over ORQ,COLA: Grafo 0 senaliza fin — PATCH ELICITANDO via cola interna (service token)
+  Note over ORQ,API: Grafo 0 senaliza fin — HTTP POST /internal/features/{fid}/estado (service token)
 
-  ORQ->>COLA: Encola PATCH_ESTADO_INTERNO\n{ featureId, estado: ELICITANDO, service_token }
-  COLA->>API: Entrega evento PATCH_ESTADO_INTERNO
+  ORQ->>API: HTTP POST /internal/features/{fid}/estado\nHeader: X-Service-Token\nBody: { estado: ELICITANDO }
   API->>PG: UPDATE estadoFlujo=ELICITANDO
 
-  Note over ORQ,MCP: Grafo 0 completo — contexto DIAGNOSTICO + COMPRENSION disponible en MCP\nGrafo 1 (Elicitacion) puede ser disparado
+  Note over ORQ,MCP: Grafo 0 completo — contexto DIAGNOSTICO + COMPRENSION disponible en MCP\nGrafo 1 (Elicitacion) puede ser lanzado por API Backend
 
   Note over ORQ,MCP: Agentes nunca acceden a PG sin MCP
