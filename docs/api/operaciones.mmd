@@ -79,7 +79,7 @@ flowchart TB
     T1A_R["SQLAlchemy: SELECT feature WHERE id=fid\n— verifica estadoFlujo=DIAGNOSTICANDO"]
     T1A_W1["SQLAlchemy: UPDATE feature\nSET estadoFlujo=ELICITANDO, actualizadoEn=now\nWHERE id=fid"]
     T1A_W2["SQLAlchemy: INSERT sesionelicitacion(\n  featureId=fid, tipo=ELICITACION,\n  estadoSesion=ACTIVA, rondaActual=1, creadoEn=now\n)"]
-    T1A_DISP["BackgroundTaskRunner: lanzar Grafo 1\ngraph_1.ainvoke(payload={\n  featureId: fid,\n  config: { thread_id: generate_thread_id() }\n})"]
+    T1A_DISP["BackgroundTaskRunner: lanzar Grafo 1<br/>graph_1.ainvoke con payload featureId<br/>config con thread_id generado"]
     T1A_NOTE --> T1A_EP --> T1A_R --> T1A_W1 --> T1A_W2 --> T1A_DISP
   end
 
@@ -186,7 +186,7 @@ flowchart TB
     PA2["AuthDependency: extrae rol=LT, valida JWT"]
     PA3["SQLAlchemy: SELECT prd WHERE id=prid\n— obtiene huIdsJson para validar PRD"]
     PA4["SQLAlchemy: UPDATE prd\nSET estado=APROBADO, aprobadoPor=?, aprobadoEn=now\nWHERE id=prid"]
-    PA5["BackgroundTaskRunner: señaliza a Grafo 4\ngraph_4.ainvoke(Command(resume=\"APROBADO\"), config={\"thread_id\": threadId})\n— Grafo 4 actualiza HistoriaUsuario.estado=CON_PRD via MCP Tool Plan y HU\n— API NUNCA escribe artefactos de agente"]
+    PA5["BackgroundTaskRunner: señaliza a Grafo 4<br/>graph_4.ainvoke Command resume APROBADO<br/>config con thread_id<br/>— Grafo 4 actualiza HistoriaUsuario.estado=CON_PRD via MCP<br/>— API NUNCA escribe artefactos de agente"]
     PA1 --> PA2 --> PA3 --> PA4 --> PA5
   end
 
@@ -210,7 +210,7 @@ flowchart TB
     HR2["AuthDependency: extrae rol, valida JWT"]
     HR3["SQLAlchemy: SELECT interrupthitl WHERE id=interruptId AND featureId=fid\n— verifica estado=ESPERANDO_RESPUESTA"]
     HR4["SQLAlchemy: UPDATE interrupthitl\nSET respuestaHumana=respuesta, estado=RESPONDIDO, respondidoEn=now\nWHERE id=interruptId"]
-    HR5["BackgroundTaskRunner: reanudar grafo pausado\ngraph.ainvoke(Command(resume=respuesta), config={\"thread_id\": threadId})\n— lee threadId almacenado en el interrupt\n— el grafo lee la respuesta via MCP Tool InterruptHITL y continua\n— tras procesar: grafo actualiza estado=PROCESADO"]
+    HR5["BackgroundTaskRunner: reanudar grafo pausado<br/>graph.ainvoke Command resume con respuesta<br/>config con thread_id del interrupt<br/>— grafo lee respuesta via MCP Tool InterruptHITL<br/>— tras procesar: grafo actualiza estado=PROCESADO"]
     HR1 --> HR2 --> HR3 --> HR4 --> HR5
   end
 
@@ -250,6 +250,6 @@ flowchart TB
     INT_VAL["FeatureService: validar estado permitido\n— solo ELICITANDO y GI_FINAL_PENDIENTE permitidos\n— rechaza otros estados con HTTP 403"]
     INT_R["SQLAlchemy: SELECT feature WHERE id=fid\n— verifica estado previo es válido para la transición"]
     INT_W["SQLAlchemy: UPDATE feature\nSET estadoFlujo=<nuevo_estado>, actualizadoEn=now\nWHERE id=fid"]
-    INT_DISP["Condicional: si estado=ELICITANDO\n→ BackgroundTaskRunner: lanzar Grafo 1\n   graph_1.ainvoke(payload={featureId}, config={thread_id})\nSi estado=GI_FINAL_PENDIENTE\n→ NO lanza grafo; espera HITL LT para revisión GI Final"]
+    INT_DISP["Condicional: si estado=ELICITANDO<br/>→ BackgroundTaskRunner: lanzar Grafo 1<br/>   graph_1.ainvoke con featureId y thread_id<br/>Si estado=GI_FINAL_PENDIENTE<br/>→ NO lanza grafo - espera HITL LT para revisión GI Final"]
     INT_NOTE --> INT_EP --> INT_AUTH --> INT_VAL --> INT_R --> INT_W --> INT_DISP
   end
