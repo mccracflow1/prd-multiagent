@@ -43,7 +43,7 @@ flowchart TB
 
     PREG["Genera preguntas dirigidas<br/>SOLO a los items abiertos<br/>Workers sin brechas no vuelven a correr"]
 
-    INT{{"interrupt PO — tanda de preguntas<br/>Grafo escribe InterruptHITL<br/>MCP emite SSE relayed por API<br/>PO responde y API reanuda grafo"}}
+    INT[["interrupt PO — tanda de preguntas\nGrafo escribe InterruptHITL\nMCP emite SSE relayed por API\nPO responde y API reanuda grafo"]]
 
     PERSIST["Persistir respuestas del PO\ny estado de sesion via MCP\nTool Sesion { TandaPreguntas, RespuestaHumano }"]
 

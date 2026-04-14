@@ -5,7 +5,7 @@ Person(po, "Product Owner", "Ingresa idea de feature e itera la elicitacion func
 Person(lt, "Lider tecnico", "Recibe la GI en borrador, itera la definicion tecnica como human-in-the-loop: componentes, tecnologias, ADRs. Aprueba la GI final.")
 Person(bpa, "Equipo BPA", "Desarrolla, despliega y opera la plataforma.")
 
-System(botsquad, "botsquad-studio", "Plataforma de agentes IA con dos grafos LangGraph: (1) elicitacion funcional con PO, (2) definicion tecnica con LT. Memoria de agentes centralizada en MCP con gobierno. Portal web con API propia hacia PostgreSQL para CRUD y transiciones de estado.")
+System(botsquad, "botsquad-studio", "Plataforma de agentes IA con cinco grafos LangGraph: Grafo 0 (Diagnóstico y Comprensión), Grafo 1 (Elicitación funcional con PO), Grafo 2 (Definición técnica con LT), Grafo 3 (Generación de HUs), Grafo 4 (Generación de PRDs). Memoria de agentes centralizada en MCP con gobierno. Portal web con API propia hacia PostgreSQL para CRUD y transiciones de estado.")
 
 System_Ext(llm, "Proveedor LLM", "Modelos de lenguaje consumidos por los grafos LangGraph y subagentes.")
 

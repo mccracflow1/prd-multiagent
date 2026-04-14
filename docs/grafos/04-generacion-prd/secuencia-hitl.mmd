@@ -1,18 +1,21 @@
 %% Secuencia: generacion de PRD con LT HITL — 7 workers + Sub Consistencia + Sub Critico + Sub Redactor
 %% Sub Consistencia detecta cruces con otras HUs y PRDs existentes del feature.
 %% El LT tiene dos rutas de feedback: revision puntual (secciones) o reconstruir (rebuild completo).
+%% Canal HITL: el grafo escribe un InterruptHITL via MCP → SSE relayed por API → LT responde via API → API reanuda grafo via ainvoke.
+%% Lanzamiento: FastAPI BackgroundTasks. Reanudacion: LangGraph ainvoke(Command(resume=...)).
 sequenceDiagram
   autonumber
   actor LT as LT humano
   participant UI as Portal
   participant API as API backend
-  participant PG as PostgreSQL
+  participant BG as FastAPI BackgroundTasks
   participant ORQ as Orquestador PRD
   participant WK as Workers IA (x7 paralelo)
   participant CONS as Sub Consistencia
   participant CRIT as Sub Critico
   participant REDR as Sub Redactor
   participant MCP as MCP
+  participant PG as PostgreSQL
 
   Note over WK: Arquitecto · Backend · Frontend · QA · UX · Datos · Seguridad
   Note over CONS: Corre en paralelo con workers — detecta cruces con otras HUs y PRDs
@@ -21,8 +24,9 @@ sequenceDiagram
 
   LT->>UI: Selecciona 1 o mas HU aprobadas
   LT->>UI: Pulsa Generar PRD
-
-  Note over UI,ORQ: Frontend dispara grafo con los IDs de HUs seleccionadas
+  UI->>API: POST /features/{fid}/prds/generar\n{ huIds[] }
+  API->>BG: add_task(lanzar_grafo_4, featureId, huIds, thread_id)
+  BG->>ORQ: ainvoke Grafo 4 con thread_id y huIds
 
   ORQ->>MCP: Tool leer HUs seleccionadas
   ORQ->>MCP: Tool leer GI final y ADRs
@@ -77,36 +81,61 @@ sequenceDiagram
   ORQ->>MCP: Persistir PRD Markdown (version) via MCP
   MCP->>PG: INSERT gobernado
 
-  ORQ->>UI: interrupt — PRD listo para revision del LT\n(incluye resumen de conflictos detectados y resueltos)
+  ORQ->>MCP: Tool TOOL_INTERRUPT — escribir InterruptHITL\n(tipo PRD_REVISION, grafo GRAFO_4,\nestado ESPERANDO_RESPUESTA, payload PRD Markdown + conflictos)
+  MCP->>PG: INSERT InterruptHITL (estado pausado en checkpointer)
+  MCP->>API: SSE /mcp/sse/interrupts
+  API->>UI: SSE relay /features/{fid}/hitl/stream
   UI->>LT: Muestra PRD en Markdown + conflictos resueltos
 
   alt LT aprueba
     LT->>UI: Aprueba PRD
-    UI->>API: PATCH PRD aprobado + HUs seleccionadas a CON_PRD
-    API->>PG: UPDATE estado PRD y HUs
+    UI->>API: POST /features/{fid}/hitl/responder\n{ interruptId, tipo: APROBACION, prd_aprobado: true }
+    API->>MCP: Tool TOOL_INTERRUPT — marcar InterruptHITL respondido
+    MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
+    API->>PG: UPDATE estado PRD y HUs cubiertas a CON_PRD
+    API->>BG: add_task(reanudar_grafo_4, thread_id, interruptId, aprobacion)
+    BG->>ORQ: ainvoke(Command(resume={interruptId: aprobacion}), config={thread_id})
+    ORQ->>MCP: Tool TOOL_INTERRUPT — marcar PROCESADO
+    MCP->>PG: UPDATE InterruptHITL (estado=PROCESADO)
 
   else LT solicita revision puntual
     LT->>UI: Escribe comentarios por seccion especifica
-    UI->>ORQ: Reanuda con comentarios de revision puntual
+    UI->>API: POST /features/{fid}/hitl/responder\n{ interruptId, tipo: REVISION_PUNTUAL, comentarios_por_seccion[] }
+    API->>MCP: Tool TOOL_INTERRUPT — marcar InterruptHITL respondido
+    MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
+    API->>MCP: Tool TOOL_CONTEXTO — persistir comentarios
+    MCP->>PG: UPDATE gobernado
+    API->>BG: add_task(reanudar_grafo_4, thread_id, interruptId, comentarios)
+    BG->>ORQ: ainvoke(Command(resume={interruptId: comentarios}), config={thread_id})
     Note over ORQ,WK: Solo los workers de las secciones comentadas vuelven a correr
     Note over CONS: Sub Consistencia re-verifica si aplica
     Note over REDR: Sub Redactor hace nuevo pase final
     ORQ->>MCP: Actualizar version del PRD
     MCP->>PG: UPDATE gobernado
-    ORQ->>UI: interrupt — PRD revisado
+    ORQ->>MCP: Tool TOOL_INTERRUPT — escribir nuevo InterruptHITL\n(PRD revisado, estado ESPERANDO_RESPUESTA)
+    MCP->>PG: INSERT InterruptHITL
+    MCP->>API: SSE /mcp/sse/interrupts
+    API->>UI: SSE relay /features/{fid}/hitl/stream
     UI->>LT: Muestra PRD actualizado
 
   else LT devuelve para reconstruir
     LT->>UI: Escribe notas generales de reconstruccion
-    UI->>ORQ: Reanuda con notas de rebuild
-    ORQ->>MCP: Persistir notas de rebuild como contexto adicional
+    UI->>API: POST /features/{fid}/hitl/responder\n{ interruptId, tipo: RECONSTRUIR, notas_rebuild }
+    API->>MCP: Tool TOOL_INTERRUPT — marcar InterruptHITL respondido
+    MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
+    API->>MCP: Tool TOOL_CONTEXTO — persistir notas de rebuild como contexto adicional
     MCP->>PG: INSERT gobernado
+    API->>BG: add_task(reanudar_grafo_4, thread_id, interruptId, notas_rebuild)
+    BG->>ORQ: ainvoke(Command(resume={interruptId: notas_rebuild}), config={thread_id})
     Note over ORQ,WK: Todos los workers regeneran sus secciones\nusando las notas del LT como contexto adicional
     Note over CONS: Sub Consistencia re-verifica todo desde cero
     Note over REDR: Sub Redactor hace pase final del documento reconstruido
     ORQ->>MCP: Actualizar version del PRD
     MCP->>PG: UPDATE gobernado
-    ORQ->>UI: interrupt — PRD reconstruido para revision
+    ORQ->>MCP: Tool TOOL_INTERRUPT — escribir nuevo InterruptHITL\n(PRD reconstruido, estado ESPERANDO_RESPUESTA)
+    MCP->>PG: INSERT InterruptHITL
+    MCP->>API: SSE /mcp/sse/interrupts
+    API->>UI: SSE relay /features/{fid}/hitl/stream
     UI->>LT: Muestra PRD reconstruido
   end
 

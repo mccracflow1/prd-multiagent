@@ -40,10 +40,10 @@ sequenceDiagram
   ORQ->>MCP: Tool TOOL_PLAN_HU — persistir plan via MCP
   MCP->>PG: INSERT gobernado
 
-  ORQ->>MCP: Tool TOOL_INTERRUPT — escribir InterruptHITL\n(tipo REVISION_PLAN, grafo GRAFO_3,\nestado PENDIENTE, payload plan estructurado)
-  MCP->>PG: INSERT InterruptHITL
-  MCP->>SSE: Emite evento SSE interrupt_activo al portal
-  SSE->>UI: Notifica interrupt activo (revision plan)
+  ORQ->>MCP: Tool TOOL_INTERRUPT — escribir InterruptHITL\n(tipo PLAN_REVISION, grafo GRAFO_3,\nestado ESPERANDO_RESPUESTA, payload plan estructurado)
+  MCP->>PG: INSERT InterruptHITL (estado pausado en checkpointer)
+  MCP->>API: SSE /mcp/sse/interrupts
+  API->>UI: SSE relay /features/{fid}/hitl/stream
   UI->>PO: Muestra plan de desarrollo estructurado
 
   alt PO solicita ajustes al plan
@@ -51,16 +51,16 @@ sequenceDiagram
     UI->>API: POST /features/{fid}/hitl/responder (ajustes plan)
     API->>MCP: Tool TOOL_INTERRUPT — marcar InterruptHITL respondido
     MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
-    API->>SSE: Encola REANUDAR_GRAFO con ajustes
-    SSE->>ORQ: Reanuda Grafo 3 con ajustes del PO
+    API->>BG: add_task(reanudar_grafo_3, thread_id, interruptId, ajustes)
+    BG->>ORQ: ainvoke(Command(resume=ajustes), config={thread_id})
     ORQ->>PLAN: Refina plan con indicaciones del PO
     PLAN-->>ORQ: Plan ajustado
     ORQ->>MCP: Tool TOOL_PLAN_HU — actualizar plan via MCP
     MCP->>PG: UPDATE gobernado
-    ORQ->>MCP: Tool TOOL_INTERRUPT — escribir nuevo InterruptHITL\n(plan ajustado, estado PENDIENTE)
-    MCP->>PG: INSERT InterruptHITL
-    MCP->>SSE: Emite evento SSE interrupt_activo
-    SSE->>UI: Notifica nuevo interrupt (plan ajustado)
+    ORQ->>MCP: Tool TOOL_INTERRUPT — escribir nuevo InterruptHITL\n(plan ajustado, estado ESPERANDO_RESPUESTA)
+    MCP->>PG: INSERT InterruptHITL (estado pausado en checkpointer)
+    MCP->>API: SSE /mcp/sse/interrupts
+    API->>UI: SSE relay /features/{fid}/hitl/stream
     UI->>PO: Muestra plan ajustado
   end
 
@@ -70,8 +70,8 @@ sequenceDiagram
   MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
   API->>MCP: Tool TOOL_PLAN_HU — marcar plan como aprobado
   MCP->>PG: UPDATE gobernado
-  API->>SSE: Encola REANUDAR_GRAFO con plan_aprobado=true
-  SSE->>ORQ: Reanuda Grafo 3 con plan aprobado
+  API->>BG: add_task(reanudar_grafo_3, thread_id, interruptId, plan_aprobado)
+  BG->>ORQ: ainvoke(Command(resume=plan_aprobado), config={thread_id})
 
   loop Generacion y refinamiento de HU hasta que todo este aprobado
 
@@ -101,10 +101,10 @@ sequenceDiagram
     ORQ->>MCP: Tool TOOL_PLAN_HU — persistir JSON de HU\n(payload incluye criteriosAceptacion: CriterioGherkin[])
     MCP->>PG: INSERT gobernado
 
-    ORQ->>MCP: Tool TOOL_INTERRUPT — escribir InterruptHITL\n(tipo REVISION_HU_JSON, grafo GRAFO_3,\nestado PENDIENTE, payload HU[])
-    MCP->>PG: INSERT InterruptHITL
-    MCP->>SSE: Emite evento SSE interrupt_activo al portal
-    SSE->>UI: Notifica interrupt activo (revision JSON de HU)
+    ORQ->>MCP: Tool TOOL_INTERRUPT — escribir InterruptHITL\n(tipo HU_REVISION, grafo GRAFO_3,\nestado ESPERANDO_RESPUESTA, payload HU[])
+    MCP->>PG: INSERT InterruptHITL (estado pausado en checkpointer)
+    MCP->>API: SSE /mcp/sse/interrupts
+    API->>UI: SSE relay /features/{fid}/hitl/stream
     UI->>PO: Muestra lista interactiva de HU con estado PENDIENTE_REVISION
 
     PO->>UI: Marca cada HU como APROBADA o EN_ITERACION con comentario
@@ -113,8 +113,8 @@ sequenceDiagram
     UI->>API: POST /features/{fid}/hitl/responder\n(interruptId, revisiones[]{huId, estado, comentario})
     API->>MCP: Tool TOOL_INTERRUPT — marcar InterruptHITL respondido
     MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
-    API->>SSE: Encola REANUDAR_GRAFO con revisiones del PO
-    SSE->>ORQ: Reanuda Grafo 3 con seleccion del PO
+    API->>BG: add_task(reanudar_grafo_3, thread_id, interruptId, revisiones)
+    BG->>ORQ: ainvoke(Command(resume=revisiones), config={thread_id})
 
     alt Hay HU marcadas EN_ITERACION
       ORQ->>MCP: Tool TOOL_PLAN_HU — persistir comentarios del PO por HU
@@ -128,10 +128,10 @@ sequenceDiagram
       ORQ->>MCP: Tool TOOL_PLAN_HU — actualizar version de HU refinadas
       MCP->>PG: UPDATE gobernado
     else Todas las HU aprobadas
-      ORQ->>MCP: Tool TOOL_INTERRUPT — escribir InterruptHITL\n(tipo HU_SET_LISTO, estado PENDIENTE)
-      MCP->>PG: INSERT InterruptHITL
-      MCP->>SSE: Emite evento SSE interrupt_activo
-      SSE->>UI: Notifica set final de HU listo para aprobacion
+      ORQ->>MCP: Tool TOOL_INTERRUPT — escribir InterruptHITL\n(tipo HU_SET_LISTO, estado ESPERANDO_RESPUESTA)
+      MCP->>PG: INSERT InterruptHITL (estado pausado en checkpointer)
+      MCP->>API: SSE /mcp/sse/interrupts
+      API->>UI: SSE relay /features/{fid}/hitl/stream
     end
 
   end

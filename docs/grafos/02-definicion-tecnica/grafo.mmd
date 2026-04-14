@@ -38,7 +38,7 @@ flowchart TB
 
     CONS["Consolidar y persistir en MCP:\n— GI_FINAL con nfrs[], adrs[], componentesTecnicos[]\n— HTTP POST directo a API /internal/features/{fid}/estado\n   { estadoFlujo: GI_FINAL_PENDIENTE }\n   usando service token (no JWT de usuario)"]
 
-    REV[["interrupt LT — revision GI final\nGrafo escribe InterruptHITL { tipo: REVISION_GI, grafo: GRAFO_2 }\nLT revisa GI final en el portal\nLT responde conforme o solicita ajustes via POST /hitl/responder\nSi conforme: grafo valida DSR y avanza\nSi ajustes: grafo vuelve a ronda de workers"]]
+    REV[["interrupt LT — revision GI final\nGrafo escribe InterruptHITL { tipo: GI_REVISION, grafo: GRAFO_2 }\nLT revisa GI final en el portal\nLT responde conforme o solicita ajustes via POST /hitl/responder\nSi conforme: grafo valida DSR y avanza\nSi ajustes: grafo vuelve a ronda de workers"]]
 
     LEE --> ORQ
     ORQ --> ARQ & FUN & DAT & INT & PER & DEV & RIE & DEU

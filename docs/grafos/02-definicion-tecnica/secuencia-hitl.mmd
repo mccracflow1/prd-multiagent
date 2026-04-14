@@ -57,10 +57,10 @@ sequenceDiagram
       ORQ->>ORQ: Genera preguntas tecnicas dirigidas a items abiertos
       ORQ->>MCP: Tool TOOL_CONTEXTO — persistir sintesis tecnica
       MCP->>PG: INSERT gobernado
-      ORQ->>MCP: Tool TOOL_INTERRUPT — escribir InterruptHITL\n(tipo TANDA_PREGUNTAS_TECNICAS, grafo GRAFO_2,\nestado PENDIENTE, payload preguntas[])
-      MCP->>PG: INSERT InterruptHITL
-      MCP->>SSE: Emite evento SSE interrupt_activo al portal
-      SSE->>UI: Notifica interrupt activo (tanda preguntas tecnicas)
+      ORQ->>MCP: Tool TOOL_INTERRUPT — escribir InterruptHITL\n(tipo TANDA_PREGUNTAS, grafo GRAFO_2,\nestado ESPERANDO_RESPUESTA, payload preguntas[])
+      MCP->>PG: INSERT InterruptHITL (estado pausado en checkpointer)
+      MCP->>API: SSE /mcp/sse/interrupts
+      API->>UI: SSE relay /features/{fid}/hitl/stream
       UI->>LT: Muestra preguntas
       LT->>UI: Responde
       UI->>API: POST /features/{fid}/hitl/responder (respuestas[])
@@ -68,8 +68,8 @@ sequenceDiagram
       MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
       API->>MCP: Tool TOOL_CONTEXTO — persistir respuestas
       MCP->>PG: UPDATE gobernado
-      API->>SSE: Encola REANUDAR_GRAFO con respuestas
-      SSE->>ORQ: Reanuda Grafo 2 con respuestas del LT
+      API->>BG: add_task(reanudar_grafo_2, thread_id, interruptId, respuestas)
+      BG->>ORQ: ainvoke(Command(resume=respuestas), config={thread_id})
     else Todo cerrado — Sub Critico confirma completitud
       ORQ->>ORQ: Consolida componentes, tecnologias, ADRs y NFRs
     end
@@ -86,7 +86,7 @@ sequenceDiagram
   ORQ->>API: HTTP POST /internal/features/{fid}/estado\nHeader: X-Service-Token\nBody: { estadoFlujo: GI_FINAL_PENDIENTE }
   API->>PG: UPDATE estadoFlujo=GI_FINAL_PENDIENTE
 
-  ORQ->>MCP: Tool TOOL_INTERRUPT — escribir InterruptHITL\n(tipo REVISION_GI_FINAL, grafo GRAFO_2,\nestado ESPERANDO_RESPUESTA, payload GI final con NFRs)
+  ORQ->>MCP: Tool TOOL_INTERRUPT — escribir InterruptHITL\n(tipo GI_REVISION, grafo GRAFO_2,\nestado ESPERANDO_RESPUESTA, payload GI final con NFRs)
   MCP->>PG: INSERT InterruptHITL (estado pausado en checkpointer)
   MCP->>API: SSE /mcp/sse/interrupts
   API->>UI: SSE relay /features/{fid}/hitl/stream
@@ -108,9 +108,16 @@ sequenceDiagram
       UI->>LT: Portal muestra item DSR fallido y bloquea transicion\n(API retorna HTTP 422 con item_fallido)
       Note over LT,UI: LT debe corregir el item indicado\n(ej: completar NFRs, asignar TBD, etc.) y reintentar DSR
     else DSR aprobado — todos los items OK
-      UI->>API: POST /features/{fid}/hitl/responder (comprension aprobada)\n+ PATCH estado REQ_TECNICOS_APROBADOS\n(body incluye dsr_checklist con 6 items aprobados)
+      UI->>API: POST /features/{fid}/hitl/responder\n{ interruptId, tipo: APROBACION, gi_final_aprobado: true }
       API->>MCP: Tool TOOL_INTERRUPT — marcar InterruptHITL respondido
       MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
+      API->>BG: add_task(reanudar_grafo_2, thread_id, interruptId, aprobacion)
+      BG->>ORQ: ainvoke(Command(resume={interruptId: aprobacion}), config={thread_id})
+      ORQ->>MCP: Tool TOOL_INTERRUPT — marcar PROCESADO
+      MCP->>PG: UPDATE InterruptHITL (estado=PROCESADO)
+      
+      Note over LT,API: Transición de estado independiente con checklist DSR
+      UI->>API: PATCH /features/{fid}/estado\n{ estado: REQ_TECNICOS_APROBADOS, dsr_checklist: { ... 6 items } }
       API->>PG: UPDATE estadoFlujo=REQ_TECNICOS_APROBADOS
     end
   end

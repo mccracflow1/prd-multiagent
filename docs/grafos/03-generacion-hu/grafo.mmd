@@ -20,7 +20,7 @@ flowchart TB
 
     LEE["Leer GI final via MCP\n(componentes, ADRs, ACs)"]
     PLAN_AGT["Sub Planificador\nDescompone GI en objetivos y componentes\nGenera plan estructurado de desarrollo"]
-    INT_PLAN[["interrupt PO — revisión de plan (interrupt 1)\nGrafo escribe InterruptHITL {\n  tipo: PLAN, grafo: GRAFO_3,\n  payloadPregunta: { planId, objetivos[], componentes[] }\n}\nSSE notifica portal → muestra plan al PO\nPO responde 'aprobado' o 'ajustar X' via POST /hitl/responder\nGrafoDispatcher publica REANUDAR_GRAFO\nGrafo lee respuesta via MCP Tool InterruptHITL:\n  — si aprobado: MCP actualiza PlanDesarrollo.aprobadoPor=PO, lanza workers\n  — si ajuste: Sub Planificador reescribe el plan"]]
+    INT_PLAN[["interrupt PO — revisión de plan (interrupt 1)\nGrafo escribe InterruptHITL {\n  tipo: PLAN_REVISION, grafo: GRAFO_3,\n  payloadPregunta: { planId, objetivos[], componentes[] }\n}\nSSE notifica portal → muestra plan al PO\nPO responde 'aprobado' o 'ajustar X' via POST /hitl/responder\nBackgroundTaskRunner reanuda grafo via ainvoke(Command(resume=...))\nGrafo lee respuesta via MCP Tool InterruptHITL:\n  — si aprobado: MCP actualiza PlanDesarrollo.aprobadoPor=PO, lanza workers\n  — si ajuste: Sub Planificador reescribe el plan"]]
 
     subgraph WORKERS["Workers IA — ejecucion paralela por componente del plan"]
       direction LR
@@ -37,7 +37,7 @@ flowchart TB
 
     GEN_JSON["Genera JSON de HU\ntitulo, como, quiero, para\ncriterios_aceptacion (Gherkin: Dado/Cuando/Entonces)\ncomponente, dependencias, estado: PENDIENTE_REVISION\nworkerResponsable: nombre del sub-agente (Sub Dev Backend / Sub Dev Frontend / etc.)"]
 
-    INT_HU[["interrupt PO — revisión JSON de HU (interrupt 2)\nGrafo escribe InterruptHITL {\n  tipo: REVISION_HU, grafo: GRAFO_3,\n  payloadPregunta: { huIds: [...], totalPendientes: N }\n}\nSSE notifica portal → muestra HUs al PO\nPO marca cada HU APROBADA o EN_ITERACION con comentario\n  via PATCH /historias/{hid} (API, no MCP)\nPortal llama POST /hitl/responder cuando termina la revisión\nGrafo lee estado de HUs via MCP Tool Plan y HU para saber cuáles re-generar"]]
+    INT_HU[["interrupt PO — revisión JSON de HU (interrupt 2)\nGrafo escribe InterruptHITL {\n  tipo: HU_REVISION, grafo: GRAFO_3,\n  payloadPregunta: { huIds: [...], totalPendientes: N }\n}\nSSE notifica portal → muestra HUs al PO\nPO marca cada HU APROBADA o EN_ITERACION con comentario\n  via PATCH /historias/{hid} (API, no MCP)\nPortal llama POST /hitl/responder cuando termina la revisión\nGrafo lee estado de HUs via MCP Tool Plan y HU para saber cuáles re-generar"]]
 
     DEC_HU{"HU en\nEN_ITERACION?"}
 

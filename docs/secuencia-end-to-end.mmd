@@ -264,7 +264,7 @@ sequenceDiagram
 
   loop Para cada batch de HUs seleccionadas
     LT->>UI: Selecciona 1+ HUs sin PRD en S9
-    UI->>API: POST /prds/generar {featureId, huIds[]}
+    UI->>API: POST /features/{fid}/prds/generar {huIds[]}
     API->>BG: add_task lanzar_grafo_4 con huIds
     BG->>G4: ainvoke Grafo 4 con thread_id único por batch
 

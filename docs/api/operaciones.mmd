@@ -6,7 +6,7 @@ flowchart TB
 %% Los agentes NUNCA llaman a la API. Los agentes leen artefactos de MCP, no de la API.
 %% La API lee artefactos de agente (ComponenteTecnico, ADR, HU, PRD) solo para servirlos al portal.
 %%
-%% GrafoDispatcher: publica un evento interno (background task) que inicia el grafo LangGraph.
+%% BackgroundTaskRunner: publica un evento interno (FastAPI BackgroundTasks) que inicia el grafo LangGraph.
 %% La transicion GI_FINAL_PENDIENTE es la unica que el propio grafo senaliza de vuelta a la API.
 
   %% ── CRUD BASE ────────────────────────────────────────────────────────────
@@ -55,7 +55,7 @@ flowchart TB
     T0_SVC["FeatureService: validar transicion BORRADOR a DIAGNOSTICANDO"]
     T0_R["SQLAlchemy: SELECT feature WHERE id=fid\n— verifica estadoFlujo=BORRADOR"]
     T0_W["SQLAlchemy: UPDATE feature\nSET estadoFlujo=DIAGNOSTICANDO, actualizadoEn=now\nWHERE id=fid"]
-    T0_DISP["GrafoDispatcher: publicar evento\n{ featureId, tipo: INICIAR_DIAGNOSTICO }\n→ inicia Grafo 0 (Diagnóstico + Comprensión)"]
+    T0_DISP["BackgroundTaskRunner: add_task(lanzar_grafo_0)\n{ featureId, thread_id, tipo: INICIAR_DIAGNOSTICO }\n→ inicia Grafo 0 (Diagnóstico + Comprensión)"]
     T0_EP --> T0_AUTH --> T0_SVC --> T0_R --> T0_W --> T0_DISP
   end
 
@@ -104,7 +104,7 @@ flowchart TB
     T2A_AUTH["AuthDependency: extrae rol=LT, valida JWT"]
     T2A_R["SQLAlchemy: SELECT feature WHERE id=fid\n— verifica estadoFlujo=GI_BORRADOR"]
     T2A_W["SQLAlchemy: UPDATE feature\nSET estadoFlujo=DEFINIENDO_REQ_TECNICOS, actualizadoEn=now\nWHERE id=fid"]
-    T2A_DISP["GrafoDispatcher: publicar evento\n{ featureId, tipo: INICIAR_DEF_TECNICA }\n→ inicia Grafo 2"]
+    T2A_DISP["BackgroundTaskRunner: add_task(lanzar_grafo_2)\n{ featureId, thread_id, tipo: INICIAR_DEF_TECNICA }\n→ inicia Grafo 2"]
     T2A_EP --> T2A_AUTH --> T2A_R --> T2A_W --> T2A_DISP
   end
 
@@ -142,7 +142,7 @@ flowchart TB
     T3A_AUTH["AuthDependency: extrae rol=PO, valida JWT"]
     T3A_R["SQLAlchemy: SELECT feature WHERE id=fid\n— verifica estadoFlujo=REQ_TECNICOS_APROBADOS"]
     T3A_W["SQLAlchemy: UPDATE feature\nSET estadoFlujo=GENERANDO_HU, actualizadoEn=now\nWHERE id=fid"]
-    T3A_DISP["GrafoDispatcher: publicar evento\n{ featureId, tipo: INICIAR_GEN_HU }\n→ inicia Grafo 3"]
+    T3A_DISP["BackgroundTaskRunner: add_task(lanzar_grafo_3)\n{ featureId, thread_id, tipo: INICIAR_GEN_HU }\n→ inicia Grafo 3"]
     T3A_EP --> T3A_AUTH --> T3A_R --> T3A_W --> T3A_DISP
   end
 
@@ -174,7 +174,7 @@ flowchart TB
     direction TB
     P1["Router PRD\nGET /features/{fid}/historias?estado=APROBADA\nSELECT historiausuario\nWHERE featureId=fid AND estado=APROBADA"]
     P2["Router PRD\nPOST /features/{fid}/prds/generar\nBody: { huIds: [id1, id2, ...] }\nSELECT historiausuario WHERE id IN (huIds)\n— valida que todas son de fid y estado=APROBADA\nINSERT prd(\n  featureId=fid, huIdsJson=[...], titulo=PRD-batch-N,\n  estado=EN_CONSTRUCCION, creadoEn=now\n)"]
-    P3["GrafoDispatcher: publicar evento\n{ featureId, prdId, huIds, tipo: INICIAR_GEN_PRD }\n→ inicia Grafo 4"]
+    P3["BackgroundTaskRunner: add_task(lanzar_grafo_4)\n{ featureId, prdId, huIds, thread_id, tipo: INICIAR_GEN_PRD }\n→ inicia Grafo 4"]
     P1 --> P2 --> P3
   end
 
@@ -229,7 +229,7 @@ flowchart TB
     PF2["AuthDependency: extrae rol=LT, valida JWT"]
     PF3["SQLAlchemy: SELECT prd WHERE id=prid\n— verifica estado=EN_REVISION_LT"]
     PF4["SQLAlchemy: UPDATE prd\nSET feedbackRevision=comentarios, estadoFeedback=tipo, actualizadoEn=now\nWHERE id=prid"]
-    PF5["GrafoDispatcher: publicar evento\n{ featureId, prdId, tipo: FEEDBACK_PRD, feedbackTipo: REVISION_PUNTUAL | RECONSTRUIR }\n→ el Grafo 4 en pausa reanuda con el feedback del LT"]
+    PF5["BackgroundTaskRunner: add_task(reanudar_grafo_4)\n{ featureId, prdId, thread_id, tipo: FEEDBACK_PRD, feedbackTipo: REVISION_PUNTUAL | RECONSTRUIR }\n→ el Grafo 4 en pausa reanuda con el feedback del LT"]
     PF1 --> PF2 --> PF3 --> PF4 --> PF5
   end
 

@@ -99,7 +99,7 @@ flowchart LR
 
   %% ── GRAFO 4 — GENERACION PRD (invocable N veces) ─────────────────────────
   subgraph GRAFO4["Grafo 4 — Generacion PRD  |  HITL: LT  |  Invocable N veces  |  Estado: HU_APROBADAS"]
-    F4_trigger["LT selecciona 1+ HUs en S9\nPortal POST /prds/generar\n→ LangGraph Grafo 4 (no PATCH estado)"]
+    F4_trigger["LT selecciona 1+ HUs en S9\nPortal POST /features/{fid}/prds/generar\n→ LangGraph Grafo 4 (no PATCH estado)"]
     F4_workers["7 workers en paralelo\nGeneran secciones del PRD\nleen HUs + GI Final via MCP"]
     F4_consistencia["Sub Consistencia (paralelo)\nDetecta cruces entre PRDs\nproduce mapa de conflictos"]
     F4_critico["Sub Critico\nVerifica implementabilidad\ncero TBD, cero ambiguedad"]

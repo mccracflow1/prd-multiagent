@@ -22,7 +22,8 @@ flowchart TD
 
   CONSOLIDAR["Consolidar componentes\ntecnologias, ADRs y NFRs\n(Sub Arquitecto ya propuso NFRs numericos)"]
   PERSIST_GI[Persistir GI actualizada via MCP]
-  REVISION[interrupt: enviar GI final al LT\npara revision incluyendo NFRs con valores numericos]
+  SIGNAL_GI_FINAL["Grafo senaliza GI_FINAL_PENDIENTE\nvia HTTP POST /internal/features/{fid}/estado\n(service token, no JWT de usuario)"]
+  REVISION[interrupt HITL: enviar GI final al LT\npara revision incluyendo NFRs con valores numericos\ntipo: GI_REVISION]
   CONFORME{LT conforme?}
 
   APROBAR["LT aprueba en portal\n(valida NFRs con valores numericos)"]
@@ -35,7 +36,7 @@ flowchart TD
   START --> INICIA --> PATCH_INI --> DISPARO --> LEER
   LEER --> DELEGAR --> LEER_CTX --> APORTES --> SINTESIS --> EVALUA --> FALTAN
   FALTAN -->|si| PREGUNTAS --> PERSIST_PREG --> INTERRUPT --> RESPONDE --> PERSIST_RESP --> DELEGAR
-  FALTAN -->|no| CONSOLIDAR --> PERSIST_GI --> REVISION --> CONFORME
+  FALTAN -->|no| CONSOLIDAR --> PERSIST_GI --> SIGNAL_GI_FINAL --> REVISION --> CONFORME
   CONFORME -->|ajustes| DELEGAR
   CONFORME -->|si| APROBAR --> DSR_CHECK --> DSR_OK
   DSR_OK -->|no — item fallido| DSR_BLOQUEO --> DSR_CHECK
