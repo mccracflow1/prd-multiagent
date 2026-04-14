@@ -1,9 +1,9 @@
 %% Secuencia HITL: Grafo 1 — Elicitacion funcional (7 workers + Sub Critico)
 %% IMPORTANTE: Este es Grafo 1 (elicitacion). Fase 0/1 (diagnostico + comprension) son del Grafo 0.
-%% Precondicion: Grafo 0 ya completo; feature en estado ELICITANDO; DIAGNOSTICO + COMPRENSION disponibles en MCP.
-%% Workers corren en paralelo; Sub Critico evalua completitud y decide si continuar o cerrar.
-%% Canal HITL: el grafo escribe un InterruptHITL via MCP → SSE relayed por API → PO responde via API → API reanuda grafo via ainvoke.
-%% Lanzamiento: FastAPI BackgroundTasks. Reanudacion: LangGraph ainvoke(Command(resume=...)).
+%% Precondicion: Grafo 0 ya completo - feature en estado ELICITANDO - DIAGNOSTICO + COMPRENSION disponibles en MCP.
+%% Workers corren en paralelo - Sub Critico evalua completitud y decide si continuar o cerrar.
+%% Canal HITL: grafo escribe InterruptHITL via MCP - SSE relayed por API - PO responde via API - API reanuda grafo via ainvoke.
+%% Lanzamiento: FastAPI BackgroundTasks. Reanudacion: LangGraph ainvoke Command resume.
 sequenceDiagram
   autonumber
   actor PO as PO
@@ -17,152 +17,75 @@ sequenceDiagram
   participant PG as PostgreSQL
 
   Note over WK: Funcional · UX · Datos · Impacto · Legal · PO · Contexto
-  Note over UI,PG: Precondicion: Grafo 0 ya completo; feature en estado ELICITANDO; DIAGNOSTICO+COMPRENSION en MCP
+  Note over UI,PG: Precondicion: Grafo 0 completo - feature en ELICITANDO - DIAGNOSTICO y COMPRENSION en MCP
 
-  API->>BG: add_task(lanzar_grafo_1, featureId, thread_id)
+  API->>BG: add_task lanzar_grafo_1 con thread_id
   BG->>ORQ: ainvoke Grafo 1 con thread_id
 
-  Note over ORQ,MCP: ── ELICITACION — Grafo 1 lee contexto y arranca loop ──
+  Note over ORQ,MCP: Loop de elicitacion - Grafo 1 lee contexto y arranca
 
-  ORQ->>MCP: Tool TOOL_SESION — leer idea (SE_DIAG payload)
+  ORQ->>MCP: Tool TOOL_CONTEXTO - leer DIAGNOSTICO y COMPRENSION del Grafo 0
   MCP->>PG: SELECT gobernado
-  PG-->>MCP: Idea inicial
-  MCP-->>ORQ: Payload idea
+  PG-->>MCP: DIAGNOSTICO + COMPRENSION
+  MCP-->>ORQ: Contexto base establecido
 
-  ORQ->>ORQ: Analiza idea: detecta vacios, supuestos implicitos,\nposibles contradicciones
+  loop Rondas de elicitacion hasta completitud
 
-  ORQ->>MCP: Tool TOOL_SESION — escribir diagnostico (tipo SE_DIAG,\nvacios, supuestos, contradicciones)
-  MCP->>PG: INSERT gobernado
+    ORQ->>WK: Despacha 7 workers en paralelo con contexto acumulado
+    WK->>MCP: Tool TOOL_CONTEXTO - leer contexto acumulado
+    MCP-->>WK: Contexto de todas las rondas previas
+    WK->>WK: Cada worker analiza desde su perspectiva
+    WK-->>ORQ: Aportes consolidados
 
-  ORQ->>MCP: Tool TOOL_INTERRUPT — escribir InterruptHITL\n(tipo DIAGNOSTICO_REVISION, grafo GRAFO_1,\nestado PENDIENTE, payload diagnostico)
-  MCP->>PG: INSERT InterruptHITL
-  MCP->>SSE: Emite evento SSE interrupt_activo al portal
-  SSE->>UI: Notifica interrupt activo (tipo DIAGNOSTICO_REVISION)
-  UI->>PO: Muestra diagnostico: vacios detectados, supuestos, contradicciones
+    ORQ->>CRIT: Sub Critico evalua completitud del contexto TOTAL
+    CRIT->>MCP: Tool TOOL_CONTEXTO - leer contexto acumulado completo
+    MCP-->>CRIT: Contexto TOTAL
+    CRIT->>CRIT: Produce lista: items cerrados vs items abiertos
 
-  alt PO corrige el diagnostico
-    PO->>UI: Envia correcciones al diagnostico
-    UI->>API: POST /features/{fid}/hitl/responder\n(interruptId, respuesta con correcciones)
-    API->>MCP: Tool TOOL_INTERRUPT — marcar InterruptHITL respondido
-    MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
-    API->>SSE: Encola REANUDAR_GRAFO con payload correcciones
-    SSE->>ORQ: Reanuda Grafo 1 con correcciones del PO
-    ORQ->>MCP: Tool TOOL_SESION — actualizar diagnostico con correcciones
-    MCP->>PG: UPDATE gobernado
-    ORQ->>MCP: Tool TOOL_INTERRUPT — escribir nuevo InterruptHITL\n(diagnostico corregido, estado PENDIENTE)
-    MCP->>PG: INSERT InterruptHITL
-    MCP->>SSE: Emite evento SSE interrupt_activo
-    SSE->>UI: Notifica nuevo interrupt
-    UI->>PO: Muestra diagnostico actualizado
-  end
+    alt Items abiertos detectados
 
-  PO->>UI: Confirma diagnostico
-  UI->>API: POST /features/{fid}/hitl/responder (diagnostico_confirmado: true)
-  API->>MCP: Tool TOOL_INTERRUPT — marcar InterruptHITL respondido
-  MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
-  API->>SSE: Encola REANUDAR_GRAFO con diagnostico_confirmado=true
-  SSE->>ORQ: Reanuda Grafo 1 — avanza a Fase 1
+      CRIT->>ORQ: Genera preguntas dirigidas solo a items abiertos
+      ORQ->>MCP: Tool TOOL_SESION - escribir TandaPreguntas
+      MCP->>PG: INSERT TandaPreguntas gobernado
 
-  Note over ORQ,MCP: ── FASE 1 — Comprension y validacion ──
+      ORQ->>MCP: Tool TOOL_INTERRUPT - escribir InterruptHITL tipo TANDA_PREGUNTAS estado ESPERANDO_RESPUESTA
+      MCP->>PG: INSERT InterruptHITL con estado pausado en checkpointer
+      MCP->>API: SSE evento a endpoint mcp sse interrupts
+      API->>UI: SSE relay a endpoint features hitl stream
+      UI->>PO: Muestra tanda de preguntas en pantalla S3
 
-  ORQ->>ORQ: Elabora comprension completa:\nque se quiere construir, objetivo de negocio,\nvalor que entrega, alcance de la feature
+      PO->>UI: Responde preguntas de la tanda
+      UI->>API: POST features hitl responder con interruptId y respuesta
+      API->>MCP: Tool TOOL_INTERRUPT - marcar InterruptHITL RESPONDIDO
+      MCP->>PG: UPDATE InterruptHITL estado RESPONDIDO
+      API->>MCP: Tool TOOL_SESION - escribir RespuestaHumano
+      MCP->>PG: INSERT RespuestaHumano gobernado
+      API->>BG: add_task reanudar_grafo_1 con thread_id e interruptId
+      BG->>ORQ: ainvoke Command resume con respuesta y config thread_id
+      ORQ->>MCP: Tool TOOL_INTERRUPT - marcar InterruptHITL PROCESADO
+      MCP->>PG: UPDATE InterruptHITL estado PROCESADO
 
-  ORQ->>MCP: Tool TOOL_SESION — escribir comprension (tipo SE_COMP,\nobjetivo, valor, alcance)
-  MCP->>PG: INSERT gobernado
+      Note over ORQ,CRIT: Nueva ronda con respuestas del PO incorporadas
 
-  ORQ->>MCP: Tool TOOL_INTERRUPT — escribir InterruptHITL\n(tipo COMPRENSION_REVISION, estado PENDIENTE, payload comprension)
-  MCP->>PG: INSERT InterruptHITL
-  MCP->>SSE: Emite evento SSE interrupt_activo
-  SSE->>UI: Notifica interrupt activo (tipo COMPRENSION_REVISION)
-  UI->>PO: Muestra comprension: objetivo, valor, alcance
+    else Todo cerrado - completitud alcanzada
 
-  alt PO corrige la comprension
-    PO->>UI: Envia correcciones a la comprension
-    UI->>API: POST /features/{fid}/hitl/responder (correcciones comprension)
-    API->>MCP: Tool TOOL_INTERRUPT — marcar InterruptHITL respondido
-    MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
-    API->>SSE: Encola REANUDAR_GRAFO con correcciones
-    SSE->>ORQ: Reanuda Grafo 1 con correcciones del PO
-    ORQ->>MCP: Tool TOOL_SESION — actualizar comprension (SE_COMP)
-    MCP->>PG: UPDATE gobernado
-    ORQ->>MCP: Tool TOOL_INTERRUPT — escribir nuevo InterruptHITL\n(comprension corregida, estado PENDIENTE)
-    MCP->>PG: INSERT InterruptHITL
-    MCP->>SSE: Emite evento SSE interrupt_activo
-    SSE->>UI: Notifica nuevo interrupt
-    UI->>PO: Muestra comprension actualizada
-  end
+      CRIT->>ORQ: Sub Critico propone cierre - no hay items abiertos
+      ORQ->>MCP: Tool TOOL_GI - consolidar GI borrador con contexto acumulado
+      MCP->>PG: INSERT ArtefactoMemoriaAgente tipo GI_BORRADOR gobernado
+      ORQ-->>API: Grafo 1 completo - GI borrador listo
 
-  PO->>UI: Aprueba comprension de feature ⏸
-  UI->>API: PATCH estado a ELICITANDO\n+ POST /features/{fid}/hitl/responder (comprension_aprobada: true)
-  API->>PG: UPDATE estadoFlujo=ELICITANDO
-  API->>MCP: Tool TOOL_INTERRUPT — marcar InterruptHITL respondido
-  MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
-  API->>SSE: Encola REANUDAR_GRAFO con comprension_aprobada=true
-  SSE->>ORQ: Reanuda Grafo 1 — inicia loop de elicitacion
+      Note over UI,PG: PO confirma cierre de elicitacion en pantalla S4
 
-  Note over ORQ,MCP: ── ELICITACION ESTRUCTURADA — loop de rondas ──
+      PO->>UI: Confirma cierre de elicitacion
+      UI->>API: PATCH features estado ELICITACION_COMPLETADA con giArtefactoId
+      API->>PG: UPDATE feature estadoFlujo ELICITACION_COMPLETADA
+      API->>PG: UPDATE sesionelicitacion estadoSesion CERRADA
+      API->>PG: UPDATE feature estadoFlujo GI_BORRADOR auto-avance con giArtefactoId
 
-  ORQ->>MCP: Tool TOOL_CONTEXTO — crear proyecto si no existe
-  MCP->>PG: INSERT o no-op gobernado
-  ORQ->>MCP: Tool TOOL_CONTEXTO — persistir contexto inicial idea
-  MCP->>PG: INSERT gobernado
+      Note over ORQ,MCP: Grafo 1 completo - GI borrador disponible en MCP para Grafo 2
 
-  loop Ronda de elicitacion — repite hasta que Critico confirme completitud
-
-    Note over ORQ,WK: Despacho paralelo: cada worker recibe contexto acumulado
-    ORQ->>WK: Despacha 7 workers con contexto de ronda
-
-    WK->>MCP: Cada worker — Tool TOOL_CONTEXTO lee contexto e historial previo
-    MCP->>PG: SELECT gobernado
-    PG-->>MCP: Contexto acumulado
-    MCP-->>WK: Payload contexto
-
-    WK-->>ORQ: Aportes por perspectiva (7 respuestas)
-
-    ORQ->>ORQ: Sintesis: consolida los 7 aportes
-
-    ORQ->>CRIT: Envia sintesis + historial completo para evaluacion
-    CRIT->>MCP: Tool TOOL_CONTEXTO — lee historial de todas las rondas
-    MCP->>PG: SELECT gobernado
-    PG-->>MCP: Historial
-    MCP-->>CRIT: Historial completo
-
-    CRIT-->>ORQ: Lista items cerrados / items abiertos
-
-    alt Hay items abiertos
-      ORQ->>ORQ: Genera preguntas dirigidas solo a items abiertos
-      ORQ->>MCP: Tool TOOL_SESION — persistir sintesis y tanda de preguntas\n(subagente, preguntas[])
-      MCP->>PG: INSERT gobernado
-      ORQ->>MCP: Tool TOOL_INTERRUPT — escribir InterruptHITL\n(tipo TANDA_PREGUNTAS, estado PENDIENTE, payload preguntas[])
-      MCP->>PG: INSERT InterruptHITL
-      MCP->>SSE: Emite evento SSE interrupt_activo
-      SSE->>UI: Notifica interrupt activo (tanda de preguntas)
-      UI->>PO: Muestra preguntas
-      PO->>UI: Responde tanda
-      UI->>API: POST /features/{fid}/hitl/responder (respuestas[])
-      API->>MCP: Tool TOOL_INTERRUPT — marcar InterruptHITL respondido
-      MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
-      API->>MCP: Tool TOOL_SESION — persistir RespuestaHumano
-      MCP->>PG: INSERT gobernado
-      API->>SSE: Encola REANUDAR_GRAFO con respuestas
-      SSE->>ORQ: Reanuda Grafo 1 con respuestas del PO
-    else Todo cerrado — Sub Critico confirma completitud
-      ORQ->>MCP: Tool TOOL_INTERRUPT — escribir InterruptHITL\n(tipo ELICITACION_LISTA_CIERRE, estado PENDIENTE)
-      MCP->>PG: INSERT InterruptHITL
-      MCP->>SSE: Emite evento SSE interrupt_activo
-      SSE->>UI: Notifica elicitacion lista para cierre
     end
 
   end
-
-  PO->>UI: Confirma cierre
-  UI->>API: POST /features/{fid}/hitl/responder (cierre_confirmado: true)
-  API->>MCP: Tool TOOL_INTERRUPT — marcar InterruptHITL respondido
-  MCP->>PG: UPDATE InterruptHITL (estado=RESPONDIDO)
-
-  Note over UI,PG: Transicion de estado desde el front via API
-
-  UI->>API: PATCH estado Feature a ELICITACION_COMPLETADA
-  API->>PG: UPDATE estado
 
   Note over ORQ,MCP: Agentes nunca acceden a PG sin MCP

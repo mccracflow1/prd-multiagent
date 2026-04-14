@@ -8,40 +8,40 @@
 flowchart TB
 
   subgraph DISPARO["Disparo"]
-    ELIC["Feature en estado ELICITANDO\nGrafo 0 ya completo\nDIAGNOSTICO + COMPRENSION disponibles en MCP"]
-    CAMBIO["API lanza Grafo 1 via BackgroundTasks\ncon thread_id = featureId\nLee contexto desde MCP"]
+    ELIC["Feature en estado ELICITANDO<br/>Grafo 0 ya completo<br/>DIAGNOSTICO + COMPRENSION disponibles en MCP"]
+    CAMBIO["API lanza Grafo 1 via BackgroundTasks<br/>con thread_id = featureId<br/>Lee contexto desde MCP"]
     ELIC --> CAMBIO
   end
 
   subgraph UI_PO["Portal — Product Owner"]
-    PANT[Pantalla S3 · ELICITANDO\nmuestra preguntas de la tanda actual\ny GI borrador en panel derecho]
-    RESP_PO[PO escribe respuestas\npor pregunta de la tanda]
-    APR[PO confirma cierre de elicitacion\nen pantalla S4 · ELICITACION_COMPLETADA]
+    PANT["Pantalla S3 · ELICITANDO<br/>muestra preguntas de la tanda actual<br/>y GI borrador en panel derecho"]
+    RESP_PO["PO escribe respuestas<br/>por pregunta de la tanda"]
+    APR["PO confirma cierre de elicitacion<br/>en pantalla S4 · ELICITACION_COMPLETADA"]
   end
 
   subgraph GRAFO["LangGraph — Grafo 1 Elicitacion"]
     direction TB
 
-    LEE["Leer contexto inicial via MCP:\n— payload del evento: { featureId }\n— Tool Contexto: lee DIAGNOSTICO y COMPRENSION\n— Tool Sesion: lee sesiones previas si hay reanudacion\nContexto base establecido para el loop"]
+    LEE["Leer contexto inicial via MCP:<br/>— payload del evento<br/>— Tool Contexto: lee DIAGNOSTICO y COMPRENSION<br/>— Tool Sesion: lee sesiones previas si hay reanudacion<br/>Contexto base establecido para el loop"]
 
-    ORQ["Orquestador de rondas\nDespacha workers con contexto acumulado\nde todas las rondas anteriores\ngestiona interrupt y reanuda tras respuesta PO"]
+    ORQ["Orquestador de rondas<br/>Despacha workers con contexto acumulado<br/>de todas las rondas anteriores<br/>gestiona interrupt y reanuda tras respuesta PO"]
 
     subgraph WORKERS["Workers IA — ejecucion paralela"]
       direction LR
-      W_FUN["Sub Funcional\nReglas de negocio, casos de uso\nCriterios de aceptacion\nAmbiguedades funcionales"]
-      W_UX["Sub UX\nFlujos de pantallas\nEstados: error, carga, vacio\nInteracciones y accesibilidad"]
-      W_DAT["Sub Datos\nEntidades nuevas o modificadas\nOwnership y ciclo de vida del dato\nQue se almacena y por cuanto tiempo"]
-      W_IMP["Sub Impacto\nFeatures y modulos afectados\nUsuarios impactados\nSuperficie de regresion funcional"]
-      W_LEG["Sub Legal\nPrivacidad y consentimiento\nRetencion y auditoria\nRegulaciones aplicables al dominio"]
-      W_PO["Sub PO\nCoherencia con vision de producto\nPrioridad y propuesta de MVP\nAlcance: feature vs epico vs tarea"]
-      W_CTX["Sub Contexto\nDependencias externas e integraciones\nFlujos extremo a extremo\nCasos borde y flujos excepcionales"]
+      W_FUN["Sub Funcional<br/>Reglas de negocio, casos de uso<br/>Criterios de aceptacion<br/>Ambiguedades funcionales"]
+      W_UX["Sub UX<br/>Flujos de pantallas<br/>Estados: error, carga, vacio<br/>Interacciones y accesibilidad"]
+      W_DAT["Sub Datos<br/>Entidades nuevas o modificadas<br/>Ownership y ciclo de vida del dato<br/>Que se almacena y por cuanto tiempo"]
+      W_IMP["Sub Impacto<br/>Features y modulos afectados<br/>Usuarios impactados<br/>Superficie de regresion funcional"]
+      W_LEG["Sub Legal<br/>Privacidad y consentimiento<br/>Retencion y auditoria<br/>Regulaciones aplicables al dominio"]
+      W_PO["Sub PO<br/>Coherencia con vision de producto<br/>Prioridad y propuesta de MVP<br/>Alcance: feature vs epico vs tarea"]
+      W_CTX["Sub Contexto<br/>Dependencias externas e integraciones<br/>Flujos extremo a extremo<br/>Casos borde y flujos excepcionales"]
     end
 
-    SYN["Sintesis de ronda\nConsolida aportes de los 7 workers"]
+    SYN["Sintesis de ronda<br/>Consolida aportes de los 7 workers"]
 
-    CRIT["Sub Critico\nRevisa contexto acumulado TOTAL — no solo la ultima ronda\nProduce lista: cerrados / abiertos\nEscala items sin progreso en N rondas\nBloquea cierre mientras haya items abiertos"]
+    CRIT["Sub Critico<br/>Revisa contexto acumulado TOTAL<br/>Produce lista: cerrados / abiertos<br/>Escala items sin progreso en N rondas<br/>Bloquea cierre mientras haya items abiertos"]
 
-    PREG["Genera preguntas dirigidas\nSOLO a los items abiertos\nWorkers sin brechas no vuelven a correr"]
+    PREG["Genera preguntas dirigidas<br/>SOLO a los items abiertos<br/>Workers sin brechas no vuelven a correr"]
 
     INT{{"interrupt PO — tanda de preguntas<br/>Grafo escribe InterruptHITL<br/>MCP emite SSE relayed por API<br/>PO responde y API reanuda grafo"}}
 
@@ -61,16 +61,16 @@ flowchart TB
   end
 
   subgraph MCP_S["MCP — unica memoria"]
-    TC[Tool Contexto\nleer DIAGNOSTICO y COMPRENSION del Grafo 0\npersistir contexto acumulado de la sesion]
-    TGI[Tool GI\nescribir y actualizar GI borrador]
-    TSE[Tool Sesion\nescribir TandaPreguntas y RespuestaHumano]
-    TINT[Tool InterruptHITL\nescribir y leer interrupts HITL\nmarcar respondido]
-    G[Gobierno\nACL, auditoria, versionado]
+    TC["Tool Contexto<br/>leer DIAGNOSTICO y COMPRENSION del Grafo 0<br/>persistir contexto acumulado de la sesion"]
+    TGI["Tool GI<br/>escribir y actualizar GI borrador"]
+    TSE["Tool Sesion<br/>escribir TandaPreguntas y RespuestaHumano"]
+    TINT["Tool InterruptHITL<br/>escribir y leer interrupts HITL<br/>marcar respondido"]
+    G["Gobierno<br/>ACL, auditoria, versionado"]
   end
 
   subgraph API_S["API backend"]
-    API[REST dominio estados\nPOST /hitl/responder]
-    BG[FastAPI BackgroundTasks\nlanzar_grafo_1()\nreanudar_grafo()]
+    API["REST dominio estados<br/>POST /hitl/responder"]
+    BG["FastAPI BackgroundTasks<br/>lanzar grafo 1<br/>reanudar grafo"]
   end
 
   PG[(PostgreSQL)]
