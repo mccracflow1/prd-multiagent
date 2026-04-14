@@ -6,22 +6,78 @@
 
 ## Installed agent skills
 
-These skills are active globally and provide specialized context for this project:
+These skills are active globally and provide specialized context for this project. Use them by referencing their domain expertise when building each layer of the system.
 
-| Domain | Skill |
-|---|---|
-| UI/UX Design | `github/awesome-copilot@penpot-uiux-design` |
-| Angular | `jeffallan/claude-skills@angular-architect` |
-| Angular | `alfredoperez/angular-best-practices@angular-best-practices` |
-| Python | `0xbigboss/claude-code@python-best-practices` |
-| LangChain | `davila7/claude-code-templates@langchain` |
-| LangGraph | `sickn33/antigravity-awesome-skills@langgraph` |
-| LangGraph | `davila7/claude-code-templates@langgraph` |
-| FastAPI | `fastapi/fastapi@fastapi` |
-| FastAPI | `jezweb/claude-skills@fastapi` |
-| CSS | `aj-geddes/useful-ai-prompts@css-architecture` |
-| CSS | `cin12211/orca-q@css-styling-expert` |
-| Responsive Design | `manutej/luxor-claude-marketplace@responsive-design` |
+### When to use these skills
+
+**During Portal (Angular) development:**
+- Use **Angular skills** when building components, services, routing, forms, DI, HTTP clients
+- Use **UI/UX skills** when working with `frontend.pen` mockup, implementing screen designs, user flows
+- Use **Design System skills** when creating reusable components, defining design tokens, building component libraries
+- Use **Accessibility skills** when implementing WCAG compliance, ARIA attributes, keyboard navigation, screen reader support
+- Use **CSS skills** when implementing layouts, responsive breakpoints, theming
+
+**During API Backend (FastAPI) development:**
+- Use **FastAPI skills** when building routers, endpoints, background tasks, dependency injection
+- Use **Python skills** when writing business logic, performance optimization, testing patterns
+
+**During LangGraph/LangChain (Agent Graphs) development:**
+- Use **LangGraph skills** when implementing graph orchestration, HITL interrupts, persistence with PostgreSQL checkpointer
+- Use **LangChain skills** when building sub-agents, tool calling, prompt engineering, memory management
+
+**During MCP Server development:**
+- Use **Python MCP skills** when implementing MCP tools, ACL governance, SSE event emission
+
+---
+
+### Installed skills by domain
+
+| Domain | Skill | When to use |
+|---|---|---|
+| **Pencil/Penpot (.pen)** | | |
+| UI/UX Design | `github/awesome-copilot@penpot-uiux-design` | Working with `frontend.pen` mockup; reading/updating screen designs |
+| **Angular (Portal Frontend)** | | |
+| Architecture | `jeffallan/claude-skills@angular-architect` | Portal architecture decisions, module structure |
+| Best Practices | `alfredoperez/angular-best-practices@angular-best-practices` | Code quality, patterns, conventions |
+| Components | `analogjs/angular-skills@angular-component` | Building standalone components, lifecycle hooks |
+| Signals | `analogjs/angular-skills@angular-signals` | Reactive state management with signals |
+| Forms | `analogjs/angular-skills@angular-forms` | Template-driven & reactive forms, validations |
+| Routing | `analogjs/angular-skills@angular-routing` | Router config, lazy loading, guards, resolvers |
+| HTTP | `analogjs/angular-skills@angular-http` | API calls, interceptors, error handling |
+| DI | `analogjs/angular-skills@angular-di` | Dependency injection, providers, injection tokens |
+| **Python (API Backend & Graphs)** | | |
+| Best Practices | `0xbigboss/claude-code@python-best-practices` | Code quality, typing, patterns |
+| Performance | `wshobson/agents@python-performance-optimization` | Profiling, optimization, async patterns |
+| Testing | `wshobson/agents@python-testing-patterns` | Unit tests, integration tests, fixtures, mocking |
+| **LangChain & LangGraph (Agent Graphs)** | | |
+| LangChain Fundamentals | `langchain-ai/langchain-skills@langchain-fundamentals` | Core LangChain patterns, chains, agents |
+| LangChain Templates | `davila7/claude-code-templates@langchain` | Pre-built patterns, common workflows |
+| LangGraph Fundamentals | `langchain-ai/langchain-skills@langgraph-fundamentals` | Graph orchestration, nodes, edges, state |
+| LangGraph HITL | `langchain-ai/langchain-skills@langgraph-human-in-the-loop` | HITL interrupts, `Command(resume=...)`, SSE integration |
+| LangGraph Persistence | `langchain-ai/langchain-skills@langgraph-persistence` | PostgreSQL checkpointer, `thread_id`, state recovery |
+| Deep Agents Memory | `langchain-ai/langchain-skills@deep-agents-memory` | Agent memory layer, context management |
+| LangGraph Patterns | `sickn33/antigravity-awesome-skills@langgraph` | Advanced patterns, multi-agent systems |
+| LangGraph Templates | `davila7/claude-code-templates@langgraph` | Pre-built graph templates |
+| **FastAPI (API Backend)** | | |
+| Official | `fastapi/fastapi@fastapi` | Core FastAPI patterns, official docs reference |
+| Expert | `jezweb/claude-skills@fastapi` | Advanced patterns, best practices |
+| Templates | `wshobson/agents@fastapi-templates` | Project templates, boilerplate generation |
+| **MCP Server (Agent Memory)** | | |
+| MCP Generator | `github/awesome-copilot@python-mcp-server-generator` | Generating MCP servers, tool definitions, SSE endpoints |
+| **UI/UX Design** | | |
+| UI/UX Pro Max | `kimny1143/claude-code-template@ui-ux-pro-max` | Advanced UI/UX patterns, interaction design |
+| User Interface Wiki | `raphaelsalaja/userinterface-wiki@userinterface-wiki` | UI best practices, component patterns |
+| **Design Systems** | | |
+| Extract Design System | `arvindrk/extract-design-system@extract-design-system` | Analyzing and documenting existing design systems |
+| Tailwind Design System | `wshobson/agents@tailwind-design-system` | Building design systems with Tailwind CSS |
+| Design System Patterns | `wshobson/agents@design-system-patterns` | Reusable component patterns, token management |
+| **Accessibility (a11y)** | | |
+| Web Accessibility | `addyosmani/web-quality-skills@accessibility` | WCAG compliance, ARIA, semantic HTML |
+| Fixing Accessibility | `ibelick/ui-skills@fixing-accessibility` | Diagnosing and fixing a11y issues |
+| **CSS & Responsive Design** | | |
+| CSS Architecture | `aj-geddes/useful-ai-prompts@css-architecture` | CSS organization, naming conventions, scalability |
+| CSS Styling Expert | `cin12211/orca-q@css-styling-expert` | Advanced CSS techniques, animations, layouts |
+| Responsive Design | `manutej/luxor-claude-marketplace@responsive-design` | Mobile-first design, breakpoints, fluid layouts |
 
 ---
 

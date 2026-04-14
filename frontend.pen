@@ -143,7 +143,7 @@
                   "fill": "#93c5fd",
                   "content": "1 · Borrador",
                   "fontFamily": "Inter",
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "bold"
                 }
               ]
@@ -155,7 +155,7 @@
               "fill": "#1e293b",
               "content": "  ——  ",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -165,7 +165,7 @@
               "fill": "#334155",
               "content": "2 · Elicitando",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -175,7 +175,7 @@
               "fill": "#1e293b",
               "content": "  ——  ",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -185,7 +185,7 @@
               "fill": "#334155",
               "content": "3 · Elic. Completa",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -195,7 +195,7 @@
               "fill": "#1e293b",
               "content": "  ——  ",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -205,7 +205,7 @@
               "fill": "#334155",
               "content": "4 · GI Borrador",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -215,7 +215,7 @@
               "fill": "#1e293b",
               "content": "  ——  ",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -225,7 +225,7 @@
               "fill": "#334155",
               "content": "5 · Def. Técnica",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -235,7 +235,7 @@
               "fill": "#1e293b",
               "content": "  ——  ",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -245,7 +245,7 @@
               "fill": "#334155",
               "content": "6 · GI Final Pend.",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -255,7 +255,7 @@
               "fill": "#1e293b",
               "content": "  ——  ",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -265,7 +265,7 @@
               "fill": "#334155",
               "content": "7 · Req. Aprobados",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -275,7 +275,7 @@
               "fill": "#1e293b",
               "content": "  ——  ",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -285,7 +285,7 @@
               "fill": "#334155",
               "content": "8 · Gen. HU",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -295,7 +295,7 @@
               "fill": "#1e293b",
               "content": "  ——  ",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -305,7 +305,7 @@
               "fill": "#334155",
               "content": "9 · HU Aprobadas",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -315,7 +315,7 @@
               "fill": "#1e293b",
               "content": "  ——  ",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -325,7 +325,7 @@
               "fill": "#334155",
               "content": "10 · Lista Dev",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             }
           ]
@@ -655,7 +655,7 @@
                       "fill": "#93c5fd",
                       "textGrowth": "fixed-width",
                       "width": 460,
-                      "content": "Al crear la feature, el agente de elicitación iniciará automáticamente y generará la primera tanda de preguntas para el PO.",
+                      "content": "Puedes guardar la feature como borrador y comenzar el diagnóstico más tarde, o iniciar directamente el agente de diagnóstico (Grafo 0) que validará la idea y generará la primera comprensión.",
                       "fontFamily": "Inter",
                       "fontSize": 13,
                       "fontWeight": "normal"
@@ -712,7 +712,29 @@
                           "id": "J78EE",
                           "name": "s1btnCreateT",
                           "fill": "#ffffff",
-                          "content": "Crear Feature e Iniciar Elicitación →",
+                          "content": "Crear e Iniciar Diagnóstico →",
+                          "fontFamily": "Inter",
+                          "fontSize": 14,
+                          "fontWeight": "700"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "yH1NK",
+                      "name": "btnSaveDraft",
+                      "fill": "#1e3a5f",
+                      "cornerRadius": 8,
+                      "padding": [
+                        11,
+                        20
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "Nzcz9",
+                          "fill": "#93c5fd",
+                          "content": "Guardar como Borrador",
                           "fontFamily": "Inter",
                           "fontSize": 14,
                           "fontWeight": "600"
@@ -847,7 +869,7 @@
               "fill": "#475569",
               "content": "✓ 1 · Borrador  ——  ",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -879,7 +901,7 @@
                   "fill": "#93c5fd",
                   "content": "2 · Elicitando",
                   "fontFamily": "Inter",
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "bold"
                 }
               ]
@@ -891,7 +913,7 @@
               "fill": "#334155",
               "content": "  ——  3 · Elic. Completa  ——  4 · GI Borrador  ——  5 · Def. Técnica  ——  6 · GI Final  ——  7 · Req. Aprobados  ——  8 · Gen. HU  ——  9 · HU Aprobadas  ——  10 · Lista Dev",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             }
           ]
@@ -1006,7 +1028,7 @@
                   "id": "x4PYr",
                   "name": "chat",
                   "width": "fill_container",
-                  "height": 620,
+                  "height": 568,
                   "fill": "#080f1d",
                   "layout": "vertical",
                   "gap": 16,
@@ -1404,6 +1426,184 @@
                       ]
                     }
                   ]
+                },
+                {
+                  "type": "frame",
+                  "id": "EeOqF",
+                  "name": "chatFilters",
+                  "width": "fill_container",
+                  "height": 52,
+                  "fill": "#0a1525",
+                  "stroke": {
+                    "thickness": 1,
+                    "fill": "#1e293b"
+                  },
+                  "gap": 8,
+                  "padding": [
+                    0,
+                    20
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "9ja3M",
+                      "fill": "#94a3b8",
+                      "content": "Filtrar:",
+                      "fontFamily": "Inter",
+                      "fontSize": 12,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "6P5Vq",
+                      "fill": "#1e3a5f",
+                      "cornerRadius": 6,
+                      "padding": [
+                        6,
+                        12
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "XzGMu",
+                          "fill": "#93c5fd",
+                          "content": "Todos",
+                          "fontFamily": "Inter",
+                          "fontSize": 12,
+                          "fontWeight": "700"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Sms1S",
+                      "fill": "#0f172a",
+                      "cornerRadius": 6,
+                      "stroke": {
+                        "thickness": 1,
+                        "fill": "#3b0764"
+                      },
+                      "padding": [
+                        6,
+                        12
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "pgH6s",
+                          "fill": "#d8b4fe",
+                          "content": "Funcional",
+                          "fontFamily": "Inter",
+                          "fontSize": 12,
+                          "fontWeight": "600"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "7PAv4",
+                      "fill": "#0f172a",
+                      "cornerRadius": 6,
+                      "stroke": {
+                        "thickness": 1,
+                        "fill": "#052e16"
+                      },
+                      "padding": [
+                        6,
+                        12
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "62HBY",
+                          "fill": "#86efac",
+                          "content": "UX",
+                          "fontFamily": "Inter",
+                          "fontSize": 12,
+                          "fontWeight": "600"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "w9X8z",
+                      "fill": "#0f172a",
+                      "cornerRadius": 6,
+                      "stroke": {
+                        "thickness": 1,
+                        "fill": "#334155"
+                      },
+                      "padding": [
+                        6,
+                        12
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "NdpZF",
+                          "fill": "#64748b",
+                          "content": "Datos",
+                          "fontFamily": "Inter",
+                          "fontSize": 12,
+                          "fontWeight": "600"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Y1bcF",
+                      "fill": "#0f172a",
+                      "cornerRadius": 6,
+                      "stroke": {
+                        "thickness": 1,
+                        "fill": "#334155"
+                      },
+                      "padding": [
+                        6,
+                        12
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "0xTYO",
+                          "fill": "#64748b",
+                          "content": "Crítico",
+                          "fontFamily": "Inter",
+                          "fontSize": 12,
+                          "fontWeight": "600"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "UQHn5",
+                      "width": "fill_container",
+                      "height": 32,
+                      "fill": "#1e293b",
+                      "cornerRadius": 6,
+                      "stroke": {
+                        "thickness": 1,
+                        "fill": "#334155"
+                      },
+                      "padding": [
+                        0,
+                        12
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "2A2tB",
+                          "fill": "#64748b",
+                          "content": "🔍 Buscar...",
+                          "fontFamily": "Inter",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
                 }
               ]
             },
@@ -1411,7 +1611,7 @@
               "type": "frame",
               "id": "zoeWT",
               "name": "s2div",
-              "width": 1,
+              "width": 2,
               "height": 804,
               "fill": "#1e293b"
             },
@@ -1480,7 +1680,7 @@
                               "fill": "#93c5fd",
                               "content": "live ●",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "700"
                             }
                           ]
@@ -1563,7 +1763,7 @@
                               "fill": "#fbbf24",
                               "content": "v1.0 · EN CONSTRUCCIÓN",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "700"
                             }
                           ]
@@ -1890,7 +2090,7 @@
               "fill": "#475569",
               "content": "✓ 1 · Borrador  ——  ✓ 2 · Elicitando  ——  ",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -1922,7 +2122,7 @@
                   "fill": "#93c5fd",
                   "content": "3 · Elic. Completa",
                   "fontFamily": "Inter",
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "bold"
                 }
               ]
@@ -1934,7 +2134,7 @@
               "fill": "#334155",
               "content": "  ——  4 · GI Borrador  ——  5 · Def. Técnica  ——  6 · GI Final  ——  7 · Req. Aprobados  ——  8 · Gen. HU  ——  9 · HU Aprobadas  ——  10 · Lista Dev",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             }
           ]
@@ -2240,7 +2440,7 @@
                       "id": "S1SWR",
                       "name": "s3actLbl",
                       "fill": "#4ade80",
-                      "content": "Acción requerida — PO",
+                      "content": "✓ Todos los ítems revisados — Listo para confirmar",
                       "fontFamily": "Inter",
                       "fontSize": 12,
                       "fontWeight": "700"
@@ -2319,6 +2519,254 @@
                       "fontWeight": "normal"
                     }
                   ]
+                },
+                {
+                  "type": "frame",
+                  "id": "d4boM",
+                  "name": "reviewChecklist",
+                  "width": "fill_container",
+                  "fill": "#050e1c",
+                  "cornerRadius": 8,
+                  "stroke": {
+                    "thickness": 1,
+                    "fill": "#f59e0b"
+                  },
+                  "layout": "vertical",
+                  "gap": 14,
+                  "padding": [
+                    18,
+                    20
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "2LXgC",
+                      "fill": "#f59e0b",
+                      "content": "⚠ Revisión Obligatoria — PO",
+                      "fontFamily": "Inter",
+                      "fontSize": 13,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "PvKPe",
+                      "fill": "#fbbf24",
+                      "content": "Marca todos los ítems antes de confirmar el cierre:",
+                      "fontFamily": "Inter",
+                      "fontSize": 12,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "vENSB",
+                      "gap": 10,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "eDnkn",
+                          "width": 20,
+                          "height": 20,
+                          "fill": "#052e16",
+                          "cornerRadius": 4,
+                          "stroke": {
+                            "thickness": 2,
+                            "fill": "#4ade80"
+                          },
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "g4nZH",
+                              "fill": "#4ade80",
+                              "content": "✓",
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": "700"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "uUZ6y",
+                          "fill": "#cbd5e1",
+                          "content": "He revisado la Descripción General completa",
+                          "fontFamily": "Inter",
+                          "fontSize": 13,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ZHXyl",
+                      "gap": 10,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "bnpjA",
+                          "width": 20,
+                          "height": 20,
+                          "fill": "#052e16",
+                          "cornerRadius": 4,
+                          "stroke": {
+                            "thickness": 2,
+                            "fill": "#4ade80"
+                          },
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "NFHtF",
+                              "fill": "#4ade80",
+                              "content": "✓",
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": "700"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "XfHQ4",
+                          "fill": "#cbd5e1",
+                          "content": "He revisado todos los Criterios de Aceptación",
+                          "fontFamily": "Inter",
+                          "fontSize": 13,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "VVxLK",
+                      "gap": 10,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "fPCbH",
+                          "width": 20,
+                          "height": 20,
+                          "fill": "#052e16",
+                          "cornerRadius": 4,
+                          "stroke": {
+                            "thickness": 2,
+                            "fill": "#4ade80"
+                          },
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "fqErM",
+                              "fill": "#4ade80",
+                              "content": "✓",
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": "700"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "WWtTA",
+                          "fill": "#cbd5e1",
+                          "content": "He revisado los Requisitos No Funcionales",
+                          "fontFamily": "Inter",
+                          "fontSize": 13,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "uK9Ox",
+                      "gap": 10,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "6WJXS",
+                          "width": 20,
+                          "height": 20,
+                          "fill": "#052e16",
+                          "cornerRadius": 4,
+                          "stroke": {
+                            "thickness": 2,
+                            "fill": "#4ade80"
+                          },
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "jfvNp",
+                              "fill": "#4ade80",
+                              "content": "✓",
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": "700"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "XDA5X",
+                          "fill": "#cbd5e1",
+                          "content": "He revisado los Flujos principales (resumen)",
+                          "fontFamily": "Inter",
+                          "fontSize": 13,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "HWrtK",
+                      "gap": 10,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "Txlxo",
+                          "width": 20,
+                          "height": 20,
+                          "fill": "#052e16",
+                          "cornerRadius": 4,
+                          "stroke": {
+                            "thickness": 2,
+                            "fill": "#4ade80"
+                          },
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "oSg8t",
+                              "fill": "#4ade80",
+                              "content": "✓",
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": "700"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "aEC6H",
+                          "fill": "#cbd5e1",
+                          "content": "He revisado el Impacto en módulos existentes",
+                          "fontFamily": "Inter",
+                          "fontSize": 13,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
                 }
               ]
             },
@@ -2326,7 +2774,7 @@
               "type": "frame",
               "id": "YSdIL",
               "name": "s3div",
-              "width": 1,
+              "width": 2,
               "height": 804,
               "fill": "#1e293b"
             },
@@ -2396,7 +2844,7 @@
                               "fill": "#4ade80",
                               "content": "v1.0 · BORRADOR",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "700"
                             }
                           ]
@@ -2828,7 +3276,7 @@
               "fill": "#475569",
               "content": "✓ 1 · Borrador  ——  ✓ 2 · Elicitando  ——  ✓ 3 · Elic. Completa  ——  ✓ 4 · GI Borrador  ——  ",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -2860,7 +3308,7 @@
                   "fill": "#fed7aa",
                   "content": "5 · Def. Técnica",
                   "fontFamily": "Inter",
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "bold"
                 }
               ]
@@ -2872,7 +3320,7 @@
               "fill": "#334155",
               "content": "  ——  6 · GI Final  ——  7 · Req. Aprobados  ——  8 · Gen. HU  ——  9 · HU Aprobadas  ——  10 · Lista Dev",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             }
           ]
@@ -3458,7 +3906,7 @@
                               "fill": "#fde68a",
                               "content": "construyendo ●",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "700"
                             }
                           ]
@@ -3969,7 +4417,7 @@
                                       "fill": "#f59e0b",
                                       "content": "pendiente",
                                       "fontFamily": "Inter",
-                                      "fontSize": 11,
+                                      "fontSize": 12,
                                       "fontWeight": "600"
                                     }
                                   ]
@@ -4143,7 +4591,7 @@
               "fill": "#475569",
               "content": "✓ 1 · Borrador  ——  ✓ 2 · Elicitando  ——  ✓ 3 · Elic. Completa  ——  ✓ 4 · GI Borrador  ——  ✓ 5 · Def. Técnica  ——  ",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -4175,7 +4623,7 @@
                   "fill": "#fed7aa",
                   "content": "6 · GI Final Pendiente",
                   "fontFamily": "Inter",
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "bold"
                 }
               ]
@@ -4187,7 +4635,7 @@
               "fill": "#334155",
               "content": "  ——  7 · Req. Aprobados  ——  8 · Gen. HU  ——  9 · HU Aprobadas  ——  10 · Lista Dev",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             }
           ]
@@ -4699,7 +5147,7 @@
                               "fill": "#93c5fd",
                               "content": "v1.0 · GI_FINAL_PENDIENTE",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "700"
                             }
                           ]
@@ -4746,7 +5194,7 @@
                               "fill": "#93c5fd",
                               "content": "5",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             }
                           ]
@@ -4793,7 +5241,7 @@
                               "fill": "#fbbf24",
                               "content": "3",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             }
                           ]
@@ -4840,7 +5288,7 @@
                               "fill": "#c4b5fd",
                               "content": "4",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             }
                           ]
@@ -4981,7 +5429,7 @@
                                   "fill": "#64748b",
                                   "content": "Strategy pattern",
                                   "fontFamily": "Inter",
-                                  "fontSize": 11,
+                                  "fontSize": 12,
                                   "fontWeight": "normal"
                                 }
                               ]
@@ -5020,7 +5468,7 @@
                                   "fill": "#64748b",
                                   "content": "REST API",
                                   "fontFamily": "Inter",
-                                  "fontSize": 11,
+                                  "fontSize": 12,
                                   "fontWeight": "normal"
                                 }
                               ]
@@ -5059,7 +5507,7 @@
                                   "fill": "#64748b",
                                   "content": "Persistencia",
                                   "fontFamily": "Inter",
-                                  "fontSize": 11,
+                                  "fontSize": 12,
                                   "fontWeight": "normal"
                                 }
                               ]
@@ -5603,7 +6051,7 @@
               "fill": "#475569",
               "content": "✓ 1-7 completados  ——  ",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -5635,7 +6083,7 @@
                   "fill": "#93c5fd",
                   "content": "8 · Generando HU",
                   "fontFamily": "Inter",
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "bold"
                 }
               ]
@@ -5647,7 +6095,7 @@
               "fill": "#334155",
               "content": "  ——  9 · HU Aprobadas  ——  10 · Lista Dev",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             }
           ]
@@ -6832,7 +7280,7 @@
                       "fill": "#fde68a",
                       "content": "LT",
                       "fontFamily": "Inter",
-                      "fontSize": 11,
+                      "fontSize": 12,
                       "fontWeight": "700"
                     }
                   ]
@@ -6872,7 +7320,7 @@
               "fill": "#4ade80",
               "content": "✓ Crear",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -6882,7 +7330,7 @@
               "fill": "#334155",
               "content": "›",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -6892,7 +7340,7 @@
               "fill": "#4ade80",
               "content": "✓ Elicitación",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -6902,7 +7350,7 @@
               "fill": "#334155",
               "content": "›",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -6912,7 +7360,7 @@
               "fill": "#4ade80",
               "content": "✓ Cierre Elicit.",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -6922,7 +7370,7 @@
               "fill": "#334155",
               "content": "›",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -6932,7 +7380,7 @@
               "fill": "#4ade80",
               "content": "✓ Def. Técnica",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -6942,7 +7390,7 @@
               "fill": "#334155",
               "content": "›",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -6952,7 +7400,7 @@
               "fill": "#4ade80",
               "content": "✓ GI Final",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -6962,7 +7410,7 @@
               "fill": "#334155",
               "content": "›",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -6972,7 +7420,7 @@
               "fill": "#4ade80",
               "content": "✓ Gen. HU",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -6982,7 +7430,7 @@
               "fill": "#334155",
               "content": "›",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -7014,7 +7462,7 @@
                   "fill": "#fde68a",
                   "content": "HU Aprobadas",
                   "fontFamily": "Inter",
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "600"
                 }
               ]
@@ -7026,7 +7474,7 @@
               "fill": "#334155",
               "content": "›",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -7036,7 +7484,7 @@
               "fill": "#475569",
               "content": "Lista Desarrollo",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             }
           ]
@@ -7436,7 +7884,7 @@
                               "fill": "#4ade80",
                               "content": "SIN PRD",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             }
                           ]
@@ -7547,7 +7995,7 @@
                               "fill": "#4ade80",
                               "content": "SIN PRD",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             }
                           ]
@@ -7644,7 +8092,7 @@
                               "fill": "#4ade80",
                               "content": "SIN PRD",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             }
                           ]
@@ -7741,7 +8189,7 @@
                               "fill": "#4ade80",
                               "content": "SIN PRD",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             }
                           ]
@@ -7838,7 +8286,7 @@
                               "fill": "#4ade80",
                               "content": "SIN PRD",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             }
                           ]
@@ -7935,7 +8383,7 @@
                               "fill": "#4ade80",
                               "content": "SIN PRD",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             }
                           ]
@@ -8032,7 +8480,7 @@
                               "fill": "#4ade80",
                               "content": "SIN PRD",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             }
                           ]
@@ -8059,7 +8507,7 @@
                           "fill": "#334155",
                           "content": "— CON PRD (3 HUs ya incluidas en PRD-001) —",
                           "fontFamily": "Inter",
-                          "fontSize": 11,
+                          "fontSize": 12,
                           "fontWeight": "normal"
                         }
                       ]
@@ -8154,7 +8602,7 @@
                               "fill": "#86efac",
                               "content": "CON PRD",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             }
                           ]
@@ -8251,7 +8699,7 @@
                               "fill": "#86efac",
                               "content": "CON PRD",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             }
                           ]
@@ -8348,7 +8796,7 @@
                               "fill": "#86efac",
                               "content": "CON PRD",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             }
                           ]
@@ -9184,7 +9632,7 @@
                       "fill": "#fde68a",
                       "content": "LT",
                       "fontFamily": "Inter",
-                      "fontSize": 11,
+                      "fontSize": 12,
                       "fontWeight": "700"
                     }
                   ]
@@ -9224,7 +9672,7 @@
               "fill": "#4ade80",
               "content": "✓ Crear",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -9234,7 +9682,7 @@
               "fill": "#334155",
               "content": "›",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -9244,7 +9692,7 @@
               "fill": "#4ade80",
               "content": "✓ Elicitación",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -9254,7 +9702,7 @@
               "fill": "#334155",
               "content": "›",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -9264,7 +9712,7 @@
               "fill": "#4ade80",
               "content": "✓ Cierre Elicit.",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -9274,7 +9722,7 @@
               "fill": "#334155",
               "content": "›",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -9284,7 +9732,7 @@
               "fill": "#4ade80",
               "content": "✓ Def. Técnica",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -9294,7 +9742,7 @@
               "fill": "#334155",
               "content": "›",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -9304,7 +9752,7 @@
               "fill": "#4ade80",
               "content": "✓ GI Final",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -9314,7 +9762,7 @@
               "fill": "#334155",
               "content": "›",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -9324,7 +9772,7 @@
               "fill": "#4ade80",
               "content": "✓ Gen. HU",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -9334,7 +9782,7 @@
               "fill": "#334155",
               "content": "›",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -9344,7 +9792,7 @@
               "fill": "#4ade80",
               "content": "✓ HU Aprobadas",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -9354,7 +9802,7 @@
               "fill": "#334155",
               "content": "›",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -9386,7 +9834,7 @@
                   "fill": "#fde68a",
                   "content": "Lista Desarrollo",
                   "fontFamily": "Inter",
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "600"
                 }
               ]
@@ -9455,7 +9903,7 @@
                           "fill": "#4ade80",
                           "content": "LISTA_PARA_DESARROLLO",
                           "fontFamily": "Inter",
-                          "fontSize": 11,
+                          "fontSize": 12,
                           "fontWeight": "700"
                         }
                       ]
@@ -9694,7 +10142,7 @@
                                   "fill": "#4ade80",
                                   "content": "APROBADA",
                                   "fontFamily": "Inter",
-                                  "fontSize": 11,
+                                  "fontSize": 12,
                                   "fontWeight": "700"
                                 }
                               ]
@@ -9774,7 +10222,7 @@
                                   "fill": "#fbbf24",
                                   "content": "ADR-001",
                                   "fontFamily": "Inter",
-                                  "fontSize": 11,
+                                  "fontSize": 12,
                                   "fontWeight": "700"
                                 },
                                 {
@@ -9784,7 +10232,7 @@
                                   "fill": "#94a3b8",
                                   "content": "WebAuthn API",
                                   "fontFamily": "Inter",
-                                  "fontSize": 11,
+                                  "fontSize": 12,
                                   "fontWeight": "normal"
                                 }
                               ]
@@ -9813,7 +10261,7 @@
                                   "fill": "#fbbf24",
                                   "content": "ADR-002",
                                   "fontFamily": "Inter",
-                                  "fontSize": 11,
+                                  "fontSize": 12,
                                   "fontWeight": "700"
                                 },
                                 {
@@ -9823,7 +10271,7 @@
                                   "fill": "#94a3b8",
                                   "content": "Hardware Keystore",
                                   "fontFamily": "Inter",
-                                  "fontSize": 11,
+                                  "fontSize": 12,
                                   "fontWeight": "normal"
                                 }
                               ]
@@ -9852,7 +10300,7 @@
                                   "fill": "#fbbf24",
                                   "content": "ADR-003",
                                   "fontFamily": "Inter",
-                                  "fontSize": 11,
+                                  "fontSize": 12,
                                   "fontWeight": "700"
                                 },
                                 {
@@ -9862,7 +10310,7 @@
                                   "fill": "#94a3b8",
                                   "content": "Fallback PIN local",
                                   "fontFamily": "Inter",
-                                  "fontSize": 11,
+                                  "fontSize": 12,
                                   "fontWeight": "normal"
                                 }
                               ]
@@ -9898,7 +10346,7 @@
                       "fill": "#4ade80",
                       "content": "Acción requerida — LT",
                       "fontFamily": "Inter",
-                      "fontSize": 11,
+                      "fontSize": 12,
                       "fontWeight": "700"
                     },
                     {
@@ -9956,7 +10404,7 @@
                           "fill": "#475569",
                           "content": "→ PATCH /features/{id}  estado=LISTA_PARA_DESARROLLO",
                           "fontFamily": "Inter",
-                          "fontSize": 11,
+                          "fontSize": 12,
                           "fontWeight": "normal"
                         }
                       ]
@@ -10194,7 +10642,7 @@
                               "fill": "#64748b",
                               "content": "▸ AC",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             },
                             {
@@ -10291,7 +10739,7 @@
                               "fill": "#64748b",
                               "content": "▸ AC",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             },
                             {
@@ -10389,7 +10837,7 @@
                               "fill": "#64748b",
                               "content": "▸ AC",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             },
                             {
@@ -10486,7 +10934,7 @@
                               "fill": "#64748b",
                               "content": "▸ AC",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             },
                             {
@@ -10584,7 +11032,7 @@
                               "fill": "#64748b",
                               "content": "▸ AC",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             },
                             {
@@ -10681,7 +11129,7 @@
                               "fill": "#64748b",
                               "content": "▸ AC",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             },
                             {
@@ -10779,7 +11227,7 @@
                               "fill": "#64748b",
                               "content": "▸ AC",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             },
                             {
@@ -10876,7 +11324,7 @@
                               "fill": "#64748b",
                               "content": "▸ AC",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             },
                             {
@@ -10974,7 +11422,7 @@
                               "fill": "#64748b",
                               "content": "▸ AC",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             },
                             {
@@ -11071,7 +11519,7 @@
                               "fill": "#64748b",
                               "content": "▸ AC",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             },
                             {
@@ -11169,7 +11617,7 @@
                               "fill": "#64748b",
                               "content": "▸ AC",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             },
                             {
@@ -11493,7 +11941,7 @@
                       "fill": "#93c5fd",
                       "content": "beta",
                       "fontFamily": "Inter",
-                      "fontSize": 11,
+                      "fontSize": 12,
                       "fontWeight": "600"
                     }
                   ]
@@ -11707,7 +12155,7 @@
                                   "fill": "#93c5fd",
                                   "content": "3 features",
                                   "fontFamily": "Inter",
-                                  "fontSize": 11,
+                                  "fontSize": 12,
                                   "fontWeight": "600"
                                 }
                               ]
@@ -11719,7 +12167,7 @@
                               "fill": "#4ade80",
                               "content": "Activo",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "normal"
                             }
                           ]
@@ -11774,7 +12222,7 @@
                                   "fill": "#475569",
                                   "content": "1 feature",
                                   "fontFamily": "Inter",
-                                  "fontSize": 11,
+                                  "fontSize": 12,
                                   "fontWeight": "normal"
                                 }
                               ]
@@ -11831,7 +12279,7 @@
                                   "fill": "#475569",
                                   "content": "2 features",
                                   "fontFamily": "Inter",
-                                  "fontSize": 11,
+                                  "fontSize": 12,
                                   "fontWeight": "normal"
                                 }
                               ]
@@ -12550,7 +12998,7 @@
                       "fill": "#4ade80",
                       "content": "LISTA_PARA_DESARROLLO",
                       "fontFamily": "Inter",
-                      "fontSize": 11,
+                      "fontSize": 12,
                       "fontWeight": "700"
                     }
                   ]
@@ -13086,7 +13534,7 @@
                                   "fill": "#4ade80",
                                   "content": "v2 · APROBADA",
                                   "fontFamily": "Inter",
-                                  "fontSize": 11,
+                                  "fontSize": 12,
                                   "fontWeight": "700"
                                 }
                               ]
@@ -13685,7 +14133,7 @@
                                           "fill": "#4ade80",
                                           "content": "CON_PRD",
                                           "fontFamily": "Inter",
-                                          "fontSize": 11,
+                                          "fontSize": 12,
                                           "fontWeight": "700"
                                         }
                                       ]
@@ -13861,7 +14309,7 @@
                                           "fill": "#4ade80",
                                           "content": "CON_PRD",
                                           "fontFamily": "Inter",
-                                          "fontSize": 11,
+                                          "fontSize": 12,
                                           "fontWeight": "700"
                                         }
                                       ]
@@ -14037,7 +14485,7 @@
                                           "fill": "#4ade80",
                                           "content": "CON_PRD",
                                           "fontFamily": "Inter",
-                                          "fontSize": 11,
+                                          "fontSize": 12,
                                           "fontWeight": "700"
                                         }
                                       ]
@@ -14303,7 +14751,7 @@
                                           "fill": "#4ade80",
                                           "content": "CON_PRD",
                                           "fontFamily": "Inter",
-                                          "fontSize": 11,
+                                          "fontSize": 12,
                                           "fontWeight": "700"
                                         }
                                       ]
@@ -14479,7 +14927,7 @@
                                           "fill": "#4ade80",
                                           "content": "CON_PRD",
                                           "fontFamily": "Inter",
-                                          "fontSize": 11,
+                                          "fontSize": 12,
                                           "fontWeight": "700"
                                         }
                                       ]
@@ -14745,7 +15193,7 @@
                                           "fill": "#4ade80",
                                           "content": "CON_PRD",
                                           "fontFamily": "Inter",
-                                          "fontSize": 11,
+                                          "fontSize": 12,
                                           "fontWeight": "700"
                                         }
                                       ]
@@ -14922,7 +15370,7 @@
                                           "fill": "#4ade80",
                                           "content": "CON_PRD",
                                           "fontFamily": "Inter",
-                                          "fontSize": 11,
+                                          "fontSize": 12,
                                           "fontWeight": "700"
                                         }
                                       ]
@@ -15098,7 +15546,7 @@
                                           "fill": "#4ade80",
                                           "content": "CON_PRD",
                                           "fontFamily": "Inter",
-                                          "fontSize": 11,
+                                          "fontSize": 12,
                                           "fontWeight": "700"
                                         }
                                       ]
@@ -15364,7 +15812,7 @@
                                           "fill": "#4ade80",
                                           "content": "CON_PRD",
                                           "fontFamily": "Inter",
-                                          "fontSize": 11,
+                                          "fontSize": 12,
                                           "fontWeight": "700"
                                         }
                                       ]
@@ -15541,7 +15989,7 @@
                                           "fill": "#4ade80",
                                           "content": "CON_PRD",
                                           "fontFamily": "Inter",
-                                          "fontSize": 11,
+                                          "fontSize": 12,
                                           "fontWeight": "700"
                                         }
                                       ]
@@ -15717,7 +16165,7 @@
                                           "fill": "#4ade80",
                                           "content": "CON_PRD",
                                           "fontFamily": "Inter",
-                                          "fontSize": 11,
+                                          "fontSize": 12,
                                           "fontWeight": "700"
                                         }
                                       ]
@@ -15966,7 +16414,7 @@
               "fill": "#475569",
               "content": "✓ 1 · Borrador  ——  ",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -15998,7 +16446,7 @@
                   "fill": "#93c5fd",
                   "content": "2 · Diagnosticando",
                   "fontFamily": "Inter",
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "600"
                 }
               ]
@@ -16010,7 +16458,7 @@
               "fill": "#334155",
               "content": "  ——  3 · Elicitando  ——  4 · Elic. Completa  ——  5 · GI Borrador  ——  6 · Def. Técnica  ——  7 · GI Final  ——  8 · Req. Aprobados  ——  9 · Gen. HU  ——  10 · HU Aprobadas  ——  11 · Lista Dev",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             }
           ]
@@ -16795,7 +17243,7 @@
                                   "fill": "#64748b",
                                   "content": "tipo_artefacto",
                                   "fontFamily": "Inter",
-                                  "fontSize": 11,
+                                  "fontSize": 12,
                                   "fontWeight": "600"
                                 },
                                 {
@@ -16831,7 +17279,7 @@
                                   "fill": "#64748b",
                                   "content": "grafo_origen",
                                   "fontFamily": "Inter",
-                                  "fontSize": 11,
+                                  "fontSize": 12,
                                   "fontWeight": "600"
                                 },
                                 {
@@ -16867,7 +17315,7 @@
                                   "fill": "#64748b",
                                   "content": "contenido (preview)",
                                   "fontFamily": "Inter",
-                                  "fontSize": 11,
+                                  "fontSize": 12,
                                   "fontWeight": "600"
                                 },
                                 {
@@ -16928,6 +17376,107 @@
                       ]
                     }
                   ]
+                },
+                {
+                  "type": "frame",
+                  "id": "T7d7O",
+                  "name": "phaseIndicator",
+                  "width": "fill_container",
+                  "fill": "#0a1525",
+                  "cornerRadius": 8,
+                  "stroke": {
+                    "thickness": 1,
+                    "fill": "#1e3a5f"
+                  },
+                  "layout": "vertical",
+                  "gap": 10,
+                  "padding": [
+                    14,
+                    16
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "3WIoI",
+                      "fill": "#93c5fd",
+                      "content": "Grafo 0 — Diagnóstico y Comprensión",
+                      "fontFamily": "Inter",
+                      "fontSize": 13,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "qpr9e",
+                      "gap": 8,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "3egAI",
+                          "fill": "#1e3a5f",
+                          "cornerRadius": 20,
+                          "padding": [
+                            4,
+                            12
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "BG05q",
+                              "fill": "#93c5fd",
+                              "content": "● Fase 0 — Diagnóstico",
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": "700"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "hOmMf",
+                          "fill": "#334155",
+                          "content": "→",
+                          "fontFamily": "Inter",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "PHLmb",
+                          "fill": "#0f172a",
+                          "cornerRadius": 20,
+                          "stroke": {
+                            "thickness": 1,
+                            "fill": "#334155"
+                          },
+                          "padding": [
+                            4,
+                            12
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "uFA6y",
+                              "fill": "#64748b",
+                              "content": "Fase 1 — Comprensión",
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "lTEiR",
+                      "fill": "#64748b",
+                      "content": "Estado: Analizando idea del PO...",
+                      "fontFamily": "Inter",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
                 }
               ]
             },
@@ -16935,7 +17484,7 @@
               "type": "frame",
               "id": "8gqSp",
               "name": "div",
-              "width": 1,
+              "width": 2,
               "height": 804,
               "fill": "#1e293b"
             }
@@ -31807,7 +32356,7 @@
                       "fill": "#fde68a",
                       "content": "LT",
                       "fontFamily": "Inter",
-                      "fontSize": 11,
+                      "fontSize": 12,
                       "fontWeight": "700"
                     }
                   ]
@@ -31847,7 +32396,7 @@
               "fill": "#4ade80",
               "content": "✓ Crear",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -31857,7 +32406,7 @@
               "fill": "#334155",
               "content": "›",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -31867,7 +32416,7 @@
               "fill": "#4ade80",
               "content": "✓ Elicitación",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -31877,7 +32426,7 @@
               "fill": "#334155",
               "content": "›",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -31887,7 +32436,7 @@
               "fill": "#4ade80",
               "content": "✓ Cierre Elicit.",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -31897,7 +32446,7 @@
               "fill": "#334155",
               "content": "›",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -31907,7 +32456,7 @@
               "fill": "#4ade80",
               "content": "✓ Def. Técnica",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -31917,7 +32466,7 @@
               "fill": "#334155",
               "content": "›",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -31927,7 +32476,7 @@
               "fill": "#4ade80",
               "content": "✓ GI Final",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -31937,7 +32486,7 @@
               "fill": "#334155",
               "content": "›",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -31947,7 +32496,7 @@
               "fill": "#4ade80",
               "content": "✓ Gen. HU",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -31957,7 +32506,7 @@
               "fill": "#334155",
               "content": "›",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -31989,7 +32538,7 @@
                   "fill": "#fde68a",
                   "content": "HU Aprobadas",
                   "fontFamily": "Inter",
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "600"
                 }
               ]
@@ -32001,7 +32550,7 @@
               "fill": "#334155",
               "content": "›",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -32011,7 +32560,7 @@
               "fill": "#475569",
               "content": "Lista Desarrollo",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             }
           ]
@@ -32655,7 +33204,7 @@
                               "fill": "#c4b5fd",
                               "content": "2",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             }
                           ]
@@ -33311,7 +33860,7 @@
               "fill": "#475569",
               "content": "✓ 1 · Borrador  ——  ✓ 2 · Elicitando  ——  ✓ 3 · Elic. Completa  ——  ✓ 4 · GI Borrador  ——  ✓ 5 · Def. Técnica  ——  ✓ 6 · GI Final  ——  ",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             },
             {
@@ -33343,7 +33892,7 @@
                   "fill": "#bfdbfe",
                   "content": "7 · Req. Técnicos Aprobados",
                   "fontFamily": "Inter",
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "bold"
                 }
               ]
@@ -33355,7 +33904,7 @@
               "fill": "#334155",
               "content": "  ——  8 · Gen. HU  ——  9 · HU Aprobadas  ——  10 · Lista Dev",
               "fontFamily": "Inter",
-              "fontSize": 11,
+              "fontSize": 12,
               "fontWeight": "normal"
             }
           ]
@@ -33892,7 +34441,7 @@
                               "fill": "#4ade80",
                               "content": "v1.0 · ✓ APROBADA",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "700"
                             }
                           ]
@@ -33939,7 +34488,7 @@
                               "fill": "#93c5fd",
                               "content": "5",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             }
                           ]
@@ -33986,7 +34535,7 @@
                               "fill": "#fbbf24",
                               "content": "3",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             }
                           ]
@@ -34033,7 +34582,7 @@
                               "fill": "#c4b5fd",
                               "content": "4",
                               "fontFamily": "Inter",
-                              "fontSize": 11,
+                              "fontSize": 12,
                               "fontWeight": "600"
                             }
                           ]
@@ -34174,7 +34723,7 @@
                                   "fill": "#64748b",
                                   "content": "Strategy pattern",
                                   "fontFamily": "Inter",
-                                  "fontSize": 11,
+                                  "fontSize": 12,
                                   "fontWeight": "normal"
                                 }
                               ]
@@ -34213,7 +34762,7 @@
                                   "fill": "#64748b",
                                   "content": "REST API",
                                   "fontFamily": "Inter",
-                                  "fontSize": 11,
+                                  "fontSize": 12,
                                   "fontWeight": "normal"
                                 }
                               ]
@@ -34252,7 +34801,7 @@
                                   "fill": "#64748b",
                                   "content": "Persistencia",
                                   "fontFamily": "Inter",
-                                  "fontSize": 11,
+                                  "fontSize": 12,
                                   "fontWeight": "normal"
                                 }
                               ]
