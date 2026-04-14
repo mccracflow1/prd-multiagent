@@ -43,7 +43,7 @@ flowchart TB
 
     PREG["Genera preguntas dirigidas\nSOLO a los items abiertos\nWorkers sin brechas no vuelven a correr"]
 
-    INT[["interrupt PO — tanda de preguntas\nGrafo escribe InterruptHITL { tipo: TANDA_PREGUNTAS, estado: ESPERANDO_RESPUESTA, payload: {tandaId, preguntas} }\nMCP emite SSE relayed por API backend al portal\nPO responde via POST /features/{fid}/hitl/responder\nAPI marca interrupt RESPONDIDO\nAPI reanuda grafo via ainvoke(Command(resume=...))\nGrafo lee respuesta via MCP Tool InterruptHITL"]]
+    INT{{"interrupt PO — tanda de preguntas<br/>Grafo escribe InterruptHITL<br/>MCP emite SSE relayed por API<br/>PO responde y API reanuda grafo"}}
 
     PERSIST["Persistir respuestas del PO\ny estado de sesion via MCP\nTool Sesion { TandaPreguntas, RespuestaHumano }"]
 
