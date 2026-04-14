@@ -1,0 +1,338 @@
+%% Secuencia End-to-End: BORRADOR → LISTA_PARA_DESARROLLO
+%% Flujo completo desde creación de feature hasta obtención de todos los PRDs
+%% Cubre: Grafo 0 (Diagnóstico), Grafo 1 (Elicitación), Grafo 2 (Def. Técnica), Grafo 3 (Gen. HU), Grafo 4 (Gen. PRD)
+%% Arquitectura: FastAPI BackgroundTasks, LangGraph PostgreSQL checkpointer, SSE relay, HTTP POST internal
+sequenceDiagram
+  autonumber
+  actor PO as PO (Product Owner)
+  actor LT as LT (Líder Técnico)
+  participant UI as Portal Angular
+  participant API as API Backend FastAPI
+  participant BG as BackgroundTasks
+  participant G0 as Grafo 0 Diagnóstico
+  participant G1 as Grafo 1 Elicitación
+  participant G2 as Grafo 2 Def. Técnica
+  participant G3 as Grafo 3 Gen. HU
+  participant G4 as Grafo 4 Gen. PRD
+  participant MCP as MCP Server
+  participant PG as PostgreSQL
+
+  Note over PO,PG: FASE 0 - BORRADOR: Crear Feature
+
+  PO->>UI: Registra idea de feature en S1
+  UI->>API: POST /proyectos/{pid}/features
+  API->>PG: INSERT feature estado=BORRADOR
+  PG-->>API: feature creada con ID
+  API-->>UI: 201 Created
+  UI-->>PO: Pantalla confirmación
+
+  Note over PO,PG: GRAFO 0 - DIAGNOSTICANDO: Diagnóstico + Comprensión
+
+  PO->>UI: Confirma feature creada - iniciar diagnóstico
+  UI->>API: PATCH /features/{fid}/estado {estado: DIAGNOSTICANDO}
+  API->>PG: UPDATE feature SET estadoFlujo=DIAGNOSTICANDO
+  API->>BG: add_task lanzar_grafo_0 con thread_id
+  BG->>G0: ainvoke Grafo 0 con thread_id=fid
+  
+  G0->>MCP: Tool Contexto - leer idea feature
+  MCP->>PG: SELECT feature WHERE id=fid
+  PG-->>MCP: {titulo, descripcion, proyecto, LT}
+  MCP-->>G0: Contexto base establecido
+
+  Note over G0: Fase 0 - Diagnóstico
+
+  G0->>G0: Orquestador analiza idea cruda - detecta vacíos supuestos contradicciones
+  G0->>MCP: Tool Sesion - escribir SE_DIAG
+  MCP->>PG: INSERT ArtefactoMemoriaAgente tipo=SE_DIAG
+  G0->>MCP: Tool InterruptHITL - tipo DIAGNOSTICO_REVISION estado ESPERANDO_RESPUESTA
+  MCP->>PG: INSERT InterruptHITL con checkpointer pausado
+  MCP->>API: SSE /mcp/sse/interrupts
+  API->>UI: SSE relay /features/{fid}/hitl/stream
+  UI->>PO: Muestra diagnóstico en S2 Fase 0
+
+  PO->>UI: Confirma o corrige diagnóstico
+  UI->>API: POST /features/{fid}/hitl/responder
+  API->>MCP: Tool InterruptHITL - marcar RESPONDIDO
+  MCP->>PG: UPDATE InterruptHITL estado=RESPONDIDO
+  API->>BG: add_task reanudar_grafo_0
+  BG->>G0: ainvoke Command resume con respuesta
+  G0->>MCP: Tool InterruptHITL - marcar PROCESADO
+  MCP->>PG: UPDATE InterruptHITL estado=PROCESADO
+
+  Note over G0: Fase 1 - Comprensión
+
+  G0->>G0: Orquestador elabora comprensión completa - objetivo valor alcance
+  G0->>MCP: Tool Sesion - escribir SE_COMP
+  MCP->>PG: INSERT ArtefactoMemoriaAgente tipo=SE_COMP
+  G0->>MCP: Tool InterruptHITL - tipo COMPRENSION_REVISION
+  MCP->>PG: INSERT InterruptHITL pausado
+  MCP->>API: SSE evento
+  API->>UI: SSE relay
+  UI->>PO: Muestra comprensión en S2 Fase 1
+
+  PO->>UI: Aprueba comprensión
+  UI->>API: POST /features/{fid}/hitl/responder
+  API->>MCP: Tool InterruptHITL - RESPONDIDO
+  API->>BG: add_task reanudar_grafo_0
+  BG->>G0: ainvoke Command resume aprobación
+  G0->>MCP: Tool InterruptHITL - PROCESADO
+
+  Note over G0,API: Grafo 0 señaliza transición automática
+
+  G0->>API: HTTP POST /internal/features/{fid}/estado - X-Service-Token - {estado: ELICITANDO}
+  API->>PG: UPDATE feature SET estadoFlujo=ELICITANDO
+  API->>PG: INSERT sesionelicitacion estado=ACTIVA
+  API->>BG: add_task lanzar_grafo_1
+  BG->>G1: ainvoke Grafo 1 con thread_id=fid
+
+  Note over PO,PG: GRAFO 1 - ELICITANDO: Loop de Elicitación
+
+  G1->>MCP: Tool Contexto - leer SE_DIAG + SE_COMP
+  MCP->>PG: SELECT ArtefactoMemoriaAgente WHERE featureId=fid
+  PG-->>MCP: DIAGNOSTICO + COMPRENSION
+  MCP-->>G1: Contexto base cargado
+
+  loop Rondas de elicitación hasta completitud
+    G1->>G1: Orquestador despacha 7 workers en paralelo - Funcional UX Datos Impacto Legal PO Contexto
+    G1->>MCP: Tool Contexto - leer contexto acumulado de rondas previas
+    G1->>G1: Workers analizan y generan aportes desde su perspectiva
+    G1->>G1: Sub Crítico evalúa completitud - produce lista cerrados vs abiertos
+
+    alt Items abiertos - continuar elicitación
+      G1->>MCP: Tool Sesion - escribir TandaPreguntas
+      MCP->>PG: INSERT TandaPreguntas
+      G1->>MCP: Tool InterruptHITL - tipo TANDA_PREGUNTAS estado ESPERANDO_RESPUESTA
+      MCP->>PG: INSERT InterruptHITL pausado
+      MCP->>API: SSE evento
+      API->>UI: SSE relay
+      UI->>PO: Muestra tanda de preguntas en S3
+
+      PO->>UI: Responde preguntas de la tanda
+      UI->>API: POST /features/{fid}/hitl/responder
+      API->>MCP: Tool InterruptHITL - RESPONDIDO
+      API->>MCP: Tool Sesion - escribir RespuestaHumano
+      MCP->>PG: INSERT RespuestaHumano
+      API->>BG: add_task reanudar_grafo_1
+      BG->>G1: ainvoke Command resume con respuestas
+      G1->>MCP: Tool InterruptHITL - PROCESADO
+
+      Note over G1: Nueva ronda con respuestas incorporadas
+    else Todo cerrado - completitud alcanzada
+      G1->>G1: Sub Crítico propone cierre - no hay items abiertos
+      G1->>MCP: Tool GI - consolidar GI_BORRADOR con contexto total
+      MCP->>PG: INSERT ArtefactoMemoriaAgente tipo=GI_BORRADOR
+      G1-->>UI: Notifica cierre disponible en S4
+
+      PO->>UI: Confirma cierre de elicitación en S4
+      UI->>API: PATCH /features/{fid}/estado {estado: ELICITACION_COMPLETADA, giArtefactoId}
+      API->>PG: UPDATE feature SET estadoFlujo=ELICITACION_COMPLETADA
+      API->>PG: UPDATE sesionelicitacion SET estadoSesion=CERRADA
+      API->>PG: UPDATE feature SET estadoFlujo=GI_BORRADOR (auto-avance)
+    end
+  end
+
+  Note over PO,PG: GRAFO 2 - DEFINIENDO_REQ_TECNICOS: Definición Técnica
+
+  LT->>UI: Inicia definición técnica en S5
+  UI->>API: PATCH /features/{fid}/estado {estado: DEFINIENDO_REQ_TECNICOS}
+  API->>PG: UPDATE feature SET estadoFlujo=DEFINIENDO_REQ_TECNICOS
+  API->>BG: add_task lanzar_grafo_2
+  BG->>G2: ainvoke Grafo 2 con thread_id=fid
+
+  G2->>MCP: Tool GI - leer GI_BORRADOR
+  MCP->>PG: SELECT ArtefactoMemoriaAgente WHERE tipo=GI_BORRADOR
+  PG-->>MCP: GI Borrador completo
+  MCP-->>G2: Contexto GI cargado
+
+  loop Rondas técnicas hasta brechas cerradas
+    G2->>G2: Orquestador despacha 8 workers - Arquitecto Funcional Datos Integraciones Performance DevOps Riesgos Deuda
+    G2->>G2: Sub Arquitecto genera NFRs con valores numéricos - p95 latency uptime TPS security
+    G2->>G2: Workers generan ComponenteTecnico ADR con tradeoffs
+    G2->>G2: Sub Crítico evalúa completitud GI
+
+    alt Brechas detectadas - continuar
+      G2->>MCP: Tool InterruptHITL - preguntas técnicas
+      MCP->>PG: INSERT InterruptHITL pausado
+      MCP->>API: SSE evento
+      API->>UI: SSE relay
+      UI->>LT: Muestra preguntas técnicas en S5
+
+      LT->>UI: Responde preguntas técnicas
+      UI->>API: POST /features/{fid}/hitl/responder
+      API->>MCP: Tool InterruptHITL - RESPONDIDO
+      API->>BG: add_task reanudar_grafo_2
+      BG->>G2: ainvoke Command resume
+      G2->>MCP: Tool InterruptHITL - PROCESADO
+    else Brechas cerradas - consolidar GI Final
+      G2->>MCP: Tool GI - escribir GI_FINAL con NFRs ComponenteTecnico ADR
+      MCP->>PG: INSERT ArtefactoMemoriaAgente tipo=GI_FINAL
+      MCP->>PG: INSERT nfr WHERE featureId=fid
+      MCP->>PG: INSERT componentetecnico
+      MCP->>PG: INSERT adr
+    end
+  end
+
+  Note over G2,API: Grafo 2 señaliza transición automática
+
+  G2->>API: HTTP POST /internal/features/{fid}/estado - X-Service-Token - {estado: GI_FINAL_PENDIENTE}
+  API->>PG: UPDATE feature SET estadoFlujo=GI_FINAL_PENDIENTE
+
+  G2->>MCP: Tool InterruptHITL - tipo REVISION_GI_FINAL
+  MCP->>PG: INSERT InterruptHITL pausado
+  MCP->>API: SSE evento
+  API->>UI: SSE relay
+  UI->>LT: Muestra GI Final en S6
+
+  Note over LT,PG: DSR Checklist - Definition of Spec Ready (6 items bloqueantes)
+
+  LT->>UI: Verifica DSR checklist en S6
+  Note over LT: 1. GI Final con NFRs numéricos<br/>2. ADRs con 2+ alternativas y tradeoffs<br/>3. ComponentesTécnicos con responsabilidades<br/>4. Sin TBDs sin owner y deadline<br/>5. Sesión elicitación cerrada<br/>6. Sub Crítico Grafo 2 aprobó cierre
+
+  alt DSR falla - item incumplido
+    UI->>LT: Portal muestra item DSR fallido - HTTP 422
+    LT->>UI: Corrige item fallido y reintenta
+  else DSR aprobado - todos items OK
+    LT->>UI: Aprueba GI Final con DSR completo
+    UI->>API: PATCH /features/{fid}/estado {estado: REQ_TECNICOS_APROBADOS, dsr_checklist}
+    API->>PG: UPDATE feature SET estadoFlujo=REQ_TECNICOS_APROBADOS
+  end
+
+  Note over PO,PG: GRAFO 3 - GENERANDO_HU: Generación de Historias de Usuario
+
+  PO->>UI: Pulsa Generar Historias de Usuario en S7
+  UI->>API: PATCH /features/{fid}/estado {estado: GENERANDO_HU}
+  API->>PG: UPDATE feature SET estadoFlujo=GENERANDO_HU
+  API->>BG: add_task lanzar_grafo_3
+  BG->>G3: ainvoke Grafo 3 con thread_id=fid
+
+  G3->>MCP: Tool GI - leer GI_FINAL ComponenteTecnico ADR
+  MCP->>PG: SELECT GI_FINAL + componentes + adrs
+  PG-->>MCP: GI Final completo con arquitectura
+  MCP-->>G3: Contexto GI Final cargado
+
+  Note over G3: Sub Planificador - secuencial antes de workers
+
+  G3->>G3: Sub Planificador descompone GI en objetivos funcionales y componentes dev
+  G3->>MCP: Tool Plan - escribir PlanDesarrollo
+  MCP->>PG: INSERT plandesarrollo
+  G3->>MCP: Tool InterruptHITL - aprobación plan
+  MCP->>PG: INSERT InterruptHITL pausado
+  MCP->>API: SSE evento
+  API->>UI: SSE relay
+  UI->>PO: Muestra PlanDesarrollo en S8
+
+  PO->>UI: Aprueba plan o solicita ajustes
+  UI->>API: POST /features/{fid}/hitl/responder
+  API->>MCP: Tool InterruptHITL - RESPONDIDO
+  API->>BG: add_task reanudar_grafo_3
+  BG->>G3: ainvoke Command resume
+
+  Note over G3: Workers generan HUs en paralelo
+
+  loop Iteración HUs hasta todas APROBADAS
+    G3->>G3: 7 workers en paralelo - Dev Backend Frontend QA UX Seguridad DevOps Datos
+    G3->>G3: Sub QA genera CriterioGherkin - mínimo 3 por HU - EXITOSO ERROR REGLA_NEGOCIO
+    G3->>MCP: Tool Plan y HU - escribir HistoriaUsuario[] con criteriosAceptacion
+    MCP->>PG: INSERT historiausuario con CriterioGherkin JSON
+    G3->>G3: Sub Crítico valida cobertura total GI - cada req tiene HU - todos con Gherkin
+
+    G3->>MCP: Tool InterruptHITL - revisión HUs
+    MCP->>PG: INSERT InterruptHITL pausado
+    MCP->>API: SSE evento
+    API->>UI: SSE relay
+    UI->>PO: Muestra HUs en JSON en S8
+
+    PO->>UI: Marca HUs como APROBADA o EN_ITERACION con comentarios
+    UI->>API: PATCH /historias/{hid}/estado para cada HU marcada
+    API->>PG: UPDATE historiausuario SET estado comentarioPO (API escribe esto)
+    
+    alt Hay HUs EN_ITERACION
+      UI->>API: POST /features/{fid}/hitl/responder - iteración
+      API->>BG: add_task reanudar_grafo_3
+      BG->>G3: ainvoke Command resume con HUs a iterar
+      G3->>MCP: Tool Plan y HU - leer estado HUs
+      MCP->>PG: SELECT historiausuario WHERE estado=EN_ITERACION
+      G3->>G3: Solo workers owning HUs marcadas re-ejecutan
+    else Todas HUs APROBADAS
+      PO->>UI: Confirma aprobación final
+      UI->>API: PATCH /features/{fid}/estado {estado: HU_APROBADAS}
+      API->>PG: UPDATE feature SET estadoFlujo=HU_APROBADAS
+    end
+  end
+
+  Note over PO,PG: GRAFO 4 - Generación PRD (invocable N veces)
+
+  loop Para cada batch de HUs seleccionadas
+    LT->>UI: Selecciona 1+ HUs sin PRD en S9
+    UI->>API: POST /prds/generar {featureId, huIds[]}
+    API->>BG: add_task lanzar_grafo_4 con huIds
+    BG->>G4: ainvoke Grafo 4 con thread_id único por batch
+
+    G4->>MCP: Tool Plan y HU - leer HUs batch + GI_FINAL
+    MCP->>PG: SELECT historiausuario WHERE id IN huIds
+    MCP->>PG: SELECT GI_FINAL + componentes + adrs
+    PG-->>MCP: HUs batch + GI Final + todos PRDs existentes
+    MCP-->>G4: Contexto completo para PRD
+
+    G4->>G4: 7 workers en paralelo - Arquitecto Backend Frontend QA UX Datos Seguridad
+    G4->>G4: Sub Consistencia (paralelo) - lee todos PRDs - detecta duplicaciones cruces overlaps
+    G4->>G4: Workers generan secciones PRD - API spec componentes flows AC schemas
+    G4->>G4: Sub Crítico verifica zero TBD zero ambiguity zero interfaces indefinidos
+    G4->>G4: Sub Redactor (secuencial final) - coherencia terminología Markdown estructurado
+
+    G4->>MCP: Tool PRD - escribir borrador PRD Markdown
+    MCP->>PG: INSERT prd estado=EN_REVISION_LT
+    G4->>MCP: Tool InterruptHITL - revisión PRD por LT
+    MCP->>PG: INSERT InterruptHITL pausado
+    MCP->>API: SSE evento
+    API->>UI: SSE relay
+    UI->>LT: Muestra PRD Markdown en S10
+
+    alt LT solicita revisión puntual
+      LT->>UI: Marca secciones con comentarios específicos
+      UI->>API: POST /prds/{prid}/feedback {tipo: REVISION_PUNTUAL, comentarios}
+      API->>BG: add_task reanudar_grafo_4 con feedback
+      BG->>G4: ainvoke Command resume con comentarios
+      G4->>G4: Solo workers owning secciones marcadas re-ejecutan
+    else LT solicita reconstruir
+      LT->>UI: Envía notas generales de reconstrucción
+      UI->>API: POST /prds/{prid}/feedback {tipo: RECONSTRUIR, comentarios}
+      API->>BG: add_task reanudar_grafo_4
+      BG->>G4: ainvoke Command resume rebuild
+      G4->>G4: Todos workers regeneran desde cero
+    else LT aprueba PRD
+      LT->>UI: Aprueba PRD en S10
+      UI->>API: PATCH /prds/{prid}/estado {estado: APROBADO}
+      API->>PG: UPDATE prd SET estado=APROBADO aprobadoEn=now
+      API->>BG: add_task señalizar_grafo_4 aprobación
+      BG->>G4: ainvoke Command resume APROBADO
+      G4->>MCP: Tool Plan y HU - actualizar HUs a CON_PRD
+      MCP->>PG: UPDATE historiausuario SET estado=CON_PRD WHERE id IN huIds
+    end
+  end
+
+  Note over LT,PG: Verificación final - todas HUs con PRD
+
+  LT->>UI: Verifica en S9 - todas HUs tienen estado CON_PRD
+  UI->>API: GET /features/{fid}/historias
+  API->>PG: SELECT historiausuario WHERE featureId=fid
+  PG-->>API: Todas HUs con estado=CON_PRD
+  API-->>UI: Lista completa HUs con PRDs
+
+  LT->>UI: Marca feature como Lista para Desarrollo en S11
+  UI->>API: PATCH /features/{fid}/estado {estado: LISTA_PARA_DESARROLLO}
+  API->>PG: Valida todas HU.estado = CON_PRD
+  API->>PG: UPDATE feature SET estadoFlujo=LISTA_PARA_DESARROLLO
+
+  Note over PO,PG: COMPLETO - Feature lista con GI Final + HUs + PRDs
+
+  UI-->>LT: Pantalla S11 - estadísticas finales
+  UI-->>LT: GI Final + ADRs + tabla 11 HUs todas CON_PRD
+  LT->>UI: Accede a Visor de Artefactos S12
+  UI->>API: GET /features/{fid}/resumen
+  API->>PG: SELECT GI_FINAL + nfrs + componentes + adrs + plan + HUs + PRDs
+  PG-->>API: Todos artefactos completos
+  API-->>UI: Vista completa navegable
+  UI-->>LT: S12 - navegación GI→HU→PRD con Gherkin por HU
+
+  Note over PO,LT: Agentes NUNCA acceden a PG sin MCP<br/>API NUNCA escribe artefactos de agente<br/>Dos canales separados - regla inviolable
