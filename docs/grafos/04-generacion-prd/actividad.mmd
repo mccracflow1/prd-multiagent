@@ -8,10 +8,12 @@ flowchart TD
   BTN["LT pulsa Generar PRD\nFront envia HU IDs al grafo"]
   DISPARO[Backend dispara grafo PRD con HU IDs]
 
-  LEER["Orquestador lee via MCP:\nHUs seleccionadas · GI final · ADRs\nTodos los PRDs existentes del feature\nTodas las HUs del feature"]
+  LEER["Orquestador lee via MCP:\nHUs seleccionadas · GI final\nTodos los PRDs existentes del feature\nTodas las HUs del feature"]
 
-  WORKERS["7 workers generan secciones del PRD en paralelo\nArquitecto · Backend · Frontend · QA\nUX · Datos · Seguridad\nCada uno lee contexto acumulado via MCP"]
-  CONS["Sub Consistencia (paralelo con workers)\nLee PRDs existentes y TODAS las HUs del feature via MCP\nDetecta: duplicaciones, contradicciones, solapamientos\nProduce: mapa de conflictos con referencias especificas"]
+  LEE_ADR["Tool ADR — ADRs GLOBAL + PROYECTO + FEATURE (todos los alcances)\nCada worker filtra por capa antes de actuar\nSub Consistencia verifica PRD vs ADRs — detecta contradicciones\nSub Critico bloquea si seccion contradice ADR sin justificacion explicita\nWorkers pueden escribir DECISION_IMPLEMENTACION"]
+
+  WORKERS["7 workers generan secciones del PRD en paralelo\nArquitecto · Backend · Frontend · QA\nUX · Datos · Seguridad\nCada uno lee contexto acumulado y filtra ADRs por capa via MCP"]
+  CONS["Sub Consistencia (paralelo con workers)\nLee PRDs existentes y TODAS las HUs del feature via MCP\nVerifica PRD borrador vs ADRs existentes\nDetecta: duplicaciones, contradicciones, solapamientos con ADRs\nProduce: mapa de conflictos con referencias especificas"]
 
   MERGE["Orquestador combina secciones del PRD\ncon el mapa de conflictos de Sub Consistencia"]
 
@@ -45,8 +47,8 @@ flowchart TD
   CERRAR["LT indica que todos los PRDs estan listos\nFront PATCH a LISTA_PARA_DESARROLLO via API"]
   FIN([Feature en estado LISTA_PARA_DESARROLLO])
 
-  START --> SEL --> BTN --> DISPARO --> LEER
-  LEER --> WORKERS & CONS
+  START --> SEL --> BTN --> DISPARO --> LEER --> LEE_ADR
+  LEE_ADR --> WORKERS & CONS
   WORKERS & CONS --> MERGE --> EVALUA --> IMPL
   IMPL -->|no — secciones problematicas o conflictos sin resolver| REFINA
   REFINA --> WORKERS & CONS

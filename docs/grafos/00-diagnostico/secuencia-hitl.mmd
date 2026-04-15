@@ -31,6 +31,11 @@ sequenceDiagram
   ORQ->>MCP: Tool Contexto — persistir payload como contexto base
   MCP->>PG: INSERT ArtefactoMemoriaAgente gobernado
 
+  ORQ->>MCP: Tool ADR — leer ADRs GLOBAL + PROYECTO\n(solo lectura — Grafo 0 no escribe ADRs)\nContexto: detectar si idea contradice standards existentes
+  MCP->>PG: SELECT ADR gobernado
+  PG-->>MCP: ADRs GLOBAL + PROYECTO vigentes
+  MCP-->>ORQ: ADRs cargados — informa analisis de diagnostico
+
   ORQ->>ORQ: Analiza idea:\n· Vacios de informacion detectados\n· Supuestos implicitos\n· Contradicciones internas\n· Alcance ambiguo
 
   ORQ->>MCP: Tool Sesion — escribir diagnostico\n{ tipo: SE_DIAG, vacios[], supuestos[], contradicciones[] }

@@ -6,6 +6,8 @@ flowchart TD
   DISPARO[Backend dispara grafo tecnico]
   LEER[Orquestador lee GI borrador via MCP]
 
+  LEE_ADR["Orquestador carga ADRs via MCP Tool ADR\n(GLOBAL + PROYECTO + FEATURE — todos los alcances)\nCada worker filtra por capa antes de actuar\nADR vigente suprime pregunta HITL\nSub Arquitecto escribe FORMAL; workers escriben DECISION_IMPLEMENTACION"]
+
   DELEGAR["Orquestador despacha 8 workers en paralelo\nArquitecto · Funcional · Datos · Integraciones\nPerformance · DevOps · Riesgos · Deuda"]
   LEER_CTX[Cada worker lee GI borrador y contexto via MCP]
   APORTES[Aportes tecnicos por perspectiva]
@@ -21,6 +23,7 @@ flowchart TD
   PERSIST_RESP[Persistir respuestas via MCP]
 
   CONSOLIDAR["Consolidar componentes\ntecnologias, ADRs y NFRs\n(Sub Arquitecto ya propuso NFRs numericos)"]
+  ESCRIBE_ADR["Persistir ADRs via MCP Tool ADR\nSub Arquitecto: ADR FORMAL (2+ alternativas, tradeoffs explicitos)\nWorkers especializados: DECISION_IMPLEMENTACION si aplica"]
   PERSIST_GI[Persistir GI actualizada via MCP]
   SIGNAL_GI_FINAL["Grafo senaliza GI_FINAL_PENDIENTE\nvia HTTP POST /internal/features/{fid}/estado\n(service token, no JWT de usuario)"]
   REVISION[interrupt HITL: enviar GI final al LT\npara revision incluyendo NFRs con valores numericos\ntipo: GI_REVISION]
@@ -33,10 +36,10 @@ flowchart TD
   PATCH_FIN[Front PATCH GI FINAL y estado\nREQ_TECNICOS_APROBADOS via API\nbody: dsr_checklist aprobado]
   FIN([Feature lista para siguiente fase])
 
-  START --> INICIA --> PATCH_INI --> DISPARO --> LEER
-  LEER --> DELEGAR --> LEER_CTX --> APORTES --> SINTESIS --> EVALUA --> FALTAN
+  START --> INICIA --> PATCH_INI --> DISPARO --> LEER --> LEE_ADR
+  LEE_ADR --> DELEGAR --> LEER_CTX --> APORTES --> SINTESIS --> EVALUA --> FALTAN
   FALTAN -->|si| PREGUNTAS --> PERSIST_PREG --> INTERRUPT --> RESPONDE --> PERSIST_RESP --> DELEGAR
-  FALTAN -->|no| CONSOLIDAR --> PERSIST_GI --> SIGNAL_GI_FINAL --> REVISION --> CONFORME
+  FALTAN -->|no| CONSOLIDAR --> ESCRIBE_ADR --> PERSIST_GI --> SIGNAL_GI_FINAL --> REVISION --> CONFORME
   CONFORME -->|ajustes| DELEGAR
   CONFORME -->|si| APROBAR --> DSR_CHECK --> DSR_OK
   DSR_OK -->|no — item fallido| DSR_BLOQUEO --> DSR_CHECK

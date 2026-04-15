@@ -31,6 +31,11 @@ sequenceDiagram
   PG-->>MCP: Contenido GI
   MCP-->>ORQ: Payload GI borrador
 
+  ORQ->>MCP: Tool TOOL_ADR — leer ADRs GLOBAL + PROYECTO + FEATURE\n(todos los alcances — workers filtran por capa antes de actuar)
+  MCP->>PG: SELECT ADR gobernado
+  PG-->>MCP: ADRs vigentes (todos los alcances)
+  MCP-->>ORQ: ADRs cargados — ADR vigente suprime pregunta HITL
+
   loop Refinamiento tecnico — repite hasta que Critico confirme completitud
 
     Note over ORQ,WK: Despacho paralelo: cada worker recibe GI borrador + contexto acumulado
@@ -40,6 +45,7 @@ sequenceDiagram
     MCP->>PG: IO gobernado
     PG-->>MCP: Contexto acumulado
     MCP-->>WK: Payload contexto
+    WK->>WK: Filtra ADRs por capa relevante\nSub Arquitecto: escribe FORMAL (2+ alternativas, tradeoffs)\nWorkers especializados: escriben DECISION_IMPLEMENTACION si aplica\nADR vigente suprime pregunta HITL
 
     WK-->>ORQ: Aportes tecnicos por perspectiva (8 respuestas)
 
@@ -78,7 +84,9 @@ sequenceDiagram
 
   ORQ->>MCP: Tool TOOL_GI — persistir GI actualizada con NFRs\n(payload incluye nfrs[] con metrica, valor, unidad, tipo)
   MCP->>PG: UPDATE INSERT gobernado
-  ORQ->>MCP: Tool TOOL_GI — persistir ComponenteTecnico[], ADR[]
+  ORQ->>MCP: Tool TOOL_ADR — persistir ADR[] gobernado\n(FORMAL: Sub Arquitecto — DECISION_IMPLEMENTACION: workers especializados)
+  MCP->>PG: INSERT ADR gobernado
+  ORQ->>MCP: Tool TOOL_GI — persistir ComponenteTecnico[]
   MCP->>PG: INSERT gobernado
 
   Note over ORQ,API: Grafo senaliza GI_FINAL_PENDIENTE via HTTP POST /internal/ (service token)\nNO via usuario JWT — API Backend actualiza el estado directamente

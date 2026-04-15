@@ -69,6 +69,8 @@ stateDiagram-v2
     valor de negocio y alcance de la feature.
     PO aprueba antes de iniciar elicitacion.
     Memoria agente: solo MCP.
+    ADR: solo lectura (GLOBAL + PROYECTO).
+    Informa analisis de contradicciones con standards.
   end note
 
   note right of Elicitando
@@ -77,16 +79,24 @@ stateDiagram-v2
     Workers (paralelo): Funcional, UX, Datos,
     Impacto, Legal, PO, Contexto.
     Validador: Sub Critico.
+    ADR: solo lectura (GLOBAL + PROYECTO + FEATURE).
+    Workers filtran por capa. ADR vigente suprime
+    pregunta HITL. Sub Critico valida que omisiones
+    por ADR esten justificadas.
   end note
 
   note right of DefiniendoReqTecnicos
     HITL: LT humano.
     Memoria agente: solo MCP.
-    Salida: componentes, tecnologias, ADRs.
+    Salida: componentes, tecnologias, ADRs, NFRs.
     Workers (paralelo): Arquitecto, Funcional,
     Datos, Integraciones, Performance,
     DevOps, Riesgos, Deuda.
     Validador: Sub Critico.
+    ADR: lectura y escritura (todos los alcances).
+    Sub Arquitecto escribe FORMAL (2+ alternativas).
+    Workers escriben DECISION_IMPLEMENTACION.
+    ADR vigente suprime pregunta HITL.
   end note
 
   note right of GenerandoHU
@@ -97,6 +107,9 @@ stateDiagram-v2
     Workers (paralelo): Dev Backend, Dev Frontend,
     QA, UX, Seguridad, DevOps, Datos.
     Validador: Sub Critico (cobertura total GI).
+    ADR: lectura (todos los alcances) y escritura
+    DECISION_IMPLEMENTACION por workers.
+    ADR vigente suprime HU redundante.
   end note
 
   note right of HUAprobadas
@@ -105,18 +118,33 @@ stateDiagram-v2
     Workers (paralelo): Arquitecto, Backend,
     Frontend, QA, UX, Datos, Seguridad.
     Sub Consistencia (paralelo con workers):
-    detecta conflictos entre PRDs existentes.
-    Sub Critico: cero TBD, cero ambiguedad.
+    detecta conflictos entre PRDs existentes
+    y verifica PRD vs ADRs — detecta contradicciones.
+    Sub Critico: cero TBD, cero ambiguedad,
+    bloquea si seccion contradice ADR sin justificacion.
     Sub Redactor (secuencial, ultimo paso):
     coherencia y lenguaje del Markdown final.
     HITL LT: aprobar / revision puntual / reconstruir.
     Salida por HU: APROBADA a CON_PRD.
+    ADR: lectura (todos) y escritura
+    DECISION_IMPLEMENTACION por workers.
   end note
 
   note left of GIBorrador : GI Borrador persistido por MCP (Grafo 1)
   note left of ReqTecnicosAprobados : GI FINAL persistida por MCP (Grafo 2) — API solo lee
   note left of HUAprobadas : HU persistidas por MCP (Grafo 3) — API solo lee
   note left of ListaParaDesarrollo : Todos los PRDs persistidos por MCP (Grafo 4) — API solo lee
+
+  note right of ReqTecnicosAprobados
+    ADR Promocion (accion del LT desde portal).
+    PATCH /adrs/{id} permite promover el alcance
+    de un ADR ya existente:
+    FEATURE → PROYECTO → GLOBAL.
+    Convierte una decision puntual en estandar
+    reutilizable para el proyecto o toda la compania.
+    Los grafos futuros leeren el ADR promovido
+    y lo aplicaran automaticamente sin HITL.
+  end note
 
   note right of GIFinalPendiente
     DSR — Definition of Spec Ready (hito bloqueante).

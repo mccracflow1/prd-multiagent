@@ -9,7 +9,8 @@ flowchart TD
 
   subgraph FASE0["Fase 0 — Diagnostico de idea"]
     LEE_IDEA["Orquestador lee payload del evento:\ntituloIdea + descripcionIdea\nPersiste como contexto base via MCP Tool Contexto"]
-    ANALIZA["Orquestador analiza la idea:\n· Vacios: que informacion falta\n· Supuestos: que se asume sin decir\n· Contradicciones: inconsistencias internas\n· Alcance: feature vs epico vs tarea"]
+    LEE_ADR["Orquestador carga ADRs via MCP Tool ADR\nAlcance: GLOBAL + PROYECTO (solo lectura)\nInforma analisis: detecta contradicciones con standards existentes"]
+    ANALIZA["Orquestador analiza la idea:\n· Vacios: que informacion falta\n· Supuestos: que se asume sin decir\n· Contradicciones: inconsistencias internas (incluyendo conflictos con ADRs)\n· Alcance: feature vs epico vs tarea"]
     PERSIST_D["Persistir diagnostico via MCP\nTool Sesion { tipo: SE_DIAG }\nTool InterruptHITL { tipo: DIAGNOSTICO_REVISION }"]
     INT_DIAG["SSE notifica portal — interrupt activo\nPortal muestra diagnostico al PO en S2"]
     PO_DIAG{"PO envia\ncorrecciones?"}
@@ -30,7 +31,7 @@ flowchart TD
   FIN(["Grafo 0 completo\nArtefactos DIAGNOSTICO + COMPRENSION en MCP\nGrafo 1 — Elicitacion puede iniciar"])
 
   START --> PATCH_DIAG --> LEE_IDEA
-  LEE_IDEA --> ANALIZA --> PERSIST_D --> INT_DIAG --> PO_DIAG
+  LEE_IDEA --> LEE_ADR --> ANALIZA --> PERSIST_D --> INT_DIAG --> PO_DIAG
   PO_DIAG -->|"si — con correcciones"| CORR_D --> INT_DIAG
   PO_DIAG -->|"no — confirma"| CONFIRM_D --> ELABORA
   ELABORA --> PERSIST_C --> INT_COMP --> PO_COMP

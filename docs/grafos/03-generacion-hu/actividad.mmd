@@ -7,6 +7,8 @@ flowchart TD
   DISPARO[Backend dispara grafo HU]
   LEER[Orquestador lee GI final via MCP\ncomponentes, ADRs, criterios de aceptacion]
 
+  LEE_ADR["Orquestador carga ADRs via MCP Tool ADR\n(GLOBAL + PROYECTO + FEATURE — todos los alcances)\nCada worker filtra por capa antes de actuar\nADR vigente suprime pregunta HITL y evita HU redundante\nWorkers pueden escribir DECISION_IMPLEMENTACION durante generacion"]
+
   PLANIFICAR["Sub Planificador descompone GI\nen objetivos funcionales y componentes\nGenera plan estructurado de desarrollo"]
   PERSIST_PLAN[Persistir plan via MCP]
   INT_PLAN[interrupt: enviar plan al PO]
@@ -37,8 +39,8 @@ flowchart TD
   PATCH_FIN[Front PATCH estado a\nHU_APROBADAS via API]
   FIN([Feature lista para siguiente fase])
 
-  START --> BTN --> PATCH_INI --> DISPARO --> LEER
-  LEER --> PLANIFICAR --> PERSIST_PLAN --> INT_PLAN --> PO_PLAN
+  START --> BTN --> PATCH_INI --> DISPARO --> LEER --> LEE_ADR
+  LEE_ADR --> PLANIFICAR --> PERSIST_PLAN --> INT_PLAN --> PO_PLAN
   PO_PLAN -->|no| AJUSTAR --> PERSIST_PLAN2 --> INT_PLAN
   PO_PLAN -->|si| APR_PLAN
 

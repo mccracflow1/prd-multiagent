@@ -29,12 +29,17 @@ sequenceDiagram
   PG-->>MCP: DIAGNOSTICO + COMPRENSION
   MCP-->>ORQ: Contexto base establecido
 
+  ORQ->>MCP: Tool ADR — leer ADRs GLOBAL + PROYECTO + FEATURE\n(solo lectura — Grafo 1 no escribe ADRs)\nCada worker filtrara por capa antes de actuar en cada ronda
+  MCP->>PG: SELECT ADR gobernado
+  PG-->>MCP: ADRs vigentes (todos los alcances)
+  MCP-->>ORQ: ADRs cargados — ADR vigente suprime pregunta HITL
+
   loop Rondas de elicitacion hasta completitud
 
-    ORQ->>WK: Despacha 7 workers en paralelo con contexto acumulado
+    ORQ->>WK: Despacha 7 workers en paralelo con contexto acumulado + ADRs
     WK->>MCP: Tool TOOL_CONTEXTO - leer contexto acumulado
     MCP-->>WK: Contexto de todas las rondas previas
-    WK->>WK: Cada worker analiza desde su perspectiva
+    WK->>WK: Filtra ADRs por capa relevante\nSi ADR vigente cubre decision → aplica sin preguntar\nSolo items sin ADR generan preguntas HITL
     WK-->>ORQ: Aportes consolidados
 
     ORQ->>CRIT: Sub Critico evalua completitud del contexto TOTAL

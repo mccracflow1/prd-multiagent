@@ -29,12 +29,13 @@ sequenceDiagram
   BG->>ORQ: ainvoke Grafo 4 con thread_id y huIds
 
   ORQ->>MCP: Tool leer HUs seleccionadas
-  ORQ->>MCP: Tool leer GI final y ADRs
+  ORQ->>MCP: Tool TOOL_GI — leer GI final
+  ORQ->>MCP: Tool TOOL_ADR — leer ADRs GLOBAL + PROYECTO + FEATURE\n(todos los alcances — workers filtran por capa — DECISION_IMPLEMENTACION solo)
   ORQ->>MCP: Tool leer todos los PRDs existentes del feature
   ORQ->>MCP: Tool leer todas las HUs del feature
-  MCP->>PG: SELECT gobernado (4 queries)
+  MCP->>PG: SELECT gobernado (5 queries)
   PG-->>MCP: Payload completo
-  MCP-->>ORQ: HUs seleccionadas + GI + PRDs existentes + todas las HUs
+  MCP-->>ORQ: HUs seleccionadas + GI + ADRs + PRDs existentes + todas las HUs
 
   loop Generacion hasta que Sub Critico confirme implementabilidad y sin conflictos
 
@@ -49,6 +50,7 @@ sequenceDiagram
       WK-->>ORQ: Secciones del PRD por dominio
     and Sub Consistencia verifica cruces
       CONS->>MCP: Lee PRDs existentes y todas las HUs del feature
+      CONS->>MCP: Verifica PRD borrador vs ADRs existentes — detecta contradicciones\nSub Critico bloquea si seccion contradice ADR sin justificacion explicita
       MCP-->>CONS: Payload
       CONS-->>ORQ: Mapa de conflictos\n(duplicaciones, contradicciones, solapamientos con referencias)
     end

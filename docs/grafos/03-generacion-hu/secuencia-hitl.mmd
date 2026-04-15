@@ -31,6 +31,11 @@ sequenceDiagram
   PG-->>MCP: GI final completa
   MCP-->>ORQ: Payload GI
 
+  ORQ->>MCP: Tool TOOL_ADR — leer ADRs GLOBAL + PROYECTO + FEATURE\n(todos los alcances — workers filtran por capa antes de actuar)\nWorkers pueden escribir DECISION_IMPLEMENTACION (no FORMAL)
+  MCP->>PG: SELECT ADR gobernado
+  PG-->>MCP: ADRs vigentes (todos los alcances)
+  MCP-->>ORQ: ADRs cargados — ADR vigente suprime pregunta HITL
+
   Note over ORQ,PLAN: Paso secuencial: Sub Planificador antes de los workers
 
   ORQ->>PLAN: Delega creacion del plan con GI completa
@@ -82,6 +87,7 @@ sequenceDiagram
     MCP->>PG: SELECT gobernado
     PG-->>MCP: Contexto completo
     MCP-->>WK: Payload
+    WK->>WK: Filtra ADRs por capa relevante\nADR vigente suprime generacion de HU redundante\nPuede escribir DECISION_IMPLEMENTACION via Tool TOOL_ADR si aplica
 
     WK-->>ORQ: HU propuestas por dominio (sin limite de cantidad)\ncada HU incluye workerResponsable y criteriosAceptacion Gherkin[]
 
