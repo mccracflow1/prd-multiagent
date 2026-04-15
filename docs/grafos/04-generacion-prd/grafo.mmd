@@ -5,6 +5,14 @@
 %% Sub Critico valida implementabilidad + resolucion de conflictos detectados por Consistencia.
 %% Sub Redactor corre secuencialmente DESPUES de workers + Consistencia + Critico.
 %% El LT tiene dos rutas de feedback: revision puntual o devolver para reconstruir.
+%% 
+%% NUEVO — Biblioteca de Decisiones (ADR):
+%% Al arrancar, carga ADRs GLOBAL + PROYECTO + FEATURE via Tool ADR.
+%% Cada worker filtra por su capa para que el PRD aplique patrones ya decididos.
+%% Sub Consistencia incluye deteccion de contradicciones con ADRs previos (no solo PRDs).
+%% Sub Backend, Frontend, Datos, DevOps, Seguridad registran DECISION_IMPLEMENTACION.
+%% Sub Critico bloquea avance si el PRD contradice ADR APROBADO sin justificacion explicita.
+%% Sub Redactor asegura terminologia uniforme con los ADRs vigentes.
 flowchart TB
 
   subgraph DISPARO["Disparo — puede ejecutarse N veces por feature"]
@@ -23,33 +31,33 @@ flowchart TB
   subgraph GRAFO["LangGraph — generacion PRD"]
     direction TB
 
-    LEE["Leer HUs seleccionadas, GI final\ny PRDs existentes del feature via MCP"]
+    LEE["Leer HUs seleccionadas, GI final\ny PRDs existentes del feature via MCP\n+ Tool ADR: cargar ADRs GLOBAL + PROYECTO + FEATURE\n  estado IN (APROBADO, VIGENTE)\nContexto completo disponible para workers y Sub Consistencia"]
     ORQ["Orquestador generacion PRD\nCoordin secciones, conflictos, iteracion\ngestiona interrupt y rutas de feedback"]
 
     subgraph PARALELO["Ejecucion en paralelo"]
       direction LR
 
-      subgraph WORKERS["Workers IA — generan secciones del PRD"]
+      subgraph WORKERS["Workers IA — generan secciones del PRD (ADR In/Out por capa)"]
         direction TB
-        W_ARQ["Sub Arquitecto\nConsistencia arquitectural\nPuntos de integracion y dependencias"]
-        W_BK["Sub Backend\nSpec de API y schemas\nLogica de negocio y errores"]
-        W_FE["Sub Frontend\nSpec de componentes y flujos\nGestion de estado e interacciones"]
-        W_QA["Sub QA\nCriterios de aceptacion por HU\nEscenarios de prueba y DoD"]
-        W_UX["Sub UX\nFlujos de usuario y wireframes\nEstados de UI"]
-        W_DAT["Sub Datos\nEsquema, migraciones\nValidaciones e integridad"]
-        W_SEC["Sub Seguridad\nAuthn, authz, inputs\nDatos sensibles"]
+        W_ARQ["Sub Arquitecto\nADR In: TODAS las capas\nADR Out: DECISION_IMPLEMENTACION\n  si PRD introduce patron nuevo\n────────────────\nConsistencia arquitectural\nPuntos de integracion y dependencias"]
+        W_BK["Sub Backend\nADR In: BACKEND + BASE_DE_DATOS + INTEGRACIONES\nADR Out: DECISION_IMPLEMENTACION\n  por convencion de API o error handling\n────────────────\nSpec de API y schemas\nLogica de negocio y errores"]
+        W_FE["Sub Frontend\nADR In: FRONTEND + BFF\nADR Out: DECISION_IMPLEMENTACION\n  por patron de componente o routing\n────────────────\nSpec de componentes y flujos\nGestion de estado e interacciones"]
+        W_QA["Sub QA\nADR In: TRANSVERSAL + BACKEND + FRONTEND\nSin ADR Out\n────────────────\nCriterios de aceptacion por HU\nEscenarios de prueba y DoD"]
+        W_UX["Sub UX\nADR In: FRONTEND\nSin ADR Out\n────────────────\nFlujos de usuario y wireframes\nEstados de UI"]
+        W_DAT["Sub Datos\nADR In: BASE_DE_DATOS + BACKEND\nADR Out: DECISION_IMPLEMENTACION\n  por patron de migracion del PRD\n────────────────\nEsquema, migraciones\nValidaciones e integridad"]
+        W_SEC["Sub Seguridad\nADR In: TRANSVERSAL + BACKEND + FRONTEND\nADR Out: DECISION_IMPLEMENTACION\n  por mecanismo de cifrado o authz\n────────────────\nAuthn, authz, inputs\nDatos sensibles"]
       end
 
-      W_CONS["Sub Consistencia\nLee TODOS los PRDs existentes del feature\nLee TODAS las HUs (no solo las seleccionadas)\nDetecta: duplicaciones entre PRDs\nDetecta: contradicciones de contratos o comportamiento\nDetecta: solapamiento de fronteras entre HUs\nProducce: mapa de conflictos con referencias especificas"]
+      W_CONS["Sub Consistencia\nLee TODOS los PRDs existentes del feature\nLee TODAS las HUs (no solo las seleccionadas)\nDetecta: duplicaciones entre PRDs\nDetecta: contradicciones de contratos o comportamiento\nDetecta: solapamiento de fronteras entre HUs\nADR In: TODAS las capas (GLOBAL+PROYECTO+FEATURE)\nDetecta: si el PRD contradice ADRs previos\n  aunque no haya PRD existente con quien comparar\nProduce: mapa de conflictos ampliado\n  (PRD vs PRD + PRD vs ADR)"]
     end
 
     MERGE["Orquestador combina secciones del PRD\ncon el mapa de conflictos de Sub Consistencia"]
 
     SAVE_CONF["Persistir mapa de conflictos en PRD\nMCP Tool PRD: UPDATE prd\n  SET conflictosJson = { detectados: [...], resueltos: [] }\n  WHERE id=prdId\n— conflictosJson se actualiza en cada iteracion\n— Sub Critico verifica que todos los detectados pasen a resueltos o excluidos"]
 
-    CRIT["Sub Critico\nImplementabilidad: cero TBD, cero ambiguedades\nVerifica que todos los conflictos del mapa\nesten resueltos o explicitamente excluidos\nNo puede avanzar si hay conflictos sin resolver"]
+    CRIT["Sub Critico\nImplementabilidad: cero TBD, cero ambiguedades\nVerifica que todos los conflictos del mapa\nesten resueltos o explicitamente excluidos\nNo puede avanzar si hay conflictos sin resolver\nADR: verifica que el PRD no contradiga ningun\nADR APROBADO/VIGENTE sin justificacion explicita\nContradiccion sin justificar → bloquea avance"]
 
-    REDR["Sub Redactor (secuencial — paso final)\nRevisa y reescribe el PRD completo\nCoherencia entre secciones, lenguaje preciso\nMarkdown bien estructurado, terminologia uniforme\nPersiste via MCP Tool PRD:\n  POST/PUT PRD { contenidoMarkdown, conflictosJson (todos resueltos), estado: EN_REVISION_LT }"]
+    REDR["Sub Redactor (secuencial — paso final)\nRevisa y reescribe el PRD completo\nCoherencia entre secciones, lenguaje preciso\nMarkdown bien estructurado, terminologia uniforme\nUsa terminologia exacta de los ADRs vigentes\n(sin alias ni nombres alternativos para las mismas tecnologias)\nPersiste via MCP Tool PRD:\n  POST/PUT PRD { contenidoMarkdown, conflictosJson (todos resueltos), estado: EN_REVISION_LT }"]
 
     INT[["interrupt LT — revisión PRD\nGrafo escribe InterruptHITL {\n  tipo: PRD_REVISION, grafo: GRAFO_4,\n  payloadPregunta: {\n    prdId, contenidoMarkdown,\n    conflictosJson: { detectados: [...], resueltos: [...] }\n  }\n}\nSSE notifica portal → muestra PRD completo + mapa de conflictos al LT\nLT elige una de 3 rutas via POST /prds/{prid}/feedback o POST /hitl/responder:\n  — APROBADO: PATCH /prds/{prid}/estado { estado: APROBADO }\n  — REVISION_PUNTUAL: POST /prds/{prid}/feedback { tipo: REVISION_PUNTUAL, comentarios }\n  — RECONSTRUIR: POST /prds/{prid}/feedback { tipo: RECONSTRUIR, comentarios }\nBackgroundTaskRunner reanuda grafo via ainvoke(Command(resume=...))\nGrafo lee tipo y comentarios via MCP Tool InterruptHITL"]]
     FIN([PRD listo para aprobacion])
@@ -69,6 +77,7 @@ flowchart TB
   subgraph MCP_S["MCP unica memoria"]
     TR[Tool leer HUs seleccionadas]
     TGI[Tool leer GI final y ADRs]
+    TADR["Tool ADR\nGET ADRs GLOBAL+PROYECTO+FEATURE al arrancar\nPOST DECISION_IMPLEMENTACION por workers\n  Backend, Frontend, Datos, DevOps, Seguridad, Arquitecto"]
     TPRD[Tool leer PRDs existentes del feature]
     THUS[Tool leer todas las HUs del feature]
     TW[Tool escribir PRD Markdown]
@@ -84,17 +93,20 @@ flowchart TB
   PG[(PostgreSQL)]
 
   BTN -.->|dispara grafo con HU IDs| LEE
-  LEE --> TR & TGI & TPRD & THUS
+  LEE --> TR & TGI & TPRD & THUS & TADR
   FIN --> APR_PRD
   APR_PRD -->|PATCH PRD aprobado + HUs a CON_PRD| API
   API <-->|CRUD| PG
 
-  W_CONS --> TPRD & THUS
+  W_CONS --> TPRD & THUS & TADR
+  W_ARQ & W_BK & W_FE & W_DAT & W_SEC --> TADR
   GRAFO --> TM
   FIN --> TW
   FIN --> TU
-  TR & TGI & TPRD & THUS & TW & TU & TM --> G --> PG
+  TR & TGI & TPRD & THUS & TADR & TW & TU & TM --> G --> PG
 
   PANT_PRD <-->|HITL revision Markdown + conflictos| INT
   REV_PNT -->|comentarios por seccion| INT
   REBUILD -->|notas de reconstruccion| INT
+
+  style TADR fill:#e8f4fd,stroke:#1a6fa8

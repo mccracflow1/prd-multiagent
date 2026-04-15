@@ -1,6 +1,14 @@
 %% Grafo 3: generacion de historias de usuario
 %% Entrada: GI final aprobada (REQ_TECNICOS_APROBADOS). HITL: PO. Salida: set de HU aprobadas.
 %% Dos interrupts: (1) aprobacion del plan, (2) revision iterativa del JSON de HU.
+%% 
+%% NUEVO — Biblioteca de Decisiones (ADR):
+%% Al arrancar, carga ADRs GLOBAL + PROYECTO + FEATURE via Tool ADR (incluye ADRs del Grafo 2).
+%% Sub Planificador usa ADRs para que el plan de desarrollo sea coherente con decisiones tecnicas.
+%% Workers de implementacion (Sub Dev Backend, Frontend, Datos, DevOps, Seguridad) filtran ADRs
+%% por su capa antes de generar HUs: aplican patrones ya decididos sin preguntar.
+%% Estos mismos workers registran DECISION_IMPLEMENTACION cuando eligen un patron no documentado.
+%% Sub Critico verifica que las HUs generadas no contradigan ADRs APROBADOS/VIGENTES.
 flowchart TB
 
   subgraph DISPARO["Disparo"]
@@ -18,22 +26,22 @@ flowchart TB
   subgraph GRAFO["LangGraph — generacion HU"]
     direction TB
 
-    LEE["Leer GI final via MCP\n(componentes, ADRs, ACs)"]
-    PLAN_AGT["Sub Planificador\nDescompone GI en objetivos y componentes\nGenera plan estructurado de desarrollo"]
+    LEE["Leer GI final via MCP\n(componentes, ADRs, ACs)\n+ Tool ADR: cargar ADRs GLOBAL + PROYECTO + FEATURE\n  estado IN (APROBADO, VIGENTE)\n  incluye ADRs FORMALES y DECISION_IMPLEMENTACION del Grafo 2\nContexto completo de decisiones disponible para Sub Planificador y workers"]
+    PLAN_AGT["Sub Planificador\nADR In: TODAS las capas\nDescompone GI en objetivos y componentes\ncoherentes con las decisiones tecnicas documentadas\nGenera plan estructurado de desarrollo"]
     INT_PLAN[["interrupt PO — revisión de plan (interrupt 1)\nGrafo escribe InterruptHITL {\n  tipo: PLAN_REVISION, grafo: GRAFO_3,\n  payloadPregunta: { planId, objetivos[], componentes[] }\n}\nSSE notifica portal → muestra plan al PO\nPO responde 'aprobado' o 'ajustar X' via POST /hitl/responder\nBackgroundTaskRunner reanuda grafo via ainvoke(Command(resume=...))\nGrafo lee respuesta via MCP Tool InterruptHITL:\n  — si aprobado: MCP actualiza PlanDesarrollo.aprobadoPor=PO, lanza workers\n  — si ajuste: Sub Planificador reescribe el plan"]]
 
-    subgraph WORKERS["Workers IA — ejecucion paralela por componente del plan"]
+    subgraph WORKERS["Workers IA — ejecucion paralela por componente del plan (ADR In/Out por capa)"]
       direction LR
-      W_BK["Sub Dev Backend\nEndpoints, logica de negocio\ncapa de datos, integraciones"]
-      W_FE["Sub Dev Frontend\nComponentes UI, navegacion\nestado, interacciones"]
-      W_QA["Sub QA\nEscenarios de prueba, casos borde\nCriterios de aceptacion en formato Gherkin\n(minimo 3 por HU: flujo exitoso + error + regla de negocio)"]
-      W_UX["Sub UX\nUsabilidad, accesibilidad\nestados de error y vacio"]
-      W_SEC["Sub Seguridad\nAutenticacion, autorizacion\nvalidaciones, cifrado"]
-      W_DO["Sub DevOps\nPipelines, configuracion infra\nmonitoreo, alertas"]
-      W_DAT["Sub Datos\nMigraciones, esquemas\nvalidacion, seeds"]
+      W_BK["Sub Dev Backend\nADR In: capa BACKEND + BASE_DE_DATOS + INTEGRACIONES\nADR Out: DECISION_IMPLEMENTACION\n  si elige patron no documentado\n────────────────\nEndpoints, logica de negocio\ncapa de datos, integraciones"]
+      W_FE["Sub Dev Frontend\nADR In: capa FRONTEND + BFF\nADR Out: DECISION_IMPLEMENTACION\n  por patron de componente o estado elegido\n────────────────\nComponentes UI, navegacion\nestado, interacciones"]
+      W_QA["Sub QA\nADR In: TRANSVERSAL + BACKEND + FRONTEND\nSin ADR Out\n────────────────\nEscenarios de prueba, casos borde\nCriterios Gherkin\n(min 3 por HU: exitoso + error + regla negocio)"]
+      W_UX["Sub UX\nADR In: capa FRONTEND\nSin ADR Out\n────────────────\nUsabilidad, accesibilidad\nestados de error y vacio"]
+      W_SEC["Sub Seguridad\nADR In: TRANSVERSAL + BACKEND + FRONTEND\nADR Out: DECISION_IMPLEMENTACION\n  por mecanismo de auth/authz elegido\n────────────────\nAutenticacion, autorizacion\nvalidaciones, cifrado"]
+      W_DO["Sub DevOps\nADR In: capa INFRA + TRANSVERSAL\nADR Out: DECISION_IMPLEMENTACION\n  por convencion de CI/CD o monitoreo\n────────────────\nPipelines, configuracion infra\nmonitoreo, alertas"]
+      W_DAT["Sub Datos\nADR In: capa BASE_DE_DATOS + BACKEND\nADR Out: DECISION_IMPLEMENTACION\n  por estrategia de seed o migracion\n────────────────\nMigraciones, esquemas\nvalidacion, seeds"]
     end
 
-    CRIT["Sub Critico\nVerifica cobertura total de la GI\nCada requisito tiene al menos una HU\nNo duplicados, formato HU correcto\nTodos los ACs son verificables\nCada HU tiene minimo 3 criterios Gherkin\n(flujo exitoso + error + regla de negocio)"]
+    CRIT["Sub Critico\nVerifica cobertura total de la GI\nCada requisito tiene al menos una HU\nNo duplicados, formato HU correcto\nTodos los ACs son verificables\nCada HU tiene minimo 3 criterios Gherkin\n(flujo exitoso + error + regla de negocio)\nADR: verifica que HUs no contradigan\nADRs APROBADOS/VIGENTES del feature\nHU que contradiga ADR → marcada para iteracion"]
 
     GEN_JSON["Genera JSON de HU\ntitulo, como, quiero, para\ncriterios_aceptacion (Gherkin: Dado/Cuando/Entonces)\ncomponente, dependencias, estado: PENDIENTE_REVISION\nworkerResponsable: nombre del sub-agente (Sub Dev Backend / Sub Dev Frontend / etc.)"]
 
@@ -50,6 +58,7 @@ flowchart TB
 
   subgraph MCP_S["MCP unica memoria"]
     TR[Tool leer GI final]
+    TADR["Tool ADR\nGET ADRs GLOBAL+PROYECTO+FEATURE al arrancar\nPOST DECISION_IMPLEMENTACION por workers\nque eligen patron de implementacion"]
     TP[Tool escribir y leer plan]
     TH[Tool escribir y leer HU JSON]
     TM[Tools contexto sesion]
@@ -67,29 +76,13 @@ flowchart TB
   BTN -.->|dispara grafo| LEE
 
   LEE --> TR --> G --> PG
+  LEE --> TADR
   LEE --> PLAN_AGT
   PLAN_AGT --> TP
   PLAN_AGT --> INT_PLAN
 
-  PANT_PLAN <-->|HITL revision plan| INT_PLAN
-  INT_PLAN -->|PO aprueba plan| WORKERS
-  INT_PLAN -->|PO ajusta plan| PLAN_AGT
+  W_BK & W_FE & W_SEC & W_DO & W_DAT --> TADR
 
-  WORKERS --> W_BK & W_FE & W_QA & W_UX & W_SEC & W_DO & W_DAT
-  W_BK & W_FE & W_QA & W_UX & W_SEC & W_DO & W_DAT --> CRIT
-  CRIT -->|brechas de cobertura| WORKERS
-  CRIT -->|cobertura completa| GEN_JSON
+  TP & TH & TM & TADR --> G
 
-  GEN_JSON --> TH
-  GEN_JSON --> INT_HU
-
-  PANT_HU <-->|HITL revision HU\nPO marca aprobada o en iteracion con comentario| INT_HU
-  INT_HU --> DEC_HU
-  DEC_HU -->|si — hay HU marcadas| REFINA --> PERSIST_ITER --> INT_HU
-  DEC_HU -->|no — todo aprobado| FIN
-
-  FIN --> APR_HU
-  APR_HU -->|PATCH HU_APROBADAS| API
-  API <-->|CRUD| PG
-
-  TP & TH & TM --> G
+  style TADR fill:#e8f4fd,stroke:#1a6fa8

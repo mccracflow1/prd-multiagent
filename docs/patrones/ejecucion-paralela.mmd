@@ -1,30 +1,40 @@
 %% Patron de ejecucion por ronda: workers en paralelo + Sub Critico como validador de completitud.
-%% Este patron aplica identico en ambos grafos (Elicitacion y Def Tecnica).
+%% Este patron aplica identico en todos los grafos (Grafos 0-4).
 %% La diferencia entre fases es el roster de workers y el HITL actor (PO vs LT).
+%% 
+%% NUEVO — Biblioteca de Decisiones (ADR):
+%% Paso ADR_CONSULTA precede siempre a la ejecucion de workers.
+%% Cada worker filtra ADRs por su capa antes de proponer preguntas o decisiones.
+%% Workers especializados (Grafos 2, 3, 4) registran nuevas decisiones como ADR via MCP.
+%% Regla: decision ya cubierta por ADR APROBADO/VIGENTE → no generar pregunta HITL.
 flowchart TD
   subgraph RONDA["Ciclo de ronda (se repite hasta completitud)"]
     direction TB
 
     ORQ["Orquestador\nDespacha workers con contexto acumulado\nde todas las rondas anteriores"]
 
+    ADR_QUERY["Consulta ADR (antes de cada ronda)\nTool ADR: GET ADR[] WHERE\n  alcance IN (GLOBAL, PROYECTO, FEATURE)\n  AND capa = capa_relevante_del_worker\n  AND estado IN (APROBADO, VIGENTE)\nResultado inyectado en el contexto de cada worker\nRegla: si ADR cubre la decision → no generar pregunta"]
+
     subgraph PARALELO["Workers IA — ejecucion en paralelo"]
       direction LR
-      W1["Worker A\n(perspectiva 1)"]
-      W2["Worker B\n(perspectiva 2)"]
-      WN["Worker N\n(perspectiva N)"]
+      W1["Worker A\n(perspectiva 1)\nlee ADRs de su capa\nno pregunta lo ya decidido"]
+      W2["Worker B\n(perspectiva 2)\nlee ADRs de su capa\nno pregunta lo ya decidido"]
+      WN["Worker N\n(perspectiva N)\nlee ADRs de su capa\nregistra nuevas decisiones\nsi Grafo 2, 3 o 4"]
     end
 
-    MCP_R[(MCP\ncada worker lee\ncontexto previo)]
+    MCP_R[(MCP\ncada worker lee\ncontexto previo\n+ ADRs relevantes)]
+
+    ADR_WRITE["Registrar nuevas decisiones (Grafos 2, 3, 4)\nTool ADR: POST ADR {\n  tipoADR: FORMAL | DECISION_IMPLEMENTACION,\n  alcance: FEATURE | PROYECTO | GLOBAL,\n  capa: CapaADR,\n  grafoOrigen, subagente\n}\nSolo cuando se toma una decision nueva\nno cubierta por ADR previo"]
 
     SYN["Orquestador\nConsolida N aportes en una sintesis"]
 
-    CRIT["Sub Critico\nRevisa contexto acumulado TOTAL\nno solo la ultima ronda\nProduce: cerrados ✓ / abiertos ✗"]
+    CRIT["Sub Critico\nRevisa contexto acumulado TOTAL\nno solo la ultima ronda\nProduce: cerrados ✓ / abiertos ✗\nVerifica: decisiones omitidas por ADR\nexistente estan correctamente justificadas\nNo contradecir ADRs APROBADOS/VIGENTES"]
 
     DEC{"Items\nabiertos?"}
 
-    PREG["Genera preguntas\ndirigidas SOLO a los items abiertos\nWorkers sin brechas no vuelven a correr"]
+    PREG["Genera preguntas\ndirigidas SOLO a los items abiertos\nWorkers sin brechas no vuelven a correr\nPreguntas cubiertas por ADR → suprimidas"]
 
-    INT[["interrupt\ntanda al humano\n(PO en Fase 1 · LT en Fase 2)"]]
+    INT[["interrupt\ntanda al humano\n(PO en Grafo 1 · LT en Grafos 2 y 4)"]]
 
     RESP["Humano responde"]
 
@@ -33,13 +43,16 @@ flowchart TD
 
   CIERRE(["Orquestador propone cierre\nal humano para confirmar"])
 
-  ORQ --> PARALELO
+  ORQ --> ADR_QUERY --> PARALELO
   PARALELO --> MCP_R
   MCP_R --> PARALELO
-  PARALELO --> SYN --> CRIT --> DEC
+  PARALELO --> ADR_WRITE
+  ADR_WRITE --> SYN --> CRIT --> DEC
   DEC -->|si| PREG --> INT --> RESP --> PERSIST --> ORQ
   DEC -->|no — Sub Critico: todo cerrado| CIERRE
 
   style CRIT fill:#f9f,stroke:#333
   style DEC fill:#fff3cd,stroke:#856404
   style INT fill:#d1ecf1,stroke:#0c5460
+  style ADR_QUERY fill:#e8f4fd,stroke:#1a6fa8
+  style ADR_WRITE fill:#e8f4fd,stroke:#1a6fa8

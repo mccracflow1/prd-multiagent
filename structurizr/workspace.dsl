@@ -51,7 +51,7 @@ workspace "botsquad-studio" "Plataforma de agentes IA con cinco grafos LangGraph
 
       // ── Grafo 0 — Diagnostico y Comprension ─────────────────────────────
 
-      grafo0 = container "Grafo 0 — Diagnostico y Comprension" "Estado: DIAGNOSTICANDO. Actor unico: Orquestador sin workers paralelos. HITL con PO en dos interrupts via SSE: confirmacion de diagnostico y aprobacion de comprension. Produce SE_DIAG y SE_COMP en MCP. Al completar, senaliza PATCH ELICITANDO via HTTP POST /internal/ con service token." "LangGraph + LLM + PostgreSQL checkpointer" {
+      grafo0 = container "Grafo 0 — Diagnostico y Comprension" "Estado: DIAGNOSTICANDO. Actor unico: Orquestador sin workers paralelos. Lee ADRs GLOBAL + PROYECTO al arrancar (solo lectura). HITL con PO en dos interrupts via SSE: confirmacion de diagnostico y aprobacion de comprension. Produce SE_DIAG y SE_COMP en MCP. Al completar, senaliza PATCH ELICITANDO via HTTP POST /internal/ con service token." "LangGraph + LLM + PostgreSQL checkpointer" {
         tags "LangGraph"
 
         g0_orq = component "Orquestador Grafo 0" "Actor unico del grafo. Lee idea (titulo + descripcion) via MCP Tool Contexto. Fase 0: analiza vacios, supuestos y contradicciones; escribe SE_DIAG. Interrupt PO (SSE). Fase 1: elabora comprension completa (que se construye, objetivo, valor, alcance, dependencias); escribe SE_COMP. Interrupt PO (SSE). Al aprobar: senaliza PATCH ELICITANDO via HTTP POST directo a /internal/ con service token." "LangGraph node"
@@ -59,7 +59,7 @@ workspace "botsquad-studio" "Plataforma de agentes IA con cinco grafos LangGraph
 
       // ── Grafo 1 — Elicitacion ───────────────────────────────────────────
 
-      grafo1 = container "Grafo 1 — Elicitacion" "Estado: ELICITANDO. Arranca tras Grafo 0 completo. Lee DIAGNOSTICO + COMPRENSION de MCP. 7 workers en paralelo mas Sub Critico. HITL con PO por rondas via SSE. Produce GI borrador en MCP." "LangGraph + LLM" {
+      grafo1 = container "Grafo 1 — Elicitacion" "Estado: ELICITANDO. Arranca tras Grafo 0 completo. Lee ADRs GLOBAL + PROYECTO + FEATURE al arrancar (solo lectura); workers filtran por capa y aplican decisiones cubiertas sin preguntar. Lee DIAGNOSTICO + COMPRENSION de MCP. 7 workers en paralelo mas Sub Critico. HITL con PO por rondas via SSE. Produce GI borrador en MCP." "LangGraph + LLM" {
         tags "LangGraph"
 
         g1_orq  = component "Orquestador"   "Lee DIAGNOSTICO + COMPRENSION de MCP al arrancar. Coordina flujo por rondas, sintesis y gestion de interrupts del PO via SSE." "LangGraph node"
@@ -75,7 +75,7 @@ workspace "botsquad-studio" "Plataforma de agentes IA con cinco grafos LangGraph
 
       // ── Grafo 2 — Definicion Tecnica ────────────────────────────────────
 
-      grafo2 = container "Grafo 2 — Definicion Tecnica" "Estado: DEFINIENDO_REQ_TECNICOS. Desde GI borrador via MCP. 8 workers en paralelo mas Sub Critico. HITL con LT (rondas + revision GI final). Sub Arquitecto genera NFRs con valores numericos. Transicion GI_FINAL_PENDIENTE disparada por el grafo via HTTP POST /internal/ con service token (no por humano). Produce GI final, ComponenteTecnico, NFR y ADR en MCP." "LangGraph + LLM + PostgreSQL checkpointer" {
+      grafo2 = container "Grafo 2 — Definicion Tecnica" "Estado: DEFINIENDO_REQ_TECNICOS. Lee ADRs (todos los alcances, todas las capas) al arrancar; Sub Arquitecto escribe ADRs FORMAL (minimo 2 alternativas + tradeoffs); demas workers escriben DECISION_IMPLEMENTACION. Desde GI borrador via MCP. 8 workers en paralelo mas Sub Critico. HITL con LT (rondas + revision GI final). Sub Arquitecto genera NFRs con valores numericos. Transicion GI_FINAL_PENDIENTE disparada por el grafo via HTTP POST /internal/ con service token (no por humano). Produce GI final, ComponenteTecnico, NFR y ADR en MCP." "LangGraph + LLM + PostgreSQL checkpointer" {
         tags "LangGraph"
 
         g2_orq  = component "Orquestador"       "Coordina analisis tecnico, sintesis, consolida GI Final con NFRs numericos, componentes y ADRs. Gestiona interrupts del LT. Senaliza GI_FINAL_PENDIENTE via HTTP POST directo a /internal/ con service token." "LangGraph node"
@@ -92,7 +92,7 @@ workspace "botsquad-studio" "Plataforma de agentes IA con cinco grafos LangGraph
 
       // ── Grafo 3 — Generacion HU ─────────────────────────────────────────
 
-      grafo3 = container "Grafo 3 — Generacion HU" "Estado: GENERANDO_HU. Desde GI final via MCP. Sub Planificador secuencial luego 7 workers en paralelo mas Sub Critico. HITL con PO en dos interrupts via SSE. Sub QA genera criterios Gherkin (minimo 3 por HU: exitoso, error, regla de negocio). Produce PlanDesarrollo y HistoriaUsuario[] con CriterioGherkin[] en MCP." "LangGraph + LLM" {
+      grafo3 = container "Grafo 3 — Generacion HU" "Estado: GENERANDO_HU. Lee ADRs (todos los alcances) al arrancar; workers filtran por capa y aplican decisiones cubiertas; cualquier worker puede escribir DECISION_IMPLEMENTACION. Desde GI final via MCP. Sub Planificador secuencial luego 7 workers en paralelo mas Sub Critico. HITL con PO en dos interrupts via SSE. Sub QA genera criterios Gherkin (minimo 3 por HU: exitoso, error, regla de negocio). Produce PlanDesarrollo y HistoriaUsuario[] con CriterioGherkin[] en MCP." "LangGraph + LLM" {
         tags "LangGraph"
 
         g3_orq  = component "Orquestador"      "Coordina plan, generacion e iteracion de HU. Gestiona 2 interrupts del PO via SSE." "LangGraph node"
@@ -109,7 +109,7 @@ workspace "botsquad-studio" "Plataforma de agentes IA con cinco grafos LangGraph
 
       // ── Grafo 4 — Generacion PRD ─────────────────────────────────────────
 
-      grafo4 = container "Grafo 4 — Generacion PRD" "Estado: HU_APROBADAS. Invocable N veces por feature. LT selecciona batch de HUs. 7 workers mas Sub Consistencia en paralelo, luego Sub Critico y Sub Redactor secuencial. HITL con LT via SSE (3 rutas: aprobar, revision puntual, reconstruir). Produce PRD Markdown en MCP." "LangGraph + LLM" {
+      grafo4 = container "Grafo 4 — Generacion PRD" "Estado: HU_APROBADAS. Lee ADRs (todos los alcances, todas las capas) al arrancar; workers aplican decisiones cubiertas; cualquier worker puede escribir DECISION_IMPLEMENTACION; Sub Consistencia detecta contradicciones PRD vs ADR. Invocable N veces por feature. LT selecciona batch de HUs. 7 workers mas Sub Consistencia en paralelo, luego Sub Critico y Sub Redactor secuencial. HITL con LT via SSE (3 rutas: aprobar, revision puntual, reconstruir). Produce PRD Markdown en MCP." "LangGraph + LLM" {
         tags "LangGraph"
 
         g4_orq  = component "Orquestador"       "Coordina secciones, conflictos e iteracion. Gestiona interrupt con 3 rutas: aprobar, revision puntual o reconstruir." "LangGraph node"
@@ -127,9 +127,10 @@ workspace "botsquad-studio" "Plataforma de agentes IA con cinco grafos LangGraph
 
       // ── Infraestructura ──────────────────────────────────────────────────
 
-      mcp = container "Servidor MCP" "Unica capa de memoria de agentes. Lecturas y escrituras gobernadas hacia PostgreSQL: ACL, auditoria, versionado. Expone tools tipadas por artefacto. Emite SSE al portal cuando un grafo escribe un InterruptHITL pendiente." "MCP Server" {
+      mcp = container "Servidor MCP" "Unica capa de memoria de agentes. Lecturas y escrituras gobernadas hacia PostgreSQL: ACL, auditoria, versionado. Expone 7 tools tipadas por artefacto. Todos los grafos leen ADRs al arrancar; Grafos 2/3/4 escriben ADRs. Emite SSE al portal cuando un grafo escribe un InterruptHITL pendiente." "MCP Server" {
         tags "MCP"
 
+        mcp_tool_adr     = component "Tool ADR"                 "Todos los grafos: GET ADRs por alcance (GLOBAL + PROYECTO + FEATURE) y capa al iniciar cada ronda. Grafo 2: POST ADR FORMAL (Sub Arquitecto, minimo 2 alternativas + tradeoffs) y DECISION_IMPLEMENTACION. Grafos 3 y 4: POST DECISION_IMPLEMENTACION. Grafos 0 y 1: solo lectura. LT puede PATCH alcance para promover FEATURE → PROYECTO → GLOBAL." "MCP Tool"
         mcp_tool_gi      = component "Tool GI"                 "Grafo 1 escribe GI_BORRADOR al cierre de elicitacion. Grafo 2 lee GI_BORRADOR y escribe GI_FINAL (payload incluye nfrs[]). Grafos 3 y 4 solo leen GI_FINAL." "MCP Tool"
         mcp_tool_sesion  = component "Tool Sesion"             "Grafo 0 escribe SE_DIAG (Fase 0) y SE_COMP (Fase 1) — unico propietario de estos tipos. Grafo 1 escribe TandaPreguntas y RespuestaHumano por ronda. GET contexto acumulado al inicio de cada ronda para todos los workers." "MCP Tool"
         mcp_tool_int     = component "Tool InterruptHITL"      "Todos los grafos. POST InterruptHITL { tipo, estado: ESPERANDO_RESPUESTA, payload }. GET interrupt pendiente (usado por Router HITL del API). PUT marcar RESPONDIDO + payload respuesta. MCP emite SSE interrupt_activo al portal tras cada POST con estado ESPERANDO_RESPUESTA." "MCP Tool"
@@ -181,14 +182,19 @@ workspace "botsquad-studio" "Plataforma de agentes IA con cinco grafos LangGraph
     // Canal agente: Grafos -> MCP -> PostgreSQL  (NUNCA directo agente a PG)
     // LangGraph checkpointer almacena estado de pausa/reanudacion en PostgreSQL
     grafo0 -> mcp "Escribe SE_DIAG, SE_COMP, InterruptHITL (diagnostico y comprension)" "MCP tools"
+    grafo0 -> mcp_tool_adr "Lee ADRs GLOBAL + PROYECTO al arrancar (solo lectura)" "MCP tools"
     grafo0 -> pg  "Checkpointer almacena estado de pausa tras interrupt" "LangGraph PostgreSQL checkpointer"
     grafo1 -> mcp "Lee SE_DIAG+SE_COMP; escribe TandaPreguntas, GI borrador" "MCP tools"
+    grafo1 -> mcp_tool_adr "Lee ADRs GLOBAL + PROYECTO + FEATURE al arrancar (solo lectura)" "MCP tools"
     grafo1 -> pg  "Checkpointer almacena estado de pausa tras interrupt" "LangGraph PostgreSQL checkpointer"
     grafo2 -> mcp "Lee GI borrador; escribe GI final con NFRs, ComponenteTecnico, ADR" "MCP tools"
+    grafo2 -> mcp_tool_adr "Lee ADRs al arrancar; escribe ADR FORMAL (Sub Arquitecto) y DECISION_IMPLEMENTACION" "MCP tools"
     grafo2 -> pg  "Checkpointer almacena estado de pausa tras interrupt" "LangGraph PostgreSQL checkpointer"
     grafo3 -> mcp "Lee GI final; escribe PlanDesarrollo, HistoriaUsuario[] con CriterioGherkin[]" "MCP tools"
+    grafo3 -> mcp_tool_adr "Lee ADRs al arrancar; workers escriben DECISION_IMPLEMENTACION" "MCP tools"
     grafo3 -> pg  "Checkpointer almacena estado de pausa tras interrupt" "LangGraph PostgreSQL checkpointer"
     grafo4 -> mcp "Lee HUs, GI final, PRDs existentes; escribe PRD Markdown aprobado" "MCP tools"
+    grafo4 -> mcp_tool_adr "Lee ADRs al arrancar; workers escriben DECISION_IMPLEMENTACION; Sub Consistencia detecta contradicciones PRD vs ADR" "MCP tools"
     grafo4 -> pg  "Checkpointer almacena estado de pausa tras interrupt" "LangGraph PostgreSQL checkpointer"
     mcp    -> pg  "Persistencia gobernada — ACL, auditoria, versionado" "SQL"
 
@@ -244,6 +250,7 @@ workspace "botsquad-studio" "Plataforma de agentes IA con cinco grafos LangGraph
 
     // ── Relaciones — Nivel Component — Servidor MCP ───────────────────────────
 
+    mcp_tool_adr     -> mcp_gobierno  "escribe"
     mcp_tool_gi      -> mcp_gobierno  "escribe"
     mcp_tool_sesion  -> mcp_gobierno  "escribe"
     mcp_tool_int     -> mcp_gobierno  "escribe"
@@ -256,20 +263,25 @@ workspace "botsquad-studio" "Plataforma de agentes IA con cinco grafos LangGraph
 
     // Relaciones Grafo → Tools MCP especificos
     grafo0 -> mcp_tool_ctx     "escribe contexto base"
+    grafo0 -> mcp_tool_adr     "lee ADRs GLOBAL + PROYECTO (solo lectura)"
     grafo0 -> mcp_tool_sesion  "escribe SE_DIAG y SE_COMP"
     grafo0 -> mcp_tool_int     "escribe InterruptHITL DIAGNOSTICO_REVISION y COMPRENSION_REVISION"
     grafo1 -> mcp_tool_ctx     "lee DIAGNOSTICO + COMPRENSION; escribe contexto acumulado"
+    grafo1 -> mcp_tool_adr     "lee ADRs GLOBAL + PROYECTO + FEATURE (solo lectura)"
     grafo1 -> mcp_tool_gi      "escribe GI borrador"
     grafo1 -> mcp_tool_sesion  "escribe TandaPreguntas y RespuestaHumano"
     grafo1 -> mcp_tool_int     "escribe InterruptHITL TANDA_PREGUNTAS"
     grafo2 -> mcp_tool_gi      "lee GI borrador; escribe GI final con NFRs"
+    grafo2 -> mcp_tool_adr     "lee ADRs al arrancar; Sub Arquitecto escribe FORMAL; workers escriben DECISION_IMPLEMENTACION"
     grafo2 -> mcp_tool_ctx     "lee / escribe contexto de sesion"
     grafo2 -> mcp_tool_int     "escribe InterruptHITL para preguntas tecnicas y revision GI"
     grafo3 -> mcp_tool_gi      "lee GI final"
+    grafo3 -> mcp_tool_adr     "lee ADRs al arrancar; workers escriben DECISION_IMPLEMENTACION"
     grafo3 -> mcp_tool_plan_hu "escribe PlanDesarrollo y HistoriaUsuario[] con CriterioGherkin[]"
     grafo3 -> mcp_tool_ctx     "lee / escribe contexto de sesion"
     grafo3 -> mcp_tool_int     "escribe InterruptHITL para plan y HU JSON"
     grafo4 -> mcp_tool_gi      "lee GI final"
+    grafo4 -> mcp_tool_adr     "lee ADRs al arrancar; workers escriben DECISION_IMPLEMENTACION; Sub Consistencia detecta contradicciones PRD vs ADR"
     grafo4 -> mcp_tool_plan_hu "lee HUs del batch; actualiza estado a CON_PRD"
     grafo4 -> mcp_tool_prd     "lee PRDs existentes; escribe PRD aprobado"
     grafo4 -> mcp_tool_ctx     "lee / escribe contexto de sesion"
@@ -278,6 +290,7 @@ workspace "botsquad-studio" "Plataforma de agentes IA con cinco grafos LangGraph
     // ── Relaciones — Nivel Component — Grafo 0 ────────────────────────────────
 
     g0_orq -> mcp_tool_ctx    "lee idea; escribe contexto base"
+    g0_orq -> mcp_tool_adr    "lee ADRs GLOBAL + PROYECTO al arrancar (solo lectura)"
     g0_orq -> mcp_tool_sesion "escribe SE_DIAG (Fase 0) y SE_COMP (Fase 1)"
     g0_orq -> mcp_tool_int    "escribe InterruptHITL DIAGNOSTICO_REVISION y COMPRENSION_REVISION"
     g0_orq -> api_router_int  "HTTP POST /internal/ ELICITANDO con service token" "HTTPS + X-Service-Token"
@@ -285,6 +298,8 @@ workspace "botsquad-studio" "Plataforma de agentes IA con cinco grafos LangGraph
 
     // ── Relaciones — Nivel Component — Grafo 1 ────────────────────────────────
 
+    g1_orq  -> mcp_tool_ctx  "lee DIAGNOSTICO + COMPRENSION; escribe contexto acumulado"
+    g1_orq  -> mcp_tool_adr  "lee ADRs GLOBAL + PROYECTO + FEATURE al arrancar (solo lectura)"
     g1_orq  -> g1_fun  "delega (paralelo)"
     g1_orq  -> g1_ux   "delega (paralelo)"
     g1_orq  -> g1_dat  "delega (paralelo)"
@@ -320,6 +335,8 @@ workspace "botsquad-studio" "Plataforma de agentes IA con cinco grafos LangGraph
     g2_rie  -> g2_crit "resultado de ronda"
     g2_deu  -> g2_crit "resultado de ronda"
     g2_crit -> g2_orq  "items abiertos — genera preguntas para LT"
+    g2_orq  -> mcp_tool_adr   "lee ADRs (todos los alcances) al arrancar"
+    g2_arq  -> mcp_tool_adr   "escribe ADR FORMAL (minimo 2 alternativas + tradeoffs explicitos)"
     g2_orq  -> api_router_int "HTTP POST /internal/ GI_FINAL_PENDIENTE con service token" "HTTPS + X-Service-Token"
 
     // ── Relaciones — Nivel Component — Grafo 3 ────────────────────────────────
@@ -341,6 +358,7 @@ workspace "botsquad-studio" "Plataforma de agentes IA con cinco grafos LangGraph
     g3_dop  -> g3_crit "HUs generadas"
     g3_dat  -> g3_crit "HUs generadas"
     g3_crit -> g3_orq  "brechas de cobertura o iteracion marcada por PO"
+    g3_orq  -> mcp_tool_adr   "lee ADRs (todos los alcances) al arrancar; workers escriben DECISION_IMPLEMENTACION"
 
     // ── Relaciones — Nivel Component — Grafo 4 ────────────────────────────────
 
@@ -363,6 +381,8 @@ workspace "botsquad-studio" "Plataforma de agentes IA con cinco grafos LangGraph
     g4_crit -> g4_redr "PRD implementable y sin conflictos"
     g4_crit -> g4_orq  "secciones ambiguas o conflictos sin resolver"
     g4_redr -> g4_orq  "PRD pulido — interrupt para LT"
+    g4_orq  -> mcp_tool_adr   "lee ADRs (todos los alcances) al arrancar; workers escriben DECISION_IMPLEMENTACION"
+    g4_cons -> mcp_tool_adr   "lee ADRs para detectar contradicciones PRD vs ADR"
 
   }
 

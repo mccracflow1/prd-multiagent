@@ -1,5 +1,14 @@
 %% Grafo 2: definicion de requerimientos tecnicos — 8 workers + Sub Critico
 %% Entrada: GI borrador tras cambio de estado. HITL: LT. Salida: GI final.
+%% 
+%% NUEVO — Biblioteca de Decisiones (ADR):
+%% Al arrancar, carga ADRs GLOBAL + PROYECTO + FEATURE via Tool ADR.
+%% Sub Arquitecto consulta TODAS las capas antes de proponer componentes y tecnologias.
+%% Workers especializados filtran por su capa: evitan contradecir decisiones previas.
+%% Sub Arquitecto escribe ADRs FORMALES (min 2 alternativas) — base del DSR checklist item 2.
+%% Demas workers (Sub Datos, Sub Integraciones, Sub Performance, Sub DevOps) escriben
+%% DECISION_IMPLEMENTACION para decisiones que pueden reutilizarse en futuras features.
+%% El LT puede promover el alcance de cualquier ADR (FEATURE → PROYECTO → GLOBAL) desde el portal.
 flowchart TB
   subgraph DISPARO["Disparo"]
     GI_BOR["GI o feature en borrador\npost elicitacion"]
@@ -14,29 +23,29 @@ flowchart TB
 
   subgraph GRAFO["LangGraph — definicion req tecnicos"]
     direction TB
-    LEE["Leer GI borrador via MCP"]
-    ORQ[Orquestador coordina rondas]
+    LEE["Leer GI borrador via MCP\n+ cargar ADRs via Tool ADR:\n  GET ADR WHERE\n    (alcance=GLOBAL) OR\n    (alcance=PROYECTO AND proyectoId=:proyectoId) OR\n    (alcance=FEATURE  AND featureId=:featureId)\n  AND estado IN (APROBADO, VIGENTE)\n  ORDER BY alcance ASC\nContexto ADR disponible para todos los workers"]
+    ORQ[Orquestador coordina rondas\ninyecta ADRs relevantes a cada worker]
     SYN[Sintesis tecnica]
 
-    subgraph WORKERS["Workers IA — ejecucion paralela"]
+    subgraph WORKERS["Workers IA — ejecucion paralela (cada uno filtra ADRs por su capa)"]
       direction LR
-      ARQ["Sub Arquitecto\nComponentes, patrones, tecnologias\nADRs con tradeoffs\nNFRs con valores numericos\n(p95 latencia, uptime %, TPS, seguridad)"]
-      FUN["Sub Funcional\nNo contradecir reglas negocio\ncobertura de ACs"]
-      DAT["Sub Datos\nEsquema, migraciones\nindices, queries"]
-      INT["Sub Integraciones\nContratos API y eventos\nretrocompatibilidad"]
-      PER["Sub Performance\nCarga, cache\ncuellos de botella"]
-      DEV["Sub DevOps\nDeploy, infra, rollback\nvars entorno"]
-      RIE["Sub Riesgos\nSeguridad, modos de fallo\ntestabilidad, observabilidad"]
-      DEU["Sub Deuda\nRecortes de diseno\nrefactoring pendiente"]
+      ARQ["Sub Arquitecto\nADR In: TODAS las capas (GLOBAL+PROYECTO+FEATURE)\nNo propone tecnologia ya descartada en ADR previo\nADR Out: escribe ADR FORMAL por cada decision\n  arquitectural principal (min 2 alternativas)\n────────────────\nComponentes, patrones, tecnologias\nNFRs con valores numericos\n(p95 latencia, uptime %, TPS, seguridad)"]
+      FUN["Sub Funcional\nADR In: capa BACKEND + TRANSVERSAL\nNo contradecir reglas negocio ni ACs\ncobertura de ACs"]
+      DAT["Sub Datos\nADR In: capa BASE_DE_DATOS + BACKEND\nADR Out: DECISION_IMPLEMENTACION\n  por patron de migracion o indexacion\n────────────────\nEsquema, migraciones\nindices, queries"]
+      INT["Sub Integraciones\nADR In: capa INTEGRACIONES + BACKEND + BFF\nADR Out: DECISION_IMPLEMENTACION\n  por convencion de contrato de API\n────────────────\nContratos API y eventos\nretrocompatibilidad"]
+      PER["Sub Performance\nADR In: capa BACKEND + BASE_DE_DATOS + INFRA\nADR Out: DECISION_IMPLEMENTACION\n  por estrategia de cache elegida\n────────────────\nCarga, cache\ncuellos de botella"]
+      DEV["Sub DevOps\nADR In: capa INFRA + TRANSVERSAL\nADR Out: DECISION_IMPLEMENTACION\n  por convencion de infra o env vars\n────────────────\nDeploy, infra, rollback\nvars entorno"]
+      RIE["Sub Riesgos\nADR In: TRANSVERSAL + BACKEND + INFRA\nSin ADR Out (evaluador, no decisor)\n────────────────\nSeguridad, modos de fallo\ntestabilidad, observabilidad"]
+      DEU["Sub Deuda\nADR In: capa TRANSVERSAL\nSin ADR Out (catalogador, no decisor)\n────────────────\nRecortes de diseno\nrefactoring pendiente"]
     end
 
-    CRIT["Sub Critico\nCompletitud del GI borrador\ncomponentes justificados, ADRs con tradeoffs\nsin TBD sin owner"]
+    CRIT["Sub Critico\nCompletitud del GI borrador\ncomponentes justificados, ADRs FORMALES con tradeoffs\nsin TBD sin owner\nNuevas DECISION_IMPLEMENTACION no contradicen\nADRs APROBADOS/VIGENTES previos\nSi hay conflicto: escala a LT en HITL"]
 
     PREG[Genera preguntas dirigidas\na items abiertos]
 
     INT2[["interrupt LT — tanda de preguntas tecnicas\nGrafo escribe InterruptHITL { tipo: TANDA_PREGUNTAS, grafo: GRAFO_2 }\nSSE notifica portal y muestra preguntas al LT\nLT responde via POST /hitl/responder\nAPI reanuda grafo via LangGraph ainvoke Command(resume=...)\nGrafo lee respuesta via MCP Tool InterruptHITL"]]
 
-    CONS["Consolidar y persistir en MCP:\n— GI_FINAL con nfrs[], adrs[], componentesTecnicos[]\n— HTTP POST directo a API /internal/features/{fid}/estado\n   { estadoFlujo: GI_FINAL_PENDIENTE }\n   usando service token (no JWT de usuario)"]
+    CONS["Consolidar y persistir en MCP:\n— GI_FINAL con nfrs[], adrs[], componentesTecnicos[]\n— ADRs FORMALES en Tool ADR (estado: BORRADOR → APROBADO tras HITL)\n— DECISION_IMPLEMENTACION de workers en Tool ADR\n— HTTP POST directo a API /internal/features/{fid}/estado\n   { estadoFlujo: GI_FINAL_PENDIENTE }\n   usando service token (no JWT de usuario)"]
 
     REV[["interrupt LT — revision GI final\nGrafo escribe InterruptHITL { tipo: GI_REVISION, grafo: GRAFO_2 }\nLT revisa GI final en el portal\nLT responde conforme o solicita ajustes via POST /hitl/responder\nSi conforme: grafo valida DSR y avanza\nSi ajustes: grafo vuelve a ronda de workers"]]
 
@@ -53,6 +62,7 @@ flowchart TB
 
   subgraph MCP_S["MCP unica memoria"]
     TR[Tool leer GI]
+    TADR["Tool ADR\nGET ADRs GLOBAL+PROYECTO+FEATURE al arrancar\nPOST ADR FORMAL por Sub Arquitecto\nPOST DECISION_IMPLEMENTACION por otros workers"]
     TW[Tool escribir GI componentes ADRs NFRs]
     TM[Tools contexto sesion]
     TINT[Tool InterruptHITL\nescribir y leer interrupts HITL]
@@ -69,14 +79,18 @@ flowchart TB
   API --> PG
   CAMBIO -.->|dispara grafo| LEE
   LEE --> TR
+  LEE --> TADR
   GRAFO --> TM
   CONS --> TW
+  CONS --> TADR
   INT2 -.-> TINT
   REV -.-> TINT
-  TR & TW & TM & TINT --> G --> PG
+  TR & TADR & TW & TM & TINT --> G --> PG
 
   PANT <-->|HITL preguntas| INT2
   PANT <-->|HITL revision| REV
   FIN --> APR
   APR -->|PATCH REQ_TECNICOS_APROBADOS + dsr_checklist| API
   API <-->|CRUD estadoFlujo solamente| PG
+
+  style TADR fill:#e8f4fd,stroke:#1a6fa8

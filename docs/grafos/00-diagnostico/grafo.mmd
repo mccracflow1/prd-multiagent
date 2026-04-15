@@ -5,6 +5,11 @@
 %% Salida: ArtefactoMemoriaAgente { DIAGNOSTICO } + ArtefactoMemoriaAgente { COMPRENSION }
 %% Cuando PO aprueba comprension, el grafo senaliza HTTP POST /internal/features/{fid}/estado con estado ELICITANDO.
 %% Lanzamiento: FastAPI BackgroundTasks. Reanudacion tras HITL: LangGraph ainvoke(Command(resume=...)).
+%% 
+%% NUEVO — Biblioteca de Decisiones (ADR):
+%% Al arrancar, el Orquestador consulta ADRs alcance GLOBAL + PROYECTO via Tool ADR.
+%% Esto permite diagnostico informado: detectar si la idea contradice estándares ya documentados.
+%% Grafo 0 NO escribe ADRs — solo lectura. No hay decisiones técnicas en la fase de diagnóstico.
 flowchart TB
 
   subgraph DISPARO["Disparo del grafo"]
@@ -25,8 +30,10 @@ flowchart TB
 
     LEE["Leer payload del evento:\ntituloIdea + descripcionIdea\nPersistir como contexto base\nvia MCP Tool Contexto"]
 
+    LEE_ADR["Consultar Biblioteca de Decisiones (solo lectura)\nTool ADR: GET ADR[] WHERE\n  (alcance = GLOBAL) OR\n  (alcance = PROYECTO AND proyectoId = :proyectoId)\nAND estado IN (APROBADO, VIGENTE)\nRetorna: estándares de compañía y proyecto activos\n— el Orquestador usa esto para enriquecer el diagnóstico\n— identifica si la idea contradice o repite algo ya decidido\n— NO escribe ADRs en esta fase"]
+
     subgraph FASE0["Fase 0 — Diagnostico de idea"]
-      ANALIZA["Orquestador analiza la idea cruda:\n· Vacios de informacion: que falta para poder estimar\n· Supuestos implicitos: lo que se asume sin decirlo\n· Posibles contradicciones: inconsistencias internas\n· Alcance ambiguo: feature vs epico vs tarea"]
+      ANALIZA["Orquestador analiza la idea cruda considerando ADRs previos:\n· Vacios de informacion: que falta para poder estimar\n· Supuestos implicitos: lo que se asume sin decirlo\n· Posibles contradicciones: inconsistencias internas o con ADRs vigentes\n· Alcance ambiguo: feature vs epico vs tarea\n· Conflictos con estándares: la idea contradice algun ADR GLOBAL/PROYECTO?"]
       PERSIST_D["Persistir diagnostico via MCP\nTool Sesion { tipo: SE_DIAG }\nTool InterruptHITL { tipo: DIAGNOSTICO_REVISION }"]
       INT_DIAG[["interrupt PO — revision diagnostico\nGrafo escribe InterruptHITL { tipo: DIAGNOSTICO_REVISION, estado: ESPERANDO_RESPUESTA }\nMCP emite SSE relayed por API backend al portal\nPortal muestra diagnostico en S2\nPO responde via POST /features/{fid}/hitl/responder\nAPI marca interrupt RESPONDIDO\nAPI reanuda grafo via ainvoke(Command(resume=...))\nGrafo lee respuesta via MCP Tool InterruptHITL"]]
       TIENE_CORR{"PO envio\ncorrecciones?"}
@@ -44,8 +51,8 @@ flowchart TB
 
     FIN(["Grafo 0 completo\nControl cede a Grafo 1 — Elicitacion\nContexto { DIAGNOSTICO + COMPRENSION } disponible en MCP"])
 
-    LEE --> ANALIZA
-    ANALIZA --> PERSIST_D --> INT_DIAG --> TIENE_CORR
+  LEE --> ANALIZA
+  ANALIZA --> PERSIST_D --> INT_DIAG --> TIENE_CORR
     TIENE_CORR -->|"si"| APLICA_CORR --> INT_DIAG
     TIENE_CORR -->|"no — diagnostico confirmado"| ELABORA
     ELABORA --> PERSIST_C --> INT_COMP --> TIENE_CORR_C
@@ -55,6 +62,7 @@ flowchart TB
 
   subgraph MCP_S["MCP — memoria gobernada"]
     TC["Tool Contexto\nleer payload idea inicial\npersistir contexto base"]
+    TADR["Tool ADR (solo lectura)\nGET ADRs alcance GLOBAL + PROYECTO\npara diagnostico informado"]
     TSE["Tool Sesion\nescribir SE_DIAG (diagnostico)\nescribir SE_COMP (comprension)"]
     TINT["Tool InterruptHITL\nescribir / leer / marcar respondido\ninterrupts HITL del grafo"]
     G["Gobierno\nACL · auditoria · versionado"]
@@ -72,6 +80,9 @@ flowchart TB
   ENTRA -->|"PATCH DIAGNOSTICANDO"| API
   API --> PG
 
+  LEE --> LEE_ADR
+  LEE_ADR --> ANALIZA
+
   PERSIST_D --> TSE
   PERSIST_D --> TINT
   INT_DIAG -.->|"lee / marca RESPONDIDO / PROCESADO"| TINT
@@ -79,10 +90,11 @@ flowchart TB
   PERSIST_C --> TINT
   INT_COMP -.->|"lee / marca RESPONDIDO / PROCESADO"| TINT
   LEE --> TC
+  LEE_ADR --> TADR
   HTTP_ELIC --> INT_EP
   INT_EP -->|"UPDATE estadoFlujo = ELICITANDO"| API
 
-  TSE & TC & TINT --> G --> PG
+  TSE & TC & TINT & TADR --> G --> PG
 
   P_DIAG <-->|"SSE notifica — PO ve diagnostico"| INT_DIAG
   R_DIAG -->|"POST /hitl/responder"| INT_DIAG
@@ -95,3 +107,4 @@ flowchart TB
   style INT_COMP fill:#fff3cd,stroke:#856404
   style TIENE_CORR fill:#f0f4ff,stroke:#4a5568
   style TIENE_CORR_C fill:#f0f4ff,stroke:#4a5568
+  style LEE_ADR fill:#e8f4fd,stroke:#1a6fa8

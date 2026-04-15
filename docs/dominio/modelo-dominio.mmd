@@ -1,6 +1,15 @@
 %% Modelo de dominio — botsquad-studio
 %% Fuente de verdad: AGENTS.md § Core domain entities
 %% Última actualización: Abril 2026
+%%
+%% NUEVO — Biblioteca de Decisiones (ADR multi-alcance):
+%% Los ADRs ya no son exclusivos de Grafo 2. Cualquier sub-agente especializado
+%% puede registrar decisiones con alcance FEATURE, PROYECTO o GLOBAL.
+%% Esto permite reutilizar estándares entre features y proyectos para reducir preguntas HITL.
+%%
+%% AlcanceADR:  GLOBAL = estándar de compañía  |  PROYECTO = estándar del proyecto  |  FEATURE = decisión local
+%% CapaADR:     FRONTEND | BACKEND | BFF | MCP | INFRA | BASE_DE_DATOS | INTEGRACIONES | TRANSVERSAL
+%% TipoADR:     FORMAL (min 2 alternativas, requerido para DSR)  |  DECISION_IMPLEMENTACION (más liviano)
 classDiagram
   direction TB
 
@@ -150,12 +159,18 @@ classDiagram
 
   class ADR {
     +UUID id
-    +UUID featureId
+    +UUID featureId           (nullable si alcance=PROYECTO o GLOBAL)
+    +UUID proyectoId          (nullable si alcance=GLOBAL)
     +string titulo
     +text contexto
-    +jsonb alternativas
+    +jsonb alternativas       (requerido si tipoADR=FORMAL; opcional si DECISION_IMPLEMENTACION)
     +text decisionElegida
     +text consecuencias
+    +TipoADR tipoADR
+    +AlcanceADR alcance
+    +CapaADR capa
+    +string grafoOrigen
+    +string subagente
     +EstadoADR estado
     +timestamp creadoEn
   }
@@ -170,6 +185,33 @@ classDiagram
     <<enumeration>>
     BORRADOR
     APROBADO
+    VIGENTE
+    OBSOLETO
+  }
+
+  class TipoADR {
+    <<enumeration>>
+    FORMAL
+    DECISION_IMPLEMENTACION
+  }
+
+  class AlcanceADR {
+    <<enumeration>>
+    GLOBAL
+    PROYECTO
+    FEATURE
+  }
+
+  class CapaADR {
+    <<enumeration>>
+    FRONTEND
+    BACKEND
+    BFF
+    MCP
+    INFRA
+    BASE_DE_DATOS
+    INTEGRACIONES
+    TRANSVERSAL
   }
 
   class NFR {
@@ -326,9 +368,13 @@ classDiagram
   %% Canal agente — artefactos técnicos
   Feature "1" *-- "*" ComponenteTecnico : define
   ComponenteTecnico "1" *-- "*" Tecnologia : utiliza
-  Feature "1" *-- "*" ADR : documenta
-  ADR "1" *-- "2..*" AlternativaADR : alternativas
+  Feature "0..1" *-- "*" ADR : documenta (alcance FEATURE)
+  Proyecto "0..1" *-- "*" ADR : estandariza (alcance PROYECTO o GLOBAL)
+  ADR "0..1" *-- "2..*" AlternativaADR : alternativas (requeridas si FORMAL)
   ADR --> EstadoADR : estado
+  ADR --> TipoADR : tipoADR
+  ADR --> AlcanceADR : alcance
+  ADR --> CapaADR : capa
   Feature "1" *-- "*" NFR : especifica
   NFR --> TipoNFR : tipo
   NFR --> EstadoNFR : estado
@@ -350,3 +396,5 @@ classDiagram
   PRD "*" ..> "*" HistoriaUsuario : cubre (via prd_historia)
 
   note for HistoriaUsuario "OWNERSHIP HÍBRIDO:\nContenido (titulo, descripcion, criteriosAceptacion): MCP (Grafo 3)\nEstado de revision (estado, comentarioPO): API (PO marca APROBADA/EN_ITERACION)\nTransicion CON_PRD: MCP (Grafo 4 tras aprobacion de PRD)\nGrafo 3 lee estado via MCP para saber que HUs re-generar"
+
+  note for ADR "BIBLIOTECA DE DECISIONES MULTI-ALCANCE:\nGLOBAL: estándares de compañía sin featureId ni proyectoId\nPROYECTO: decisiones del proyecto (proyectoId set, featureId null)\nFEATURE: decisiones de una feature específica (ambos set)\n\nTipoADR=FORMAL requiere alternativas[] con min 2 entradas\n  — Solo estos son validados por el DSR checklist en Grafo 2\nTipoADR=DECISION_IMPLEMENTACION es más liviano\n  — Puede crearse en Grafos 2, 3 y 4 por cualquier sub-agente\n\nTodos los grafos LEEN ADRs al inicio de cada ronda\n  — filtro: alcance IN (GLOBAL, PROYECTO) + featureId si FEATURE\n  — filtro: capa = dominio del sub-agente\nGrafos 2, 3 y 4 pueden ESCRIBIR ADRs (ACL del MCP governa)"

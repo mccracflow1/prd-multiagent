@@ -1,100 +1,106 @@
 %% Catalogo de roles de sub-agentes por grafo.
 %% Referencia rapida: fase, nombre del rol y accionable exclusivo.
 %% Cada sub-agente tiene prompt, contexto de sistema y comportamiento propios aunque el nombre de rol se repita.
+%% 
+%% NUEVO — Biblioteca de Decisiones (ADR):
+%% Todos los sub-agentes LEEN ADRs relevantes por capa antes de cada ronda.
+%% Regla: si ya existe ADR APROBADO/VIGENTE para una decision → NO generar pregunta HITL.
+%% Grafos 2, 3 y 4: los sub-agentes especializados REGISTRAN nuevas decisiones como ADR.
+%% Formato capa: ADR In (lee) / ADR Out (escribe) indicado en cada nodo.
 flowchart LR
 
   subgraph FASE0["Grafo 0 — Diagnostico y Comprension\nHITL: PO · Sin workers · Solo Orquestador · Salida: DIAGNOSTICO + COMPRENSION en MCP"]
     direction TB
 
-    G0_ORQ["Orquestador Grafo 0\n────────────────\nActor unico — no hay workers paralelos\n\nFase 0 — Diagnostico:\n· Analiza idea cruda (titulo + descripcion)\n· Identifica vacios de informacion\n· Detecta supuestos implicitos\n· Encuentra posibles contradicciones\n· Evalua si es feature, epico o tarea\n· Produce mapa de vacios estructurado\n\nFase 1 — Comprension:\n· Elabora comprension completa post-diagnostico\n· Que se quiere construir (descripcion tecnica)\n· Objetivo de negocio (por que existe)\n· Valor que entrega (para quien y como)\n· Alcance definitivo (incluye / excluye)\n· Dependencias conocidas (sistemas, equipos, datos)\n\nGestiona dos interrupts HITL:\n· DIAGNOSTICO_REVISION: PO confirma o corrige\n· COMPRENSION_REVISION: PO aprueba o corrige\n\nSenaliza PATCH ELICITANDO al completar\nvia cola interna con service token"]
+    G0_ORQ["Orquestador Grafo 0\n────────────────\nActor unico — no hay workers paralelos\n\nADR In: lee ADRs alcance GLOBAL + PROYECTO al arrancar\n(contexto de estándares de compañía para diagnóstico informado)\n\nFase 0 — Diagnostico:\n· Analiza idea cruda (titulo + descripcion)\n· Identifica vacios de informacion\n· Detecta supuestos implicitos considerando ADRs existentes\n· Encuentra posibles contradicciones con decisiones previas\n· Evalua si es feature, epico o tarea\n· Produce mapa de vacios estructurado\n\nFase 1 — Comprension:\n· Elabora comprension completa post-diagnostico\n· Que se quiere construir (descripcion tecnica)\n· Objetivo de negocio (por que existe)\n· Valor que entrega (para quien y como)\n· Alcance definitivo (incluye / excluye)\n· Dependencias conocidas (sistemas, equipos, datos)\n\nGestiona dos interrupts HITL:\n· DIAGNOSTICO_REVISION: PO confirma o corrige\n· COMPRENSION_REVISION: PO aprueba o corrige\n\nSenaliza PATCH ELICITANDO al completar\nvia cola interna con service token"]
   end
 
-  subgraph FASE1["Grafo 1 — Elicitacion funcional\nHITL: PO · Salida: GI borrador"]
+  subgraph FASE1["Grafo 1 — Elicitacion funcional\nHITL: PO · Salida: GI borrador\nTodos los workers leen ADRs por capa antes de cada ronda — NO escriben ADRs"]
     direction TB
 
-    E1["Sub Funcional\n────────────────\nReglas de negocio\nCasos de uso\nCriterios de aceptacion\nAmbiguedades funcionales"]
+    E1["Sub Funcional\n────────────────\nADR In: capa BACKEND + TRANSVERSAL\nSi ADR cubre regla de negocio → no preguntar\n────────────────\nReglas de negocio\nCasos de uso\nCriterios de aceptacion\nAmbiguedades funcionales"]
 
-    E2["Sub UX\n────────────────\nFlujos de pantallas\nEstados: error, carga, vacio\nInteracciones\nAccesibilidad"]
+    E2["Sub UX\n────────────────\nADR In: capa FRONTEND\nSi ADR define patron de UI → no preguntar\n────────────────\nFlujos de pantallas\nEstados: error, carga, vacio\nInteracciones\nAccesibilidad"]
 
-    E3["Sub Datos\n────────────────\nEntidades nuevas o modificadas\nOwnership del dato\nCiclo de vida del dato\nQue se almacena y por cuanto tiempo"]
+    E3["Sub Datos\n────────────────\nADR In: capa BASE_DE_DATOS + BACKEND\nSi ADR define patron de datos → no preguntar\n────────────────\nEntidades nuevas o modificadas\nOwnership del dato\nCiclo de vida del dato\nQue se almacena y por cuanto tiempo"]
 
-    E4["Sub Impacto\n────────────────\nFeatures y modulos afectados\nUsuarios impactados\nSuperficie de regresion funcional"]
+    E4["Sub Impacto\n────────────────\nADR In: capa TRANSVERSAL\nContexto: modulos afectados por decisiones previas\n────────────────\nFeatures y modulos afectados\nUsuarios impactados\nSuperficie de regresion funcional"]
 
-    E5["Sub Legal\n────────────────\nPrivacidad y consentimiento\nRetencion de datos\nAuditoria requerida\nRegulaciones aplicables al dominio"]
+    E5["Sub Legal\n────────────────\nADR In: capa TRANSVERSAL\nSi ADR define patron de privacidad → no preguntar\n────────────────\nPrivacidad y consentimiento\nRetencion de datos\nAuditoria requerida\nRegulaciones aplicables al dominio"]
 
-    E6["Sub PO\n────────────────\nCoherencia con vision de producto\nPrioridad y urgencia\nPropuesta de MVP\nAlcance: feature vs epico vs tarea"]
+    E6["Sub PO\n────────────────\nADR In: capa TRANSVERSAL\nContexto: prioridades y vision documentadas\n────────────────\nCoherencia con vision de producto\nPrioridad y urgencia\nPropuesta de MVP\nAlcance: feature vs epico vs tarea"]
 
-    E7["Sub Contexto\n────────────────\nDependencias de otros features o sistemas\nIntegraciones externas\nFlujos extremo a extremo\nCasos borde y flujos excepcionales"]
+    E7["Sub Contexto\n────────────────\nADR In: capa INTEGRACIONES + BACKEND + BFF\nSi ADR define contrato de integracion → no preguntar\n────────────────\nDependencias de otros features o sistemas\nIntegraciones externas\nFlujos extremo a extremo\nCasos borde y flujos excepcionales"]
 
-    EC["Sub Critico ★\n────────────────\nEvalua completitud por ronda\nRevisa contexto acumulado total\nProduce lista cerrados / abiertos\nBloquea cierre con items abiertos\nEscala items sin progreso en N rondas"]
+    EC["Sub Critico ★\n────────────────\nEvalua completitud por ronda\nRevisa contexto acumulado total\nProduce lista cerrados / abiertos\nBloquea cierre con items abiertos\nEscala items sin progreso en N rondas\n────────────────\nADR: verifica que preguntas omitidas por ADR\nexistente esten correctamente justificadas\n(no silenciar brechas reales)"]
   end
 
-  subgraph FASE2["Grafo 2 — Definicion requerimientos tecnicos\nHITL: LT · Salida: GI final + ADRs"]
+  subgraph FASE2["Grafo 2 — Definicion requerimientos tecnicos\nHITL: LT · Salida: GI final + ADRs\nTodos los workers leen ADRs por capa — Sub Arquitecto escribe FORMAL — demas escriben DECISION_IMPLEMENTACION"]
     direction TB
 
-    T1["Sub Arquitecto\n────────────────\nComponentes del sistema\nPatrones de diseno\nEleccion de tecnologias\nADRs con tradeoffs explicitos\nNFRs con valores numericos\n(p95 latencia, uptime %, TPS, umbrales de seguridad)"]
+    T1["Sub Arquitecto\n────────────────\nADR In: TODAS las capas (GLOBAL + PROYECTO + FEATURE)\nADR Out: escribe ADR FORMAL con min 2 alternativas\n  para cada decision arquitectural principal\n  alcance FEATURE o PROYECTO segun LT en HITL\n────────────────\nComponentes del sistema\nPatrones de diseno\nEleccion de tecnologias\nADRs con tradeoffs explicitos\nNFRs con valores numericos\n(p95 latencia, uptime %, TPS, umbrales de seguridad)"]
 
-    T2["Sub Funcional\n────────────────\nVerifica no contradecir reglas de negocio\nValida cobertura de todos los ACs\nDetecta regresiones funcionales en el diseno"]
+    T2["Sub Funcional\n────────────────\nADR In: capa BACKEND + TRANSVERSAL\nSin ADR Out (no toma decisiones tecnicas)\n────────────────\nVerifica no contradecir reglas de negocio\nValida cobertura de todos los ACs\nDetecta regresiones funcionales en el diseno"]
 
-    T3["Sub Datos\n────────────────\nCambios de esquema de BD\nScripts de migracion\nCompatibilidad con datos existentes\nIndices y patrones de consulta"]
+    T3["Sub Datos\n────────────────\nADR In: capa BASE_DE_DATOS + BACKEND\nADR Out: DECISION_IMPLEMENTACION por patron\n  de migracion, indexacion o consulta elegido\n────────────────\nCambios de esquema de BD\nScripts de migracion\nCompatibilidad con datos existentes\nIndices y patrones de consulta"]
 
-    T4["Sub Integraciones\n────────────────\nContratos de API (request/response)\nEsquemas de eventos y mensajes\nRetrocompatibilidad entre servicios\nVersionado de interfaces"]
+    T4["Sub Integraciones\n────────────────\nADR In: capa INTEGRACIONES + BACKEND + BFF\nADR Out: DECISION_IMPLEMENTACION por convencion\n  de contrato de API o esquema de eventos\n────────────────\nContratos de API (request/response)\nEsquemas de eventos y mensajes\nRetrocompatibilidad entre servicios\nVersionado de interfaces"]
 
-    T5["Sub Performance\n────────────────\nEstimaciones de carga\nEstrategia de cache\nQueries lentos o N+1\nCuellos de botella identificados"]
+    T5["Sub Performance\n────────────────\nADR In: capa BACKEND + BASE_DE_DATOS + INFRA\nADR Out: DECISION_IMPLEMENTACION por estrategia\n  de cache o patron de optimizacion elegido\n────────────────\nEstimaciones de carga\nEstrategia de cache\nQueries lentos o N+1\nCuellos de botella identificados"]
 
-    T6["Sub DevOps\n────────────────\nImpacto en pipeline de deploy\nCambios de infraestructura\nVariables de entorno requeridas\nEscalabilidad y plan de rollback"]
+    T6["Sub DevOps\n────────────────\nADR In: capa INFRA + TRANSVERSAL\nADR Out: DECISION_IMPLEMENTACION por convencion\n  de infra, env vars o estrategia de rollback\n────────────────\nImpacto en pipeline de deploy\nCambios de infraestructura\nVariables de entorno requeridas\nEscalabilidad y plan de rollback"]
 
-    T7["Sub Riesgos\n────────────────\nImplicaciones de seguridad\nModos de fallo y recuperacion\nTestabilidad del diseno\nObservabilidad y SLOs afectados"]
+    T7["Sub Riesgos\n────────────────\nADR In: capa TRANSVERSAL + BACKEND + INFRA\nSin ADR Out (evaluador, no decisor)\n────────────────\nImplicaciones de seguridad\nModos de fallo y recuperacion\nTestabilidad del diseno\nObservabilidad y SLOs afectados"]
 
-    T8["Sub Deuda\n────────────────\nRecortes de diseno y atajos\nRefactoring que queda pendiente\nUrgencia de la deuda introducida\nImpacto en mantenibilidad futura"]
+    T8["Sub Deuda\n────────────────\nADR In: capa TRANSVERSAL\nSin ADR Out (catalogador, no decisor)\n────────────────\nRecortes de diseno y atajos\nRefactoring que queda pendiente\nUrgencia de la deuda introducida\nImpacto en mantenibilidad futura"]
 
-    TC["Sub Critico ★\n────────────────\nCompletitud del GI borrador\nCada componente con justificacion\nCada ADR con tradeoffs documentados\nSin interfaces indefinidas\nSin TBD sin owner asignado"]
+    TC["Sub Critico ★\n────────────────\nCompletitud del GI borrador\nCada componente con justificacion\nCada ADR FORMAL con tradeoffs documentados y min 2 alternativas\nSin interfaces indefinidas\nSin TBD sin owner asignado\n────────────────\nADR: verifica que nuevas DECISION_IMPLEMENTACION\nno contradigan ADRs APROBADOS/VIGENTES previos\nSi hay conflicto: escala a LT en el HITL"]
   end
 
-  subgraph FASE3["Grafo 3 — Generacion de Historias de Usuario\nHITL: PO · 2 interrupts · Salida: HU en JSON"]
+  subgraph FASE3["Grafo 3 — Generacion de Historias de Usuario\nHITL: PO · 2 interrupts · Salida: HU en JSON\nWorkers de implementacion leen ADRs por capa — Sub Dev Backend/Frontend/Datos/DevOps/Seguridad escriben DECISION_IMPLEMENTACION"]
     direction TB
 
-    H0["Sub Planificador ◆\n────────────────\nPaso secuencial antes de los workers\nDescompone GI en objetivos funcionales\ny componentes de desarrollo\nPlan aprobado por PO antes de generar HU"]
+    H0["Sub Planificador ◆\n────────────────\nADR In: TODAS las capas (para plan coherente\ncon decisiones tecnicas ya documentadas)\nSin ADR Out\n────────────────\nPaso secuencial antes de los workers\nDescompone GI en objetivos funcionales\ny componentes de desarrollo\nPlan aprobado por PO antes de generar HU"]
 
-    H1["Sub Dev Backend\n────────────────\nHU para endpoints y APIs\nHU para logica de negocio\nHU para capa de datos e integraciones"]
+    H1["Sub Dev Backend\n────────────────\nADR In: capa BACKEND + BASE_DE_DATOS + INTEGRACIONES\nSi ADR define patron de endpoint → aplicar sin preguntar\nADR Out: DECISION_IMPLEMENTACION cuando elige\n  patron de implementacion no documentado\n────────────────\nHU para endpoints y APIs\nHU para logica de negocio\nHU para capa de datos e integraciones"]
 
-    H2["Sub Dev Frontend\n────────────────\nHU para componentes UI\nHU para navegacion y flujos de pantalla\nHU para gestion de estado e interacciones"]
+    H2["Sub Dev Frontend\n────────────────\nADR In: capa FRONTEND + BFF\nSi ADR define patron de componente/estado → aplicar\nADR Out: DECISION_IMPLEMENTACION cuando elige\n  libreria, patron de estado o estructura de componente\n────────────────\nHU para componentes UI\nHU para navegacion y flujos de pantalla\nHU para gestion de estado e interacciones"]
 
-    H3["Sub QA\n────────────────\nHU para escenarios de prueba\nHU para casos borde y negativos\nCriterios de aceptacion en formato Gherkin\n(minimo 3 por HU: flujo exitoso + error + regla de negocio)\nFormato: Dado / Cuando / Entonces"]
+    H3["Sub QA\n────────────────\nADR In: capa TRANSVERSAL + BACKEND + FRONTEND\nContexto: restricciones de testabilidad documentadas\nSin ADR Out\n────────────────\nHU para escenarios de prueba\nHU para casos borde y negativos\nCriterios de aceptacion en formato Gherkin\n(minimo 3 por HU: flujo exitoso + error + regla de negocio)\nFormato: Dado / Cuando / Entonces"]
 
-    H4["Sub UX\n────────────────\nHU para mejoras de usabilidad\nHU para accesibilidad\nHU para estados de error, carga y vacio"]
+    H4["Sub UX\n────────────────\nADR In: capa FRONTEND\nSi ADR define patron de UX → aplicar sin preguntar\nSin ADR Out\n────────────────\nHU para mejoras de usabilidad\nHU para accesibilidad\nHU para estados de error, carga y vacio"]
 
-    H5["Sub Seguridad\n────────────────\nHU para autenticacion y autorizacion\nHU para validaciones de seguridad\nHU para cifrado y proteccion de datos"]
+    H5["Sub Seguridad\n────────────────\nADR In: capa TRANSVERSAL + BACKEND + FRONTEND\nSi ADR define patron de auth/authz → aplicar\nADR Out: DECISION_IMPLEMENTACION por mecanismo\n  de seguridad elegido (JWT, OAuth, RBAC...)\n────────────────\nHU para autenticacion y autorizacion\nHU para validaciones de seguridad\nHU para cifrado y proteccion de datos"]
 
-    H6["Sub DevOps\n────────────────\nHU para pipelines de CI/CD\nHU para configuracion de infraestructura\nHU para monitoreo y alertas"]
+    H6["Sub DevOps\n────────────────\nADR In: capa INFRA + TRANSVERSAL\nSi ADR define pipeline o convencion de infra → aplicar\nADR Out: DECISION_IMPLEMENTACION por configuracion\n  de CI/CD o monitoreo especifica de este componente\n────────────────\nHU para pipelines de CI/CD\nHU para configuracion de infraestructura\nHU para monitoreo y alertas"]
 
-    H7["Sub Datos\n────────────────\nHU para migraciones de BD\nHU para validacion y seeds de datos\nHU para inicializacion de esquemas"]
+    H7["Sub Datos\n────────────────\nADR In: capa BASE_DE_DATOS + BACKEND\nSi ADR define patron de migracion → aplicar\nADR Out: DECISION_IMPLEMENTACION por estrategia\n  de seed o validacion de datos especifica\n────────────────\nHU para migraciones de BD\nHU para validacion y seeds de datos\nHU para inicializacion de esquemas"]
 
-    HC["Sub Critico ★\n────────────────\nCobertura total de la GI en el set de HU\nCada requisito de la GI tiene al menos una HU\nSin duplicados, formato HU correcto\nTodos los ACs son verificables\nCada HU tiene minimo 3 criterios Gherkin\n(flujo exitoso + error + regla de negocio)\nSin HU sin criterios de aceptacion"]
+    HC["Sub Critico ★\n────────────────\nCobertura total de la GI en el set de HU\nCada requisito de la GI tiene al menos una HU\nSin duplicados, formato HU correcto\nTodos los ACs son verificables\nCada HU tiene minimo 3 criterios Gherkin\n(flujo exitoso + error + regla de negocio)\nSin HU sin criterios de aceptacion\n────────────────\nADR: verifica que las HU generadas sean coherentes\ncon los ADRs APROBADOS/VIGENTES del feature\nHU que contradiga un ADR → marcada para iteracion"]
   end
 
-  subgraph FASE4["Grafo 4 — Generacion de PRD\nHITL: LT · Invocable N veces por feature · Salida: PRD Markdown en MCP"]
+  subgraph FASE4["Grafo 4 — Generacion de PRD\nHITL: LT · Invocable N veces por feature · Salida: PRD Markdown en MCP\nTodos los workers leen ADRs — Sub Backend/Frontend/Datos/DevOps/Seguridad escriben DECISION_IMPLEMENTACION"]
     direction TB
 
-    P1["Sub Arquitecto\n────────────────\nConsistencia con arquitectura existente\nPuntos de integracion y dependencias de componentes\nPatrones de diseno aplicables al contexto"]
+    P1["Sub Arquitecto\n────────────────\nADR In: TODAS las capas\nVerifica consistencia del PRD con ADRs FORMALES del GI\nADR Out: DECISION_IMPLEMENTACION si el PRD\n  introduce patron arquitectural nuevo no documentado\n────────────────\nConsistencia con arquitectura existente\nPuntos de integracion y dependencias de componentes\nPatrones de diseno aplicables al contexto"]
 
-    P2["Sub Backend\n────────────────\nSpec de API: endpoints, metodos, schemas\nLogica de negocio detallada y pseudocodigo\nManejo de errores, codigos de respuesta, casos borde"]
+    P2["Sub Backend\n────────────────\nADR In: capa BACKEND + BASE_DE_DATOS + INTEGRACIONES\nADR Out: DECISION_IMPLEMENTACION por convencion\n  de API, error handling o patron de servicio\n────────────────\nSpec de API: endpoints, metodos, schemas\nLogica de negocio detallada y pseudocodigo\nManejo de errores, codigos de respuesta, casos borde"]
 
-    P3["Sub Frontend\n────────────────\nSpec de componentes: props, eventos, estado\nFlujos de pantalla y transiciones\nGestion de estado, llamadas a API desde UI"]
+    P3["Sub Frontend\n────────────────\nADR In: capa FRONTEND + BFF\nADR Out: DECISION_IMPLEMENTACION por patron\n  de componente, routing o manejo de estado\n────────────────\nSpec de componentes: props, eventos, estado\nFlujos de pantalla y transiciones\nGestion de estado, llamadas a API desde UI"]
 
-    P4["Sub QA\n────────────────\nCriterios de aceptacion detallados por HU\nEscenarios positivos, negativos y de borde\nDefinicion de Done verificable y sin ambiguedad"]
+    P4["Sub QA\n────────────────\nADR In: capa TRANSVERSAL + BACKEND + FRONTEND\nContexto: restricciones de testabilidad de ADRs\nSin ADR Out\n────────────────\nCriterios de aceptacion detallados por HU\nEscenarios positivos, negativos y de borde\nDefinicion de Done verificable y sin ambiguedad"]
 
-    P5["Sub UX\n────────────────\nFlujos de usuario paso a paso\nDescripcion de wireframes y layouts\nEstados de error, carga, vacio, exito\nReglas de accesibilidad aplicables"]
+    P5["Sub UX\n────────────────\nADR In: capa FRONTEND\nSi ADR define patron de UX/accesibilidad → aplicar\nSin ADR Out\n────────────────\nFlujos de usuario paso a paso\nDescripcion de wireframes y layouts\nEstados de error, carga, vacio, exito\nReglas de accesibilidad aplicables"]
 
-    P6["Sub Datos\n────────────────\nCambios de esquema de BD con tipos\nScripts de migracion requeridos\nReglas de validacion y restricciones de integridad"]
+    P6["Sub Datos\n────────────────\nADR In: capa BASE_DE_DATOS + BACKEND\nADR Out: DECISION_IMPLEMENTACION por patron\n  de migracion o validacion del PRD actual\n────────────────\nCambios de esquema de BD con tipos\nScripts de migracion requeridos\nReglas de validacion y restricciones de integridad"]
 
-    P7["Sub Seguridad\n────────────────\nReglas de autenticacion aplicables\nReglas de autorizacion por rol y recurso\nValidaciones de entrada y sanitizacion\nManejo de datos sensibles y cifrado"]
+    P7["Sub Seguridad\n────────────────\nADR In: capa TRANSVERSAL + BACKEND + FRONTEND\nADR Out: DECISION_IMPLEMENTACION por mecanismo\n  de cifrado o patron de autorizacion especifico\n────────────────\nReglas de autenticacion aplicables\nReglas de autorizacion por rol y recurso\nValidaciones de entrada y sanitizacion\nManejo de datos sensibles y cifrado"]
 
-    PC["Sub Critico ★\n────────────────\nImplementabilidad: puede un dev arrancar\nsin hacer UNA SOLA pregunta?\nCero TBD, cero ambiguedades\nCero interfaces sin definir\nCero secciones vacias o con placeholders\nConflictos del mapa todos resueltos o excluidos"]
+    PC["Sub Critico ★\n────────────────\nImplementabilidad: puede un dev arrancar\nsin hacer UNA SOLA pregunta?\nCero TBD, cero ambiguedades\nCero interfaces sin definir\nCero secciones vacias o con placeholders\nConflictos del mapa todos resueltos o excluidos\n────────────────\nADR: verifica que el PRD no contradiga ningun\nADR APROBADO/VIGENTE del proyecto o compania\nContradiccion detectada → conflicto explicito en el PRD\n  con justificacion de por que se aparta del ADR previo"]
 
-    PCONS["Sub Consistencia ▶\n────────────────\nCorre en PARALELO con los 7 workers\nLee TODOS los PRDs existentes del feature\nLee TODAS las HUs (no solo las seleccionadas)\nDetecta duplicaciones entre PRDs\nDetecta contradicciones de contratos\nDetecta solapamientos de fronteras entre HUs\nProduce mapa de conflictos con referencias"]
+    PCONS["Sub Consistencia ▶\n────────────────\nCorre en PARALELO con los 7 workers\nLee TODOS los PRDs existentes del feature\nLee TODAS las HUs (no solo las seleccionadas)\nDetecta duplicaciones entre PRDs\nDetecta contradicciones de contratos\nDetecta solapamientos de fronteras entre HUs\nProduce mapa de conflictos con referencias\n────────────────\nADR In: TODAS las capas (GLOBAL + PROYECTO + FEATURE)\nDetecta si el nuevo PRD contradice ADRs previos\naun si no hay PRD existente con quien comparar"]
 
-    PR["Sub Redactor ◆\n────────────────\nPaso final secuencial despues de workers + Critico\nRevisa y reescribe el PRD completo\nCoherencia entre secciones\nLenguaje preciso y accionable\nMarkdown bien estructurado\nTerminologia uniforme en todo el documento"]
+    PR["Sub Redactor ◆\n────────────────\nPaso final secuencial despues de workers + Critico\nRevisa y reescribe el PRD completo\nCoherencia entre secciones\nLenguaje preciso y accionable\nMarkdown bien estructurado\nTerminologia uniforme en todo el documento\n────────────────\nADR: verifica que toda referencia a tecnologia\no patron use la terminologia de los ADRs vigentes\nsin alias ni nombres alternativos"]
   end
 
   style EC fill:#f9f,stroke:#333

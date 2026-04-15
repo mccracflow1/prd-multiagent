@@ -5,6 +5,12 @@
 %% Sub Critico evalua completitud tras cada ronda y bloquea cierre mientras haya items abiertos.
 %% Un unico tipo de interrupt en el loop: Sub Critico genera preguntas dirigidas → PO responde → grafo reanuda.
 %% Lanzamiento: FastAPI BackgroundTasks. Reanudacion tras HITL: LangGraph ainvoke(Command(resume=...)).
+%% 
+%% NUEVO — Biblioteca de Decisiones (ADR):
+%% Al arrancar, el Orquestador carga ADRs GLOBAL + PROYECTO + FEATURE via Tool ADR.
+%% Antes de cada ronda, cada worker consulta ADRs filtrados por su capa.
+%% Regla: si ya existe ADR APROBADO/VIGENTE para una decision → el worker NO genera pregunta HITL.
+%% Grafo 1 NO escribe ADRs — solo lectura. Fase de elicitacion funcional, sin decisiones tecnicas.
 flowchart TB
 
   subgraph DISPARO["Disparo"]
@@ -22,24 +28,24 @@ flowchart TB
   subgraph GRAFO["LangGraph — Grafo 1 Elicitacion"]
     direction TB
 
-    LEE["Leer contexto inicial via MCP:<br/>— payload del evento<br/>— Tool Contexto: lee DIAGNOSTICO y COMPRENSION<br/>— Tool Sesion: lee sesiones previas si hay reanudacion<br/>Contexto base establecido para el loop"]
+    LEE["Leer contexto inicial via MCP:<br/>— payload del evento<br/>— Tool Contexto: lee DIAGNOSTICO y COMPRENSION<br/>— Tool Sesion: lee sesiones previas si hay reanudacion<br/>— Tool ADR: carga ADRs GLOBAL + PROYECTO + FEATURE<br/>   (contexto de decisiones previas para toda la sesion)<br/>Contexto base establecido para el loop"]
 
-    ORQ["Orquestador de rondas<br/>Despacha workers con contexto acumulado<br/>de todas las rondas anteriores<br/>gestiona interrupt y reanuda tras respuesta PO"]
+    ORQ["Orquestador de rondas<br/>Despacha workers con contexto acumulado<br/>de todas las rondas anteriores + ADRs relevantes<br/>gestiona interrupt y reanuda tras respuesta PO"]
 
-    subgraph WORKERS["Workers IA — ejecucion paralela"]
+    subgraph WORKERS["Workers IA — ejecucion paralela (cada uno filtra ADRs por su capa antes de actuar)"]
       direction LR
-      W_FUN["Sub Funcional<br/>Reglas de negocio, casos de uso<br/>Criterios de aceptacion<br/>Ambiguedades funcionales"]
-      W_UX["Sub UX<br/>Flujos de pantallas<br/>Estados: error, carga, vacio<br/>Interacciones y accesibilidad"]
-      W_DAT["Sub Datos<br/>Entidades nuevas o modificadas<br/>Ownership y ciclo de vida del dato<br/>Que se almacena y por cuanto tiempo"]
-      W_IMP["Sub Impacto<br/>Features y modulos afectados<br/>Usuarios impactados<br/>Superficie de regresion funcional"]
-      W_LEG["Sub Legal<br/>Privacidad y consentimiento<br/>Retencion y auditoria<br/>Regulaciones aplicables al dominio"]
-      W_PO["Sub PO<br/>Coherencia con vision de producto<br/>Prioridad y propuesta de MVP<br/>Alcance: feature vs epico vs tarea"]
-      W_CTX["Sub Contexto<br/>Dependencias externas e integraciones<br/>Flujos extremo a extremo<br/>Casos borde y flujos excepcionales"]
+      W_FUN["Sub Funcional<br/>ADR In: capa BACKEND + TRANSVERSAL<br/>Reglas de negocio, casos de uso<br/>Criterios de aceptacion<br/>Ambiguedades funcionales<br/>No pregunta lo cubierto por ADR"]
+      W_UX["Sub UX<br/>ADR In: capa FRONTEND<br/>Flujos de pantallas<br/>Estados: error, carga, vacio<br/>Interacciones y accesibilidad<br/>No pregunta lo cubierto por ADR"]
+      W_DAT["Sub Datos<br/>ADR In: capa BASE_DE_DATOS + BACKEND<br/>Entidades nuevas o modificadas<br/>Ownership y ciclo de vida del dato<br/>Que se almacena y por cuanto tiempo<br/>No pregunta lo cubierto por ADR"]
+      W_IMP["Sub Impacto<br/>ADR In: capa TRANSVERSAL<br/>Features y modulos afectados<br/>Usuarios impactados<br/>Superficie de regresion funcional"]
+      W_LEG["Sub Legal<br/>ADR In: capa TRANSVERSAL<br/>Privacidad y consentimiento<br/>Retencion y auditoria<br/>Regulaciones aplicables al dominio<br/>No pregunta lo cubierto por ADR"]
+      W_PO["Sub PO<br/>ADR In: capa TRANSVERSAL<br/>Coherencia con vision de producto<br/>Prioridad y propuesta de MVP<br/>Alcance: feature vs epico vs tarea"]
+      W_CTX["Sub Contexto<br/>ADR In: capa INTEGRACIONES + BACKEND + BFF<br/>Dependencias externas e integraciones<br/>Flujos extremo a extremo<br/>Casos borde y flujos excepcionales<br/>No pregunta lo cubierto por ADR"]
     end
 
     SYN["Sintesis de ronda<br/>Consolida aportes de los 7 workers"]
 
-    CRIT["Sub Critico<br/>Revisa contexto acumulado TOTAL<br/>Produce lista: cerrados / abiertos<br/>Escala items sin progreso en N rondas<br/>Bloquea cierre mientras haya items abiertos"]
+    CRIT["Sub Critico<br/>Revisa contexto acumulado TOTAL<br/>Produce lista: cerrados / abiertos<br/>Escala items sin progreso en N rondas<br/>Bloquea cierre mientras haya items abiertos<br/>Verifica: preguntas omitidas por ADR estan justificadas<br/>(no silenciar brechas reales con ADR mal aplicado)"]
 
     PREG["Genera preguntas dirigidas<br/>SOLO a los items abiertos<br/>Workers sin brechas no vuelven a correr"]
 
@@ -62,6 +68,7 @@ flowchart TB
 
   subgraph MCP_S["MCP — unica memoria"]
     TC["Tool Contexto<br/>leer DIAGNOSTICO y COMPRENSION del Grafo 0<br/>persistir contexto acumulado de la sesion"]
+    TADR["Tool ADR (solo lectura)<br/>GET ADRs GLOBAL + PROYECTO + FEATURE<br/>filtro por capa segun worker<br/>reduce preguntas HITL con decisiones previas"]
     TGI["Tool GI<br/>escribir y actualizar GI borrador"]
     TSE["Tool Sesion<br/>escribir TandaPreguntas y RespuestaHumano"]
     TINT["Tool InterruptHITL<br/>escribir y leer interrupts HITL<br/>marcar respondido"]
@@ -80,15 +87,13 @@ flowchart TB
   CAMBIO -.->|"lanza Grafo 1 via BackgroundTasks"| LEE
 
   LEE --> TC
+  LEE --> TADR
   PERSIST --> TSE
   PERSIST --> TINT
   INT -.->|"lee / marca RESPONDIDO / PROCESADO"| TINT
   GI_DRAFT --> TGI
 
-  INT -->|"PO responde — API reanuda via BackgroundTasks"| BG
-  BG -.->|"ainvoke(Command(resume=...))"| ORQ
-
-  TC & TGI & TSE & TINT --> G --> PG
+  TC & TADR & TGI & TSE & TINT --> G --> PG
 
   PANT <-->|"SSE relay tanda activa"| INT
   RESP_PO -->|"POST /hitl/responder"| INT
@@ -98,3 +103,4 @@ flowchart TB
 
   style CRIT fill:#f9f,stroke:#333
   style INT fill:#d1ecf1,stroke:#0c5460
+  style TADR fill:#e8f4fd,stroke:#1a6fa8

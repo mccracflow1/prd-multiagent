@@ -7,6 +7,37 @@ flowchart TB
 %%
 %% Gobierno es transversal: toda operacion pasa por ACL + auditoria + versionado.
 %% Los nodos de cada subgrafo muestran: GRAFO que lo invoca → operacion → estructura de datos.
+%%
+%% NUEVO — Tool ADR (Biblioteca de Decisiones):
+%% Todos los grafos LEEN ADRs al inicio de cada ronda (alcance GLOBAL + PROYECTO + FEATURE).
+%% Grafos 2, 3 y 4 pueden ESCRIBIR ADRs (tipo FORMAL o DECISION_IMPLEMENTACION).
+%% Esto reduce preguntas HITL: si ya existe decision documentada, el agente no vuelve a preguntar.
+
+  %% ── TOOL ADR ─────────────────────────────────────────────────────────────
+  %% Biblioteca de Decisiones — transversal a TODOS los grafos.
+  %% Todos los grafos LEEN en cada ronda; Grafos 2, 3 y 4 pueden ESCRIBIR.
+  %% Consulta combina tres alcances: GLOBAL (compania) + PROYECTO + FEATURE.
+  %% Cada decision lleva una capa (FRONTEND, BACKEND, BFF, MCP, INFRA, etc.)
+  %% para que cada sub-agente filtre solo lo que le es relevante.
+
+  subgraph TOOL_ADR["Tool ADR — Biblioteca de Decisiones (todos los grafos)"]
+    direction TB
+
+    ADR_Q_INIT["Todos los grafos — consulta inicial al arrancar el grafo\nGET ADR[] WHERE (\n  (alcance = GLOBAL) OR\n  (alcance = PROYECTO AND proyectoId = :proyectoId) OR\n  (alcance = FEATURE  AND featureId  = :featureId)\n) AND estado IN (APROBADO, VIGENTE)\nORDER BY alcance ASC, creadoEn DESC\nRetorna: lista ordenada — GLOBAL primero, luego PROYECTO, luego FEATURE\n— el Orquestador inyecta este contexto completo en el estado inicial del grafo\n— se distribuye a todos los workers como parte del contexto base"]
+
+    ADR_Q_WORKER["Cada worker — consulta filtrada por capa antes de cada ronda\nGET ADR[] WHERE (\n  (alcance = GLOBAL) OR\n  (alcance = PROYECTO AND proyectoId = :proyectoId) OR\n  (alcance = FEATURE  AND featureId  = :featureId)\n) AND capa IN (:capasRelevantesDelWorker)\n  AND estado IN (APROBADO, VIGENTE)\n— Sub Arquitecto:     capa IN (BACKEND, FRONTEND, BFF, MCP, INFRA, TRANSVERSAL)\n— Sub Dev Backend:    capa IN (BACKEND, BASE_DE_DATOS, INTEGRACIONES)\n— Sub Dev Frontend:   capa IN (FRONTEND, BFF)\n— Sub Datos:          capa IN (BASE_DE_DATOS, BACKEND)\n— Sub Integraciones:  capa IN (INTEGRACIONES, BACKEND, BFF)\n— Sub DevOps:         capa IN (INFRA, TRANSVERSAL)\n— Sub Seguridad:      capa IN (TRANSVERSAL, BACKEND, FRONTEND)\n— Sub UX:             capa IN (FRONTEND)\n— Sub Performance:    capa IN (BACKEND, BASE_DE_DATOS, INFRA)\n— Sub Riesgos:        capa IN (TRANSVERSAL, BACKEND, INFRA)\n— Sub QA:             capa IN (TRANSVERSAL, BACKEND, FRONTEND)\nSi ya existe ADR relevante → el worker NO genera pregunta HITL para esa decision\nSi ADR existe pero hay conflicto → el worker escala al Sub Critico"]
+
+    ADR_W_FORMAL["Grafo 2 — Sub Arquitecto registra ADR FORMAL tras decision tecnica principal\nPOST ADR {\n  featureId, proyectoId,\n  titulo: string,\n  contexto: texto (por que se necesito tomar esta decision),\n  alternativas: [\n    { titulo, pros: [], contras: [] },   ← minimo 2\n    { titulo, pros: [], contras: [] }\n  ],\n  decisionElegida: texto,\n  consecuencias: texto,\n  tipoADR: FORMAL,\n  alcance: FEATURE | PROYECTO,   ← LT define alcance al aprobar en HITL\n  capa: BACKEND | FRONTEND | BFF | ...,\n  grafoOrigen: GRAFO_2,\n  subagente: Sub Arquitecto,\n  estado: BORRADOR\n}\n— estado=BORRADOR hasta que LT aprueba en el HITL de GI_REVISION\n— al aprobar: PUT ADR SET estado=APROBADO\n— DSR checklist item 2 solo valida ADRs tipoADR=FORMAL con alternativas >= 2"]
+
+    ADR_W_IMPL["Grafos 2, 3, 4 — cualquier sub-agente registra DECISION_IMPLEMENTACION\ndurante ejecucion cuando se toma una decision que puede reutilizarse\nPOST ADR {\n  featureId, proyectoId,\n  titulo: string,\n  contexto: texto breve,\n  alternativas: null | [],   ← opcional para este tipo\n  decisionElegida: texto,\n  consecuencias: texto breve,\n  tipoADR: DECISION_IMPLEMENTACION,\n  alcance: FEATURE | PROYECTO | GLOBAL,\n  capa: CapaADR,\n  grafoOrigen: GRAFO_N,\n  subagente: nombre_del_sub_agente,\n  estado: APROBADO   ← auto-aprobado salvo que el agente marque BORRADOR\n}\n— ejemplos: Sub Dev Frontend registra eleccion de libreria de estado\n— Sub Datos registra patron de migracion elegido\n— Sub DevOps registra convencion de nombre de env vars\n— Al repetirse esta decision en otra feature: el worker la lee y no pregunta"]
+
+    ADR_PROMOT["API Backend — LT puede promover alcance de una DECISION_IMPLEMENTACION\nDespues de aprobar un GI o PRD, el LT puede elevar alcance desde portal\nPATCH /adrs/{adrId} { alcance: PROYECTO | GLOBAL }\n— esto convierte una decision de feature en estandar de proyecto o compania\n— la API solo puede cambiar alcance y estado; nunca modifica contenido\n— el contenido siempre es propiedad del MCP"]
+
+    ADR_Q_INIT --> ADR_Q_WORKER
+    ADR_Q_WORKER --> ADR_W_FORMAL
+    ADR_W_FORMAL --> ADR_W_IMPL
+    ADR_W_IMPL --> ADR_PROMOT
+  end
 
   %% ── TOOL GI ──────────────────────────────────────────────────────────────
   %% El artefacto GI es el eje central del sistema.
@@ -149,7 +180,7 @@ flowchart TB
   subgraph GOB["Gobierno — transversal a todos los tools (ACL, Auditoria, Versionado)"]
     direction LR
 
-    GOB_WRITE["Toda ESCRITURA pasa por Gobierno:\n1. ACL: verifica que el grafo emisor tiene permiso\n   de escribir ese tipoArtefacto en esa fase\n   — Grafo 0: puede escribir SE_DIAG, SE_COMP,\n     CONTEXTO_SESION, INTERRUPT_HITL\n   — Grafo 1: puede escribir GI_BORRADOR,\n     SESION_ELICITACION, CONTEXTO_SESION, INTERRUPT_HITL\n   — Grafo 2: puede escribir GI_FINAL, COMPONENTE_TECNICO,\n     ADR, NFR, CONTEXTO_SESION, INTERRUPT_HITL\n   — Grafo 3: puede escribir PLAN_DESARROLLO, HISTORIA_USUARIO,\n     CONTEXTO_SESION, INTERRUPT_HITL\n   — Grafo 4: puede escribir PRD, CONTEXTO_SESION, INTERRUPT_HITL\n   — Ningun grafo puede escribir tipoArtefacto fuera de su lista\n2. INSERT en tabla auditoria {\n     herramienta, grafo, featureId,\n     tipoArtefacto, accion: ESCRITURA,\n     usuarioAgente, timestamp\n   }\n3. version: asigna N+1 en cada PUT\n4. Rechaza si estadoFlujo del feature\n   no es compatible con el tipo de escritura"]
+    GOB_WRITE["Toda ESCRITURA pasa por Gobierno:\n1. ACL: verifica que el grafo emisor tiene permiso\n   de escribir ese tipoArtefacto en esa fase\n   — Grafo 0: puede escribir SE_DIAG, SE_COMP,\n     CONTEXTO_SESION, INTERRUPT_HITL\n     NO puede escribir ADR (fase de diagnosis, sin decisiones)\n   — Grafo 1: puede escribir GI_BORRADOR,\n     SESION_ELICITACION, CONTEXTO_SESION, INTERRUPT_HITL\n     NO puede escribir ADR (fase de elicitacion funcional)\n   — Grafo 2: puede escribir GI_FINAL, COMPONENTE_TECNICO,\n     ADR (FORMAL + DECISION_IMPLEMENTACION), NFR,\n     CONTEXTO_SESION, INTERRUPT_HITL\n   — Grafo 3: puede escribir PLAN_DESARROLLO, HISTORIA_USUARIO,\n     ADR (solo DECISION_IMPLEMENTACION),\n     CONTEXTO_SESION, INTERRUPT_HITL\n   — Grafo 4: puede escribir PRD,\n     ADR (solo DECISION_IMPLEMENTACION),\n     CONTEXTO_SESION, INTERRUPT_HITL\n   — Ningun grafo puede escribir tipoArtefacto fuera de su lista\n   — LECTURA de ADR: permitida para TODOS los grafos (0-4)\n   — PROMOCION de alcance ADR: solo via API Backend por LT\n2. INSERT en tabla auditoria {\n     herramienta, grafo, featureId,\n     tipoArtefacto, accion: ESCRITURA,\n     usuarioAgente, timestamp\n   }\n3. version: asigna N+1 en cada PUT\n4. Rechaza si estadoFlujo del feature\n   no es compatible con el tipo de escritura"]
 
     GOB_READ["LECTURAS SENSIBLES (GI_FINAL, PRD) pasan por Gobierno:\n1. Verifica que el grafo tiene permiso de lectura\n2. INSERT en tabla auditoria {\n     herramienta, grafo, featureId,\n     tipoArtefacto, accion: LECTURA, timestamp\n   }\nLecturas no sensibles (CONTEXTO_SESION, TandaPreguntas)\n— verificacion de ACL pero sin auditoria de lectura"]
   end

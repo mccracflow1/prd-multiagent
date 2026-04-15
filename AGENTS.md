@@ -174,9 +174,12 @@ State: `DIAGNOSTICANDO`. HITL actor: PO. Single actor: Orchestrator only (no par
 Output: `ArtefactoMemoriaAgente { DIAGNOSTICO }` + `ArtefactoMemoriaAgente { COMPRENSION }` in MCP.
 On completion, signals `PATCH ELICITANDO` via HTTP call to API with service token — no human triggers this.
 
+**ADR — read only:** At startup, the Orchestrator queries ADRs (`alcance = GLOBAL` or `PROYECTO`, `estado IN (APROBADO, VIGENTE)`). This provides context about existing company standards when diagnosing whether the idea contradicts prior decisions. Grafo 0 does **not** write ADRs.
+
 ### Fase 0 — Diagnóstico
 - Orchestrator reads idea (nombre + descripción) via MCP Tool Contexto
-- Generates diagnosis: gaps, implicit assumptions, contradictions, ambiguous scope
+- Loads ADRs GLOBAL + PROYECTO via Tool ADR for informed diagnosis
+- Generates diagnosis: gaps, implicit assumptions, contradictions, ambiguous scope — including conflicts with existing ADRs
 - HITL interrupt (SSE): PO confirms or corrects diagnosis
 
 ### Fase 1 — Comprensión y validación
@@ -189,6 +192,8 @@ On completion, signals `PATCH ELICITANDO` via HTTP call to API with service toke
 ## Grafo 1 — Elicitación (Phase 1)
 
 State: `ELICITANDO`. Starts after Grafo 0 is complete. Reads `DIAGNOSTICO` + `COMPRENSION` from MCP directly — no Fase 0/1 in this graph.
+
+**ADR — read only:** At startup, the Orchestrator loads ADRs (`alcance IN (GLOBAL, PROYECTO, FEATURE)`, `estado IN (APROBADO, VIGENTE)`). Each worker filters by its `capa` before acting. If a relevant ADR already covers a decision, the worker applies it without generating a HITL question. Grafo 1 does **not** write ADRs. Sub Crítico validates that any omitted question is correctly justified by an existing ADR — not silencing a genuine gap.
 
 ### Elicitation loop
 
@@ -203,13 +208,15 @@ HITL actor: PO. Output: `SesionElicitacion`, `TandaPreguntas`, `RespuestaHumano`
 | Sub Legal | Privacy, consent, retention, audit, applicable regulations |
 | Sub PO | Coherence with product vision, priority, MVP proposal, scope: feature vs epic |
 | Sub Contexto | External dependencies, integrations, end-to-end flows, edge cases |
-| **Sub Crítico** | Completeness check after every round; blocks closure while open items exist |
+| **Sub Crítico** | Completeness check after every round; blocks closure while open items exist; validates ADR-suppressed questions are justified |
 
 ---
 
 ## Grafo 2 — Definición Técnica (Phase 2)
 
 HITL actor: LT. Two interrupt points: question loop + final GI revision before DSR. Output: GI Final (including **NFRs with numeric values**), `ComponenteTecnico`, `Tecnologia`, `ADR`.
+
+**ADR — read and write:** At startup, the Orchestrator loads ADRs (all scopes: `GLOBAL`, `PROYECTO`, `FEATURE`; `estado IN (APROBADO, VIGENTE)`). Each worker filters by its `capa` before acting and applies covered decisions without asking. Sub Arquitecto writes `FORMAL` ADRs (minimum 2 alternatives + explicit tradeoffs). All other specialized workers can write `DECISION_IMPLEMENTACION` ADRs. Sub Crítico verifies every `FORMAL` ADR has the required tradeoffs and that omitted questions are correctly justified by existing ADRs.
 
 | Sub-agent | Exclusive actionable |
 |---|---|
@@ -234,6 +241,8 @@ HITL actor: LT. Two interrupt points: question loop + final GI revision before D
 ## Grafo 3 — Generación HU (Phase 3)
 
 HITL actor: PO. Two interrupt points: plan approval + iterative HU review. Output: `PlanDesarrollo`, `HistoriaUsuario[]` in JSON **with Gherkin acceptance criteria**.
+
+**ADR — read and write:** At startup, the Orchestrator loads ADRs (all scopes, filtered by each worker's `capa`). Workers apply covered decisions without asking. Any specialized sub-agent can write `DECISION_IMPLEMENTACION` ADRs. Sub Crítico validates that any omitted question is correctly justified by an existing ADR — not silencing a genuine gap.
 
 **Key difference from Phases 1 & 2:** Sub Planificador runs first sequentially; PO approves the plan before workers generate stories.
 
@@ -263,6 +272,8 @@ Each `HistoriaUsuario` must contain `criteriosAceptacion: CriterioGherkin[]` wit
 
 HITL actor: LT. **Invocable N times per feature** (LT selects 1+ HUs per invocation). One interrupt: LT reviews Markdown PRD. Output: `PRD` in Markdown saved to MCP; covered HUs transition to `CON_PRD`.
 
+**ADR — read and write:** At startup, loads ADRs (all scopes, all layers). Workers apply covered decisions without asking. Sub Consistencia also checks PRD content against existing ADRs to detect contradictions, not just PRD-vs-PRD conflicts. Sub Redactor ensures consistent terminology aligned with active ADRs. Any specialized sub-agent can write `DECISION_IMPLEMENTACION` ADRs. Sub Crítico blocks if a PRD section contradicts an ADR without explicit justification.
+
 **LT has three feedback routes:**
 - **Approve**: PRD saved; covered HUs → `CON_PRD`.
 - **Revision puntual**: per-section comments; only owning workers re-run.
@@ -289,12 +300,13 @@ See `docs/dominio/modelo-dominio.mmd` for the full model. Key relationships:
 
 ```
 Proyecto (1) → (*) Feature
+Proyecto (0..1) → (*) ADR  [alcance PROYECTO o GLOBAL]    ← updated
 Feature → EstadoFlujoFeature (enum)
 Feature (1) → (*) SesionElicitacion → (*) TandaPreguntas → (0..1) RespuestaHumano
 Feature (1) → (*) ComponenteTecnico → (*) Tecnologia
-Feature (1) → (*) ADR
-Feature (1) → (*) NFR                           ← added
-Feature (1) → (0..1) PlanDesarrollo → (*) HistoriaUsuario → (*) CriterioGherkin   ← added
+Feature (0..1) → (*) ADR  [alcance FEATURE]               ← updated
+Feature (1) → (*) NFR
+Feature (1) → (0..1) PlanDesarrollo → (*) HistoriaUsuario → (*) CriterioGherkin
 Feature (1) ..> (*) ArtefactoMemoriaAgente  [via MCP only]
 ```
 
@@ -312,11 +324,57 @@ id, huId, escenario (EXITOSO | ERROR | REGLA_NEGOCIO), dado, cuando, entonces
 ```
 Generated by Sub QA in Grafo 3. Required: minimum 3 per HU. Stored in MCP as part of HU JSON payload.
 
+**ADR (updated) — Biblioteca de Decisiones multi-alcance**
+
+ADRs are no longer exclusive to Grafo 2. Any specialized sub-agent in Grafos 2, 3, and 4 can record decisions. All graphs (0–4) read ADRs at the start of each round to reduce HITL questions and enforce company standards.
+
+```
+id
+featureId    (nullable — null if alcance = PROYECTO or GLOBAL)
+proyectoId   (nullable — null if alcance = GLOBAL)
+titulo
+contexto
+alternativas (required if tipoADR = FORMAL; optional if DECISION_IMPLEMENTACION)
+decisionElegida
+consecuencias
+tipoADR      (FORMAL | DECISION_IMPLEMENTACION)
+alcance      (GLOBAL | PROYECTO | FEATURE)
+capa         (FRONTEND | BACKEND | BFF | MCP | INFRA | BASE_DE_DATOS | INTEGRACIONES | TRANSVERSAL)
+grafoOrigen  (GRAFO_0 .. GRAFO_4)
+subagente    (name of the sub-agent that created it)
+estado       (BORRADOR | APROBADO | VIGENTE | OBSOLETO)
+creadoEn
+```
+
+**ADR types:**
+- `FORMAL` — full ADR with minimum 2 alternatives and explicit tradeoffs. Created exclusively by Sub Arquitecto in Grafo 2. Required for DSR checklist item 2.
+- `DECISION_IMPLEMENTACION` — lighter decision captured during execution. Created by any specialized sub-agent in Grafos 2, 3, and 4. No minimum alternatives required.
+
+**ADR scope:**
+- `GLOBAL` — company-wide standard. No `featureId` or `proyectoId`. Applies to all projects.
+- `PROYECTO` — project-level decision. Has `proyectoId`, no `featureId`. Applies to all features in the project.
+- `FEATURE` — decision specific to one feature. Has both `featureId` and `proyectoId`.
+
+**ADR layer tags (`capa`)** — determines which sub-agents query each ADR:
+- `FRONTEND` → Sub UX, Sub Dev Frontend, Sub Frontend (PRD)
+- `BACKEND` → Sub Arquitecto, Sub Dev Backend, Sub Datos, Sub Integraciones, Sub Performance, Sub Riesgos
+- `BFF` → Sub Dev Frontend, Sub Integraciones, Sub Contexto
+- `MCP` → Sub Arquitecto
+- `INFRA` → Sub DevOps, Sub Performance, Sub Riesgos
+- `BASE_DE_DATOS` → Sub Datos, Sub Dev Backend, Sub Performance
+- `INTEGRACIONES` → Sub Integraciones, Sub Contexto, Sub Dev Backend
+- `TRANSVERSAL` → Sub Funcional, Sub Legal, Sub PO, Sub Seguridad, Sub QA, Sub Impacto, Sub Riesgos, Sub Deuda
+
+**ADR promotion:** The LT can promote a `FEATURE`-scoped ADR to `PROYECTO` or `GLOBAL` via `PATCH /adrs/{id}` from the portal. This converts a one-off decision into a reusable company standard.
+
+**Rule — ADR suppresses HITL:** If a relevant ADR with `estado IN (APROBADO, VIGENTE)` already covers a decision, the sub-agent must apply it without asking. It must **not** silence a genuine gap by misapplying an ADR — Sub Crítico validates this.
+
 ---
 
 ## MCP Server responsibilities
 
 Single agent memory layer. Must provide governed tools for:
+- **Tool ADR** — Read ADRs by scope (GLOBAL + PROYECTO + FEATURE) and layer tag (`capa`); write new ADRs (FORMAL or DECISION_IMPLEMENTACION); all graphs read, Grafos 2/3/4 write
 - Read GI (draft and final) — response includes `nfrs[]`
 - Write GI draft, components, ADRs, **NFRs**
 - Read/write plan de desarrollo and HU JSON — HU payload includes `criteriosAceptacion: CriterioGherkin[]`
@@ -327,11 +385,11 @@ Single agent memory layer. Must provide governed tools for:
 - ACL, auditing, and versioning on all writes
 
 **Gobierno ACL matrix** — each graph type can only write specific `tipoArtefacto` values:
-- Grafo 0: `SE_DIAG`, `SE_COMP`, `InterruptHITL` (tipos: `DIAGNOSTICO_REVISION`, `COMPRENSION_REVISION`)
-- Grafo 1: `GI_BORRADOR`, `SESION_ELICITACION`, `InterruptHITL` (tipo: `TANDA_PREGUNTAS`)
-- Grafo 2: `GI_FINAL`, `COMPONENTE_TECNICO`, `ADR`, `NFR`, `InterruptHITL`
-- Grafo 3: `PLAN_DESARROLLO`, `HISTORIA_USUARIO` (with `criteriosAceptacion`), `InterruptHITL`
-- Grafo 4: `PRD`, `InterruptHITL`
+- Grafo 0: `SE_DIAG`, `SE_COMP`, `InterruptHITL` (tipos: `DIAGNOSTICO_REVISION`, `COMPRENSION_REVISION`) — **READ ADR only**
+- Grafo 1: `GI_BORRADOR`, `SESION_ELICITACION`, `InterruptHITL` (tipo: `TANDA_PREGUNTAS`) — **READ ADR only**
+- Grafo 2: `GI_FINAL`, `COMPONENTE_TECNICO`, `ADR` (FORMAL + DECISION_IMPLEMENTACION), `NFR`, `InterruptHITL`
+- Grafo 3: `PLAN_DESARROLLO`, `HISTORIA_USUARIO` (with `criteriosAceptacion`), `ADR` (DECISION_IMPLEMENTACION only), `InterruptHITL`
+- Grafo 4: `PRD`, `ADR` (DECISION_IMPLEMENTACION only), `InterruptHITL`
 
 ---
 
@@ -430,7 +488,7 @@ Then open `http://localhost:8080`.
 | `ComponentesGrafo4` | 3 — Component | Grafo 4: Orquestador + 7 workers + Sub Consistencia + Sub Crítico + Sub Redactor |
 | `ComponentesPortal` | 3 — Component | Portal web Angular: AppModule, 6 feature modules (incl. Diagnóstico), ApiService, HitlService, AuthService |
 | `ComponentesAPI` | 3 — Component | API backend FastAPI: 4 routers (incl. Router HITL), FeatureService, GrafoDispatcher, Cola, SQLAlchemyRepository, AuthDependency |
-| `ComponentesMCP` | 3 — Component | Servidor MCP: 6 tools (incl. Tool InterruptHITL + SSE endpoint), Gobierno (ACL/audit/versioning), MCPRepository |
+| `ComponentesMCP` | 3 — Component | Servidor MCP: 7 tools (incl. Tool ADR, Tool InterruptHITL + SSE endpoint), Gobierno (ACL/audit/versioning), MCPRepository |
 
 ### C4 model — Mermaid (static reference)
 
@@ -462,6 +520,7 @@ Key rules:
 | `docs/mcp/operaciones.mmd` | All MCP tool operations grouped by tool and graph |
 
 Key rules:
+- **Tool ADR**: all graphs read at startup (GLOBAL + PROYECTO + FEATURE scopes, filtered by `capa`); Grafos 2/3/4 write; Grafos 0/1 read-only
 - **Tool GI**: Grafo 1 writes `GI_BORRADOR`; Grafo 2 writes `GI_FINAL` (payload includes `nfrs[]`); Grafos 3/4 read-only
 - **Tool Sesión Elicitación**: Grafo 0 writes `SE_DIAG` and `SE_COMP`; Grafo 1 writes elicitation rounds. Grafo 0 owns diagnosis and comprehension artefacts exclusively
 - **Tool Plan y HU**: Grafo 3 full lifecycle; HU payload includes `criteriosAceptacion: CriterioGherkin[]`; Grafo 4 reads HU batch + updates `CON_PRD`
