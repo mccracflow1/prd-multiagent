@@ -6,11 +6,21 @@
 
 ## Grafo 0 — Diagnóstico y Comprensión
 
-### Cambios incorporados (no reflejados en grafo.mmd)
+### Cambios incorporados
 
-1. **Persistencia selectiva:** El Orquestador almacena artefactos en MCP únicamente cuando la idea recibe aprobación de viabilidad. Si la idea es NO_VIABLE o el PO abandona, ningún registro se crea en la base de datos. Excepción: el artefacto `SE_VIAB` sí se escribe en MCP incluso cuando el veredicto es NO_VIABLE, para que el portal pueda mostrar el feedback y las sugerencias de mejora al PO.
-2. **Prompt de límite de contexto de features:** Se añadió una sección "DOMINIO DE NEGOCIO Y ALCANCE" al prompt del Orquestador para restringir qué tipo de solicitudes procesa (solo desarrollo de software en contexto Telefónica). Incluye 6 tipos de desarrollo válidos, respuesta estándar para solicitudes fuera de alcance, y regla estricta: cuando la solicitud es fuera de alcance no se llama ningún Tool MCP ni se genera ningún artefacto.
-3. **PENDIENTE — Caché semántico:** Validar si el Orquestador del Grafo 0 requiere implementar caché semántico, dado el volumen de contexto acumulado entre la evaluación de viabilidad, el diagnóstico y las correcciones iterativas del PO.
+1. **Dos fases — feature ya en BD:** El Grafo 0 opera con la feature ya registrada en la base de datos (`estadoFlujo=DIAGNOSTICANDO`). El registro lo crea el API cuando el PO completa el formulario S1. El grafo ejecuta dos fases secuenciales: **Fase 0 — Diagnóstico** y **Fase 1 — Comprensión**. La evaluación de viabilidad quedó eliminada del grafo.
+2. **thread_id único:** Se usa `featureId` desde el inicio del grafo — no existe el concepto de `evalId`. Simplifica el canal HITL a un único identificador en todo el flujo.
+3. **ACL reducida:** Los tipos de artefacto permitidos para Grafo 0 son `SE_DIAG`, `SE_COMP` e `InterruptHITL` (`DIAGNOSTICO_REVISION`, `COMPRENSION_REVISION`, `CONTENIDO_INVALIDO`). Se eliminó `SE_VIAB` y `VIABILIDAD_REVISION`.
+4. **Dominio de negocio como contexto:** La sección DOMINIO DE NEGOCIO Y ALCANCE se mantiene en el prompt como referencia informacional para enriquecer el análisis — ya no actúa como filtro de rechazo.
+5. **Pre-validación de contenido (Opción B):** Se incorporó una etapa de pre-validación antes de la Fase 0. El Orquestador evalúa si `tituloIdea` + `descripcionIdea` constituyen una idea de software analizable. Si no lo son, emite un `InterruptHITL { tipo: CONTENIDO_INVALIDO }` y espera que el PO reformule — sin generar ningún artefacto de diagnóstico. La feature permanece en BD con `estadoFlujo=DIAGNOSTICANDO`; si el PO abandona, el grafo termina sin escribir nada.
+
+### PENDIENTE — Caché semántico
+
+Validar si el Orquestador del Grafo 0 requiere implementar caché semántico, dado el volumen de contexto acumulado entre el diagnóstico y las correcciones iterativas del PO.
+
+### A TENER EN CUENTA — Consistencia de nombres de artefactos MCP
+
+En todos los diagramas y documentos del Grafo 0 (y del resto de grafos), los tipos de artefacto deben usar siempre los identificadores oficiales del Gobierno MCP (`SE_DIAG`, `SE_COMP`, `GI_BORRADOR`, `GI_FINAL`, etc.), nunca nombres genéricos del dominio (`DIAGNOSTICO`, `COMPRENSION`, `GI`). Los nombres genéricos no son reconocidos por el ACL y causarían rechazo en tiempo de ejecución. Revisar este criterio al documentar cada nuevo grafo.
 
 ---
 
