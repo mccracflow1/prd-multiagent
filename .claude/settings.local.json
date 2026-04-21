@@ -1,7 +1,0 @@
-{
-  "permissions": {
-    "allow": [
-      "Bash(find C:UsershfrodrigueacDesktopbotsquad-studio -not -path ./.git/* -type f)"
-    ]
-  }
-}
