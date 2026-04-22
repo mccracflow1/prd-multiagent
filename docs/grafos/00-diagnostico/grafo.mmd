@@ -2,7 +2,7 @@
 %% Precede al Grafo 1 (Elicitacion). Estado: DIAGNOSTICANDO.
 %% Actor unico: Orquestador — no hay workers paralelos en esta fase.
 %% HITL: PO. Dos puntos de interrupcion: confirmacion de diagnostico + aprobacion de comprension.
-%% Salida: ArtefactoMemoriaAgente { DIAGNOSTICO } + ArtefactoMemoriaAgente { COMPRENSION }
+%% Salida: ArtefactoMemoriaAgente { SE_DIAG } + ArtefactoMemoriaAgente { SE_COMP }
 %% Cuando PO aprueba comprension, el grafo senaliza HTTP POST /internal/features/{fid}/estado con estado ELICITANDO.
 %% Lanzamiento: FastAPI BackgroundTasks. Reanudacion tras HITL: LangGraph ainvoke(Command(resume=...)).
 %% 
@@ -49,7 +49,7 @@ flowchart TB
       HTTP_ELIC["Grafo senaliza API:\nHTTP POST /internal/features/{fid}/estado\nHeader: X-Service-Token\nBody: { estado: ELICITANDO }"]
     end
 
-    FIN(["Grafo 0 completo\nControl cede a Grafo 1 — Elicitacion\nContexto { DIAGNOSTICO + COMPRENSION } disponible en MCP"])
+    FIN(["Grafo 0 completo\nControl cede a Grafo 1 — Elicitacion\nContexto { SE_DIAG + SE_COMP } disponible en MCP"])
 
   LEE --> ANALIZA
   ANALIZA --> PERSIST_D --> INT_DIAG --> TIENE_CORR
