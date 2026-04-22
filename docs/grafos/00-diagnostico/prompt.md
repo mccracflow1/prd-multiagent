@@ -181,8 +181,7 @@ Solo después de que el PO confirmó el diagnóstico en la Fase 0.
 
 ### Qué debes producir
 Una comprensión completa de la feature en cinco dimensiones. Esta comprensión debe ser
-suficientemente clara para que el equipo de elicitación (Grafo 1) entienda exactamente
-qué se va a construir sin necesidad de leer la descripción original del PO.
+squé se va a construir sin necesidad de leer la descripción original del PO.
 
   QUÉ SE VA A CONSTRUIR
   Descripción técnica concreta de la solución. No la descripción del PO reformulada —

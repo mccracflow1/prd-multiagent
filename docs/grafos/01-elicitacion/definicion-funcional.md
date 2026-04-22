@@ -52,7 +52,7 @@ Grafo 1 — Loop de Elicitación
 | **Pantallas del portal** | S3 · ELICITANDO (Frame `O81eT`) — S4 · ELICITACION_COMPLETADA (Frame `1yvU1`) |
 | **Agentes activos** | Orquestador + workers activados + Sub Crítico |
 | **Workers disponibles** | 8 (Sub Funcional, Sub UX, Sub Datos, Sub Impacto, Sub Legal, Sub PO, Sub Contexto, Sub LT) |
-| **Workers activados** | Subconjunto determinado por el Orquestador según alcance de la feature (mínimo 3: Sub Funcional, Sub LT y Sub PO siempre activos) |
+| **Workers activados** | Subconjunto determinado por el Orquestador según su evaluación del alcance de la feature — no hay un mínimo fijo |
 | **`thread_id`** | `= featureId` — la feature ya existe en BD desde el Grafo 0 |
 | **Lanzamiento** | `FastAPI BackgroundTasks` → `add_task(lanzar_grafo_1, thread_id=featureId)` |
 | **Reanudación tras HITL** | `LangGraph ainvoke(Command(resume=...))` con `config={thread_id: featureId}` |
@@ -84,16 +84,17 @@ Coordinador del loop de elicitación. No genera contenido propio — su rol es g
 
 Antes de la primera ronda el Orquestador analiza `SE_DIAG` y `SE_COMP` y produce un **plan de activación** que indica, para cada worker, si está `ACTIVO` o `EXCLUIDO` junto con la justificación. Este plan se persiste en MCP como parte del `CONTEXTO_SESION` para trazabilidad.
 
-**Sub Funcional**, **Sub LT** y **Sub PO** son siempre activos — toda feature tiene comportamiento funcional, requiere validación de viabilidad técnica preliminar y delimitación de MVP.
-
-Los restantes 5 workers se activan según las condiciones de la tabla:
+El Orquestador evalúa los 8 workers con el mismo criterio — ninguno se activa automáticamente. La decisión depende exclusivamente de lo que el Orquestador detecta en `SE_DIAG` y `SE_COMP` para esta feature concreta.
 
 | Worker | Condición de activación |
 |---|---|
+| **Sub Funcional** | La feature tiene comportamiento funcional que especificar: reglas de negocio, casos de uso o criterios de aceptación |
 | **Sub UX** | La feature tiene pantallas, flujos de usuario o interacciones visibles |
 | **Sub Datos** | La feature crea, modifica o elimina entidades de datos; implica persistencia o lectura de datos no trivial |
 | **Sub Impacto** | La feature afecta funcionalidad existente, módulos ya desplegados o flujos de otros usuarios |
 | **Sub Legal** | La feature involucra datos personales (PII), datos financieros, consentimiento, retención o cualquier obligación regulatoria |
+| **Sub PO** | La feature requiere delimitación de alcance MVP o validación de coherencia con el roadmap del producto |
+| **Sub LT** | La feature tiene implicaciones técnicas en el stack o componentes existentes que condicionan el alcance funcional |
 | **Sub Contexto** | La feature tiene dependencias externas (APIs de terceros, eventos, colas) o flujos que traspasan el límite del sistema |
 
 > **Ejemplo:** una feature de ajuste visual de colores de marca activa Sub Funcional (reglas de visualización), Sub UX (estados UI, accesibilidad), Sub LT (restricciones técnicas y componentes implicados) y Sub PO (alcance MVP). Sub Datos, Sub Impacto, Sub Legal y Sub Contexto quedan `EXCLUIDO` con justificación explícita en el plan de activación.
@@ -112,18 +113,20 @@ Solo los workers con estado `ACTIVO` en el plan de activación corren en cada ro
 
 #### Sub Funcional
 
-**Activación:** siempre activo.
+**Activación:** la feature tiene comportamiento funcional que especificar.
 
 Perspectiva: reglas de negocio y comportamiento funcional.
 
 **Acciones exclusivas:**
 - Identificar y clasificar reglas de negocio no explícitas: restricción (invariable), derivación (cálculo), proceso (ejecución condicional) y disparador (evento → acción)
-- Definir casos de uso principales y alternativos, identificando stakeholders funcionales afectados más allá del actor principal y condiciones de borde (valor 0, máximo, nulo, duplicado)
+- Definir casos de uso principales y alternativos; identificar las 4 categorías IREB de stakeholders: **directos** (usan el sistema activamente), **indirectos** (reciben outputs sin usar el sistema directamente), **negativos** (pueden verse perjudicados o tienen intereses contrarios) y **meta-nivel** (auditores, reguladores, QA — no usan la feature pero generan restricciones); e identificar condiciones de borde (valor 0, máximo, nulo, duplicado)
 - Formular criterios de aceptación funcionales preliminares con trazabilidad de origen (a qué regla o caso de uso responde) y clasificación MoSCoW (Must / Should / Could / Won't)
 - Detectar y clasificar ambigüedades funcionales: terminológicas (término con doble sentido), de referencia (no queda claro a qué se refiere) y de alcance (no queda claro si algo está dentro o fuera)
 - Detectar conflictos internos entre requisitos recién elicitados y revisar coherencia con features existentes del dominio
 - Identificar dependencias entre requisitos: cuáles condicionan a otros (PRECONDICION, INCLUYE, EXCLUYE, EXTIENDE) y qué debe resolverse primero
 - Identificar requisitos de transición: qué debe ocurrir con datos o procesos existentes durante el período de cambio si la feature reemplaza o modifica funcionalidad actual
+- Evaluar cada requisito formulado contra las **7 dimensiones de calidad IREB**: sin ambigüedad, completo (incluye excepciones y casos borde), consistente (no contradice otros requisitos), trazable (origen identificable en stakeholder, regla u objetivo), verificable (testeable objetivamente), necesario (no gold-plating) y factible (realizable en el contexto conocido) — todo requisito que falle alguna dimensión se declara ítem abierto, no requisito cerrado
+- Detectar **requirements smells IREB**: términos vagos sin valor medible ("rápido", "fácil", "robusto", "flexible", "seguro"), requisito compuesto (múltiples comportamientos independientes en un enunciado), suposición implícita no declarada, requisito negativo sin alternativa positiva y calificadores que lo hacen opcional ("normalmente", "generalmente", "si es posible", "en la mayoría de los casos")
 
 #### Sub UX
 
@@ -179,7 +182,7 @@ Perspectiva: cumplimiento normativo y regulatorio.
 
 #### Sub PO
 
-**Activación:** siempre activo.
+**Activación:** la feature requiere delimitación de alcance MVP o validación de coherencia con el roadmap.
 
 Perspectiva: alineación con la visión de producto.
 
@@ -192,7 +195,7 @@ Perspectiva: alineación con la visión de producto.
 
 #### Sub LT
 
-**Activación:** siempre activo.
+**Activación:** la feature tiene implicaciones técnicas en el stack o componentes existentes que condicionan el alcance funcional.
 
 Perspectiva: viabilidad técnica preliminar.
 
@@ -234,14 +237,14 @@ Actor de control de calidad del loop. **No genera contenido elicitado** — su �
 
 | # | Criterio | Propietario | Estado si excluido |
 |---|---|---|---|
-| 1 | Reglas de negocio principales definidas sin ambigüedades | Sub Funcional | — (siempre activo) |
-| 2 | Casos de uso y criterios de aceptación preliminares cubiertos | Sub Funcional | — (siempre activo) |
+| 1 | Reglas de negocio principales definidas sin ambigüedades | Sub Funcional | `N/A` |
+| 2 | Casos de uso y criterios de aceptación preliminares cubiertos | Sub Funcional | `N/A` |
 | 3 | Flujos de pantalla y todos los estados de UI mapeados | Sub UX | `N/A` |
 | 4 | Entidades de datos, ownership y ciclo de vida definidos | Sub Datos | `N/A` |
 | 5 | Superficie de regresión e impacto en features existentes evaluada | Sub Impacto | `N/A` |
 | 6 | Requisitos legales y de privacidad identificados (o explícitamente descartados) | Sub Legal | `N/A` |
-| 7 | Alcance MVP delimitado y coherencia con producto confirmada | Sub PO | — (siempre activo) |
-| 8 | Viabilidad técnica preliminar confirmada: restricciones, riesgos técnicos y dependencias internas identificados o descartados | Sub LT | — (siempre activo) |
+| 7 | Alcance MVP delimitado y coherencia con producto confirmada | Sub PO | `N/A` |
+| 8 | Viabilidad técnica preliminar confirmada: restricciones, riesgos técnicos y dependencias internas identificados o descartados | Sub LT | `N/A` |
 | 9 | Dependencias externas y flujos extremo a extremo mapeados | Sub Contexto | `N/A` |
 | 10 | Sin preguntas sin respuesta del PO de rondas anteriores | — | — |
 
@@ -377,7 +380,12 @@ El GI Borrador es el artefacto central producido por el Grafo 1. Consolida todo 
   "version": "BORRADOR",
   "descripcionFuncional": "string — qué se construye, para quién, por qué",
   "reglasNegocio": [
-    { "id": "string", "descripcion": "string", "condicion": "string" }
+    {
+      "id": "string",
+      "descripcion": "string",
+      "condicion": "string",
+      "tipo": "RESTRICCION | DERIVACION | PROCESO | DISPARADOR"
+    }
   ],
   "casosDeUso": [
     {
@@ -385,19 +393,48 @@ El GI Borrador es el artefacto central producido por el Grafo 1. Consolida todo 
       "titulo": "string",
       "actor": "string",
       "flujoNormal": "string",
-      "flujoAlternativo": "string (nullable)",
-      "precondiciones": "string (nullable)",
-      "postcondiciones": "string (nullable)"
+      "flujoAlternativo": "string | null",
+      "precondiciones": "string | null",
+      "postcondiciones": "string | null",
+      "condicionesBorde": ["string — caso de borde relevante"]
     }
   ],
   "criteriosAceptacionPreliminares": [
-    { "id": "string", "descripcion": "string" }
+    {
+      "id": "string",
+      "descripcion": "string",
+      "origenId": "string — id de la regla o caso de uso que lo origina",
+      "moscow": "MUST | SHOULD | COULD | WONT"
+    }
+  ],
+  "stakeholdersIREB": [
+    {
+      "nombre": "string — rol o nombre del stakeholder",
+      "categoria": "DIRECTO | INDIRECTO | NEGATIVO | META_NIVEL",
+      "requisitoORestriccion": "string — qué genera su presencia en la feature"
+    }
+  ],
+  "calidadRequisitos": [
+    {
+      "requisitoId": "string",
+      "dimensionFallida": "SIN_AMBIGUEDAD | COMPLETO | CONSISTENTE | TRAZABLE | VERIFICABLE | NECESARIO | FACTIBLE",
+      "descripcionProblema": "string",
+      "accionRequerida": "string"
+    }
+  ],
+  "requirementsSmells": [
+    {
+      "tipo": "TERMINO_VAGO | REQUISITO_COMPUESTO | SUPOSICION_IMPLICITA | NEGATIVO_SIN_ALTERNATIVA | CALIFICADOR_OPCIONAL",
+      "texto": "string — fragmento del requisito afectado",
+      "descripcion": "string — por qué es un smell",
+      "sugerencia": "string — cómo reformularlo o qué preguntar al PO"
+    }
   ],
   "flujosUX": [
     {
       "pantalla": "string",
       "estadosUI": ["CARGA", "VACIO", "ERROR", "EXITOSO"],
-      "accesibilidad": "string (nullable)"
+      "accesibilidad": "string | null"
     }
   ],
   "entidadesDatos": [
@@ -593,4 +630,4 @@ Persiste plan en MCP (CONTEXTO_SESION)
 |---|---|
 | [`grafo.mmd`](grafo.mmd) | Diagrama flowchart completo con MCP, API, portal y loop de elicitación |
 | [`actividad.mmd`](actividad.mmd) | Diagrama de actividad con decisiones y bucles del loop |
-| [`secuencia-hitl.mmd`](secuencia-hitl.mmd) | Secuencia detallada de mensajes entre todos los participantes (7 workers + Sub Crítico) |
+| [`secuencia-hitl.mmd`](secuencia-hitl.mmd) | Secuencia detallada de mensajes entre todos los participantes (8 workers + Sub Crítico) |

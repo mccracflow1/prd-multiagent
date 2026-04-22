@@ -1,6 +1,6 @@
-%% Secuencia HITL: Grafo 1 — Elicitacion funcional (7 workers + Sub Critico)
+%% Secuencia HITL: Grafo 1 — Elicitacion funcional (8 workers + Sub Critico)
 %% IMPORTANTE: Este es Grafo 1 (elicitacion). Fase 0/1 (diagnostico + comprension) son del Grafo 0.
-%% Precondicion: Grafo 0 ya completo - feature en estado ELICITANDO - DIAGNOSTICO + COMPRENSION disponibles en MCP.
+%% Precondicion: Grafo 0 ya completo - feature en estado ELICITANDO - SE_DIAG + SE_COMP disponibles en MCP.
 %% Workers corren en paralelo - Sub Critico evalua completitud y decide si continuar o cerrar.
 %% Canal HITL: grafo escribe InterruptHITL via MCP - SSE relayed por API - PO responde via API - API reanuda grafo via ainvoke.
 %% Lanzamiento: FastAPI BackgroundTasks. Reanudacion: LangGraph ainvoke Command resume.
@@ -11,23 +11,27 @@ sequenceDiagram
   participant API as API backend
   participant BG as FastAPI BackgroundTasks
   participant ORQ as Orquestador Elicitacion
-  participant WK as Workers IA (x7 paralelo)
+  participant WK as Workers IA (x8 paralelo)
   participant CRIT as Sub Critico
   participant MCP as MCP
   participant PG as PostgreSQL
 
-  Note over WK: Funcional · UX · Datos · Impacto · Legal · PO · Contexto
-  Note over UI,PG: Precondicion: Grafo 0 completo - feature en ELICITANDO - DIAGNOSTICO y COMPRENSION en MCP
+  Note over WK: Funcional · UX · Datos · Impacto · Legal · PO · LT · Contexto
+  Note over UI,PG: Precondicion: Grafo 0 completo - feature en ELICITANDO - SE_DIAG y SE_COMP en MCP
 
   API->>BG: add_task lanzar_grafo_1 con thread_id
   BG->>ORQ: ainvoke Grafo 1 con thread_id
 
   Note over ORQ,MCP: Loop de elicitacion - Grafo 1 lee contexto y arranca
 
-  ORQ->>MCP: Tool TOOL_CONTEXTO - leer DIAGNOSTICO y COMPRENSION del Grafo 0
+  ORQ->>MCP: Tool TOOL_CONTEXTO - leer SE_DIAG y SE_COMP del Grafo 0
   MCP->>PG: SELECT gobernado
-  PG-->>MCP: DIAGNOSTICO + COMPRENSION
+  PG-->>MCP: SE_DIAG + SE_COMP
   MCP-->>ORQ: Contexto base establecido
+
+  ORQ->>ORQ: Evaluar alcance - producir plan de activacion (ACTIVO / EXCLUIDO por worker)
+  ORQ->>MCP: Tool TOOL_CONTEXTO - UPSERT CONTEXTO_SESION con plan de activacion
+  MCP->>PG: UPSERT gobernado
 
   ORQ->>MCP: Tool ADR — leer ADRs GLOBAL + PROYECTO + FEATURE\n(solo lectura — Grafo 1 no escribe ADRs)\nCada worker filtrara por capa antes de actuar en cada ronda
   MCP->>PG: SELECT ADR gobernado
@@ -36,7 +40,7 @@ sequenceDiagram
 
   loop Rondas de elicitacion hasta completitud
 
-    ORQ->>WK: Despacha 7 workers en paralelo con contexto acumulado + ADRs
+    ORQ->>WK: Despacha 7 workers en paralelo con contexto acumulado
     WK->>MCP: Tool TOOL_CONTEXTO - leer contexto acumulado
     MCP-->>WK: Contexto de todas las rondas previas
     WK->>WK: Filtra ADRs por capa relevante\nSi ADR vigente cubre decision → aplica sin preguntar\nSolo items sin ADR generan preguntas HITL
@@ -77,15 +81,44 @@ sequenceDiagram
       CRIT->>ORQ: Sub Critico propone cierre - no hay items abiertos
       ORQ->>MCP: Tool TOOL_GI - consolidar GI borrador con contexto acumulado
       MCP->>PG: INSERT ArtefactoMemoriaAgente tipo GI_BORRADOR gobernado
-      ORQ-->>API: Grafo 1 completo - GI borrador listo
 
-      Note over UI,PG: PO confirma cierre de elicitacion en pantalla S4
+      ORQ->>MCP: Tool TOOL_INTERRUPT - escribir InterruptHITL tipo TANDA_PREGUNTAS estado ESPERANDO_RESPUESTA con GI Borrador completo
+      MCP->>PG: INSERT InterruptHITL gobernado
+      MCP->>API: SSE evento a endpoint mcp sse interrupts
+      API->>UI: SSE relay a endpoint features hitl stream
+      UI->>PO: Muestra GI Borrador en pantalla S4 para confirmacion de cierre
 
-      PO->>UI: Confirma cierre de elicitacion
-      UI->>API: PATCH features estado ELICITACION_COMPLETADA con giArtefactoId
-      API->>PG: UPDATE feature estadoFlujo ELICITACION_COMPLETADA
-      API->>PG: UPDATE sesionelicitacion estadoSesion CERRADA
-      API->>PG: UPDATE feature estadoFlujo GI_BORRADOR auto-avance con giArtefactoId
+      loop Revision del GI Borrador hasta confirmacion del PO
+
+        alt PO solicita ajustes al GI Borrador
+
+          PO->>UI: Solicita ajustes con indicaciones
+          UI->>API: POST features hitl responder con indicaciones de ajuste
+          API->>MCP: Tool TOOL_INTERRUPT - marcar InterruptHITL RESPONDIDO
+          MCP->>PG: UPDATE InterruptHITL estado RESPONDIDO
+          API->>BG: add_task reanudar_grafo_1 con thread_id
+          BG->>ORQ: ainvoke Command resume con indicaciones de ajuste
+          ORQ->>MCP: Tool TOOL_GI - re-persistir GI borrador con ajustes incorporados version nueva
+          MCP->>PG: INSERT ArtefactoMemoriaAgente nueva version gobernado
+          ORQ->>MCP: Tool TOOL_INTERRUPT - escribir nuevo InterruptHITL con GI Borrador actualizado
+          MCP->>PG: INSERT InterruptHITL gobernado
+          MCP->>API: SSE evento nuevo interrupt
+          API->>UI: SSE relay
+          UI->>PO: Muestra GI Borrador actualizado en pantalla S4
+
+        else PO confirma cierre de elicitacion
+
+          PO->>UI: Confirma cierre de elicitacion
+          UI->>API: PATCH features estado ELICITACION_COMPLETADA con giArtefactoId
+          API->>MCP: Tool TOOL_INTERRUPT - marcar InterruptHITL PROCESADO
+          MCP->>PG: UPDATE InterruptHITL estado PROCESADO
+          API->>PG: UPDATE feature estadoFlujo ELICITACION_COMPLETADA
+          API->>PG: UPDATE sesionelicitacion estadoSesion CERRADA
+          API->>PG: UPDATE feature estadoFlujo GI_BORRADOR auto-avance con giArtefactoId
+
+        end
+
+      end
 
       Note over ORQ,MCP: Grafo 1 completo - GI borrador disponible en MCP para Grafo 2
 

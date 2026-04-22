@@ -59,7 +59,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     except Exception as exc:
         logger.warning("grafo_0_diagnostico.checkpointer.fallo", error=str(exc))
         # Arranca sin checkpointer — útil en tests con InMemorySaver inyectado
-        logger.info("grafo_0_diagnostico.listo_sin_checkpointer")
+        logger.cd("grafo_0_diagnostico.listo_sin_checkpointer")
         yield
         logger.info("grafo_0_diagnostico.deteniendo")
 

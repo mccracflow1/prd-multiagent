@@ -1,17 +1,19 @@
 flowchart TD
 %% Diagrama de actividad: Grafo 1 — Elicitacion funcional
 %% Entrada: feature en estado ELICITANDO; DIAGNOSTICO y COMPRENSION ya disponibles en MCP (producidos por Grafo 0).
-%% El loop arranca directamente con los 7 workers — Fase 0/1 (diagnostico y comprension) pertenecen al Grafo 0.
-  START([Feature en estado ELICITANDO\nGrafo 0 ya completo\nDIAGNOSTICO + COMPRENSION en MCP])
+%% El loop arranca directamente con los 8 workers — Fase 0/1 (diagnostico y comprension) pertenecen al Grafo 0.
+  START([Feature en estado ELICITANDO\nGrafo 0 ya completo\nSE_DIAG + SE_COMP en MCP])
   TRIGGER[API lanza Grafo 1 via BackgroundTasks\ncon thread_id=featureId]
 
-  LEE_CTX[Orquestador lee contexto via MCP:\nDIAGNOSTICO + COMPRENSION del Grafo 0\ny sesiones previas si las hay]
+  LEE_CTX[Orquestador lee contexto via MCP:\nSE_DIAG + SE_COMP del Grafo 0\ny sesiones previas si las hay]
+
+  PLAN["Evaluar alcance de la feature\nProducir plan de activacion: ACTIVO vs. EXCLUIDO por worker\nJustificacion explicita por cada worker excluido\nPersistir plan via MCP Tool Contexto (UPSERT CONTEXTO_SESION)"]
 
   LEE_ADR["Orquestador carga ADRs via MCP Tool ADR\nAlcance: GLOBAL + PROYECTO + FEATURE — solo lectura\nCada worker filtra por capa antes de actuar en cada ronda\nADR vigente cubre decision: worker aplica sin generar pregunta HITL\nSub Critico verifica que omisiones por ADR esten justificadas"]
 
-  DELEGAR["Orquestador despacha 7 workers en paralelo\nFuncional · UX · Datos · Impacto\nLegal · PO · Contexto\nCada worker lee contexto acumulado y filtra ADRs por capa via MCP"]
+  DELEGAR["Orquestador despacha workers ACTIVOS en paralelo\n(segun plan de activacion; hasta 8)\nCada worker lee contexto acumulado y filtra ADRs por capa via MCP"]
   APORTES[Cada worker genera aportes desde su perspectiva]
-  SINTESIS[Orquestador consolida los 7 aportes]
+  SINTESIS[Orquestador consolida los aportes de la ronda]
 
   EVALUA["Sub Critico evalua completitud\nsobre el contexto acumulado total\n(no solo la ultima ronda)"]
   HAY_BRECHAS{Items abiertos?}
@@ -24,12 +26,17 @@ flowchart TD
 
   GI_DRAFT["Orquestador consolida GI borrador\nPersistir via MCP Tool GI con tipoArtefacto GI_BORRADOR"]
   LISTO[Sub Critico confirma completitud total\nOrquestador notifica elicitacion lista]
+  INTERRUPT_GI[["interrupt PO — revision GI Borrador\nOrquestador escribe InterruptHITL tipo TANDA_PREGUNTAS\nMCP emite SSE — Portal S4 muestra GI Borrador al PO"]]
+  PO_GI_DEC{PO confirma o ajusta?}
+  AJUSTA["Orquestador incorpora ajustes del PO\nRe-persiste GI Borrador actualizado\nvia MCP Tool GI (version nueva)"]
   CONFIRM[PO confirma cierre en portal S4\nELICITACION_COMPLETADA]
   PATCH[Portal PATCH ELICITACION_COMPLETADA + giArtefactoId via API]
   GI_ESTADO[["Estado: GI_BORRADOR\n(auto-avance tras confirmar giArtefactoId)"]]
   FIN([Feature en estado GI_BORRADOR\nGI borrador persistido en MCP])
 
-  START --> TRIGGER --> LEE_CTX --> LEE_ADR --> DELEGAR
+  START --> TRIGGER --> LEE_CTX --> DELEGAR
   DELEGAR --> APORTES --> SINTESIS --> EVALUA --> HAY_BRECHAS
   HAY_BRECHAS -->|si| PREGUNTAS --> PERSIST_PREG --> INTERRUPT --> RESPONDE --> PERSIST_RESP --> DELEGAR
-  HAY_BRECHAS -->|no| LISTO --> GI_DRAFT --> CONFIRM --> PATCH --> GI_ESTADO --> FIN
+  HAY_BRECHAS -->|no| LISTO --> GI_DRAFT --> INTERRUPT_GI --> PO_GI_DEC
+  PO_GI_DEC -->|solicita ajustes| AJUSTA --> INTERRUPT_GI
+  PO_GI_DEC -->|confirma cierre| CONFIRM --> PATCH --> GI_ESTADO --> FIN
