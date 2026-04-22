@@ -1,5 +1,5 @@
-%% Grafo 1: Elicitacion funcional — 7 workers + Sub Critico
-%% Entrada: feature en estado ELICITANDO (Grafo 0 ya completo; DIAGNOSTICO + COMPRENSION en MCP).
+%% Grafo 1: Elicitacion funcional — 8 workers + Sub Critico
+%% Entrada: feature en estado ELICITANDO (Grafo 0 ya completo; SE_DIAG + SE_COMP en MCP).
 %% El grafo arranca directamente en el loop de elicitacion; NO incluye Fase 0 ni Fase 1 (esas son del Grafo 0).
 %% Workers corren en paralelo cada ronda; cada uno lee el contexto acumulado via MCP.
 %% Sub Critico evalua completitud tras cada ronda y bloquea cierre mientras haya items abiertos.
@@ -8,7 +8,7 @@
 flowchart TB
 
   subgraph DISPARO["Disparo"]
-    ELIC["Feature en estado ELICITANDO<br/>Grafo 0 ya completo<br/>DIAGNOSTICO + COMPRENSION disponibles en MCP"]
+    ELIC["Feature en estado ELICITANDO<br/>Grafo 0 ya completo<br/>SE_DIAG + SE_COMP disponibles en MCP"]
     CAMBIO["API lanza Grafo 1 via BackgroundTasks<br/>con thread_id = featureId<br/>Lee contexto desde MCP"]
     ELIC --> CAMBIO
   end
@@ -22,9 +22,11 @@ flowchart TB
   subgraph GRAFO["LangGraph — Grafo 1 Elicitacion"]
     direction TB
 
-    LEE["Leer contexto inicial via MCP:<br/>— payload del evento<br/>— Tool Contexto: lee DIAGNOSTICO y COMPRENSION<br/>— Tool Sesion: lee sesiones previas si hay reanudacion<br/>Contexto base establecido para el loop"]
+    LEE["Leer contexto inicial via MCP:<br/>— payload del evento<br/>— Tool Contexto: lee SE_DIAG y SE_COMP<br/>— Tool Sesion: lee sesiones previas si hay reanudacion<br/>Contexto base establecido para el loop"]
 
-    ORQ["Orquestador de rondas<br/>Despacha workers con contexto acumulado<br/>de todas las rondas anteriores<br/>gestiona interrupt y reanuda tras respuesta PO"]
+    PLAN["Evaluar alcance de la feature<br/>Producir plan de activacion: ACTIVO vs. EXCLUIDO<br/>Justificacion explicita por worker excluido<br/>Tool Contexto: UPSERT CONTEXTO_SESION"]
+
+    ORQ["Orquestador de rondas<br/>Despacha workers ACTIVOS con contexto acumulado<br/>de todas las rondas anteriores<br/>gestiona interrupt y reanuda tras respuesta PO"]
 
     subgraph WORKERS["Workers IA — ejecucion paralela"]
       direction LR
@@ -34,10 +36,11 @@ flowchart TB
       W_IMP["Sub Impacto<br/>Features y modulos afectados<br/>Usuarios impactados<br/>Superficie de regresion funcional"]
       W_LEG["Sub Legal<br/>Privacidad y consentimiento<br/>Retencion y auditoria<br/>Regulaciones aplicables al dominio"]
       W_PO["Sub PO<br/>Coherencia con vision de producto<br/>Prioridad y propuesta de MVP<br/>Alcance: feature vs epico vs tarea"]
+      W_LT["Sub LT<br/>Restricciones tecnicas del stack<br/>Componentes del sistema implicados<br/>Riesgos tecnicos tempranos"]
       W_CTX["Sub Contexto<br/>Dependencias externas e integraciones<br/>Flujos extremo a extremo<br/>Casos borde y flujos excepcionales"]
     end
 
-    SYN["Sintesis de ronda<br/>Consolida aportes de los 7 workers"]
+    SYN["Sintesis de ronda<br/>Consolida aportes de los workers ACTIVOS en esta ronda"]
 
     CRIT["Sub Critico<br/>Revisa contexto acumulado TOTAL<br/>Produce lista: cerrados / abiertos<br/>Escala items sin progreso en N rondas<br/>Bloquea cierre mientras haya items abiertos"]
 
@@ -51,9 +54,9 @@ flowchart TB
 
     FIN([GI borrador lista para confirmacion del PO])
 
-    LEE --> ORQ
-    ORQ --> W_FUN & W_UX & W_DAT & W_IMP & W_LEG & W_PO & W_CTX
-    W_FUN & W_UX & W_DAT & W_IMP & W_LEG & W_PO & W_CTX --> SYN
+    LEE --> PLAN --> ORQ
+    ORQ --> W_FUN & W_UX & W_DAT & W_IMP & W_LEG & W_PO & W_LT & W_CTX
+    W_FUN & W_UX & W_DAT & W_IMP & W_LEG & W_PO & W_LT & W_CTX --> SYN
     SYN --> CRIT
     CRIT -->|items abiertos| PREG --> INT
     INT -->|PO responde tanda| PERSIST --> ORQ
@@ -61,7 +64,7 @@ flowchart TB
   end
 
   subgraph MCP_S["MCP — unica memoria"]
-    TC["Tool Contexto<br/>leer DIAGNOSTICO y COMPRENSION del Grafo 0<br/>persistir contexto acumulado de la sesion"]
+    TC["Tool Contexto<br/>leer SE_DIAG y SE_COMP del Grafo 0<br/>persistir contexto acumulado de la sesion"]
     TGI["Tool GI<br/>escribir y actualizar GI borrador"]
     TSE["Tool Sesion<br/>escribir TandaPreguntas y RespuestaHumano"]
     TINT["Tool InterruptHITL<br/>escribir y leer interrupts HITL<br/>marcar respondido"]
