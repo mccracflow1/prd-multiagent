@@ -65,20 +65,22 @@ Implementar el Grafo 0 (Diagnóstico y Comprensión) como servicio FastAPI indep
 | **Art. III — Validación Estricta** | `validar_contenido` usa clasificador determinista (regex + LLM fallback) ✓ El routing de la arista condicional NO delega al LLM ✓ Pydantic v2 en todos los schemas de request ✓ | **PASS** |
 | **Art. IV — Economía de Contexto** | ADRs leídos una vez al inicio (`leer_adrs`) y cacheados en state ✓ MCP formatea en TOON (responsabilidad del MCP Server) ✓ System prompt < 2000 tokens (prompt.md existente auditado) ✓ | **PASS** |
 | **Art. V — Desacoplamiento** | Grafo 0 es un `StateGraph` independiente ✓ Sin `Send` API (no hay workers paralelos — intencional) ✓ Sin invocación directa a Grafo 1 ✓ | **PASS** |
-| **Art. VI — Observabilidad** | `astream_events(version="v2")` para streaming ✓ Eventos WS siguen taxonomía definida ✓ Reconexión WS con push de interrupt activo ✓ | **PASS** |
+| **Art. VI — Observabilidad** | `astream_events(version="v2")` para streaming ✓ Eventos WS siguen taxonomía definida en `contracts/websocket-protocol.md` ✓ Reconexión WS con push de interrupt activo ✓ La taxonomía SSE de Art. VI no aplica: cubierto en DEV-G0-01 ✓ Métrica `ws.conexiones_activas` en lugar de `sse.conexiones_activas`: cubierto en DEV-G0-01 ✓ | **PASS (con DEV-G0-01)** |
 | **Art. VII — Lenguaje Ubicuo** | Nodos en español (`leer_contexto`, `analizar_idea`, etc.) ✓ Entidades de dominio en español (`titulo_idea`, `estado_flujo_feature`) ✓ Variables infra en inglés (`thread_id`, `feature_id`) ✓ | **PASS** |
 | **AP-06 (Anti-pattern)** | Validación de contenido NO delegada a LLM — clasificador determinista ✓ | **PASS** |
 | **AP-07 (Anti-pattern)** | Upsert (no insert) antes de interrupt ✓ | **PASS** |
+| **LangGraph 4-tier error** | Tier 1 (RetryPolicy) aplicado en nodos LLM ✓ Tiers 2 y 3 omitidos intencionalmente (DEV-G0-03) ✓ Tier 4 (GRAFO_ERROR + terminar) implementado en `lanzador.py` ✓ | **PASS (con DEV-G0-03)** |
 | **DEV-01 — SQLAlchemy ORM** | Este servicio no tiene ORM — no aplica. | **N/A** |
 
 **Deviación documentada**:
 
 | ID | Artículo afectado | Descripción | Justificación | Estado |
 |---|---|---|---|---|
-| DEV-G0-01 | Art. VI (SSE relay via API Backend) | WebSocket en `grafo_0_diagnostico` directamente (no SSE relay del API Backend) | La spec `002-grafo0-diagnostico-ws` requiere WebSocket explícitamente. El spec assumption reconoce esta desviación. Se resolverá la arquitectura definitiva en Grafo 2. | **Aprobada en spec** |
+| DEV-G0-01 | Art. VI (SSE relay via API Backend) | WebSocket en `grafo_0_diagnostico` directamente (no SSE relay del API Backend). Esta desviación cubre tres sub-aspectos: **(a) Transporte**: WebSocket en lugar de SSE relay. **(b) Taxonomía de eventos**: La taxonomía de eventos SSE de Art. VI (`NODO_INICIADO`, `NODO_COMPLETADO`, `HERRAMIENTA_LLAMADA`, `HERRAMIENTA_RESULTADO`, `TOKEN_LLM`, `INTERRUPT_PENDIENTE`, `ERROR_RECUPERABLE`, `ERROR_FATAL`) **no aplica** a los eventos WebSocket de este servicio. Los 12 tipos de evento WS definidos en `contracts/websocket-protocol.md` la reemplazan por completo para Grafo 0. **(c) Métrica de conexiones**: La métrica `sse.conexiones_activas` mandatada por la constitución se expone como `ws.conexiones_activas` en este servicio dado que el transporte es WebSocket, no SSE. | La spec `002-grafo0-diagnostico-ws` requiere WebSocket explícitamente. La granularidad de eventos WS (fase-level) es suficiente para la UX del PO en S2 — el token streaming (TOKEN_LLM) se resolverá al consolidar la arquitectura de transporte en Grafo 2. | **Aprobada en spec** |
 | DEV-G0-02 | Art. I (BackgroundTask del API Backend) | El grafo corre como `asyncio.Task` en el proceso `grafo_0_diagnostico`, no como `BackgroundTask` del API Backend | El servicio `grafo_0_diagnostico` es autónomo con su propio FastAPI. El BackgroundTask del API Backend lanzará grafos 1-4. | **Aprobada en spec** |
+| DEV-G0-03 | Technical Architecture — LangGraph 4-tier error handling | La estrategia de 4 niveles mandatada por la constitución (Tier 1: Retry → Tier 2: LLM self-correction `ToolNode(handle_tool_errors=True)` → Tier 3: Human interrupt → Tier 4: Fatal escalation) se reduce en Grafo 0 a **2 niveles**: Tier 1 (Retry `RetryPolicy(max_attempts=3)`) → Tier 4 (Fatal: `GRAFO_ERROR` + terminar + feature en `DIAGNOSTICANDO`). Los Tiers 2 y 3 se omiten intencionalmente. | **Justificación**: (a) Tier 2 (LLM self-correction) no aplica a fallos del modelo mismo — si el LLM falla, el auto-correction también fallaría. (b) Tier 3 (human interrupt por error) añadiría complejidad de UX significativa en Fase 0: el PO ya está esperando el diagnóstico; un interrupt de error seguido de re-trigger manual cumple el mismo objetivo con menos estados. FR-021 lo confirma explícitamente. (c) La feature queda en `DIAGNOSTICANDO` — el PO puede re-disparar el análisis manualmente, equivalente funcional de Tier 3. | **Aprobada por LT en spec clarification session 2026-04-22** |
 
-**Constitution Check post-diseño**: ✅ Ninguna violación sin justificación. Las dos desviaciones están documentadas y alineadas con el spec.
+**Constitution Check post-diseño**: ✅ Ninguna violación sin justificación. Las tres desviaciones (DEV-G0-01, DEV-G0-02, DEV-G0-03) están documentadas, justificadas y alineadas con el spec.
 
 ---
 
@@ -212,7 +214,7 @@ grafo_0_diagnostico/
 | C-08 | Crear nodo `persistir_se_diag` | `nodos/persistir_se_diag.py` | Upsert SE_DIAG via Tool Sesión; crea InterruptHITL DIAGNOSTICO_REVISION via Tool InterruptHITL; popula `interrupt_id_diag` |
 | C-09 | Crear nodo `revisar_diagnostico` | `nodos/revisar_diagnostico.py` | `interrupt()` con interrupt_id; lee respuesta del PO del estado resumido; popula `correcciones_diag` o `diagnostico_confirmado`; ignora mensajes irrelevantes |
 | C-10 | Crear nodo `aplicar_corr_diag` | `nodos/aplicar_corr_diag.py` | LLM call incorpora `correcciones_diag` al `se_diag`; actualiza `correccionesPO`; `RetryPolicy` |
-| C-11 | Crear nodo `elaborar_comprension` | `nodos/elaborar_comprension.py` | LLM call produce `se_comp` validado por `SeComp`; las 4 dimensiones obligatorias son no-vacías (SC-010); `RetryPolicy` |
+| C-11 | Crear nodo `elaborar_comprension` | `nodos/elaborar_comprension.py` | LLM call produce `se_comp` validado por `SeComp`; las **5 dimensiones** obligatorias son no-vacías (SC-010): `que_se_va_a_construir`, `objetivo_negocio`, `valor_entregado`, `alcance`, `dependencias_conocidas`; `RetryPolicy` |
 | C-12 | Crear nodo `persistir_se_comp` | `nodos/persistir_se_comp.py` | Upsert SE_COMP; crea InterruptHITL COMPRENSION_REVISION; popula `interrupt_id_comp` |
 | C-13 | Crear nodo `revisar_comprension` | `nodos/revisar_comprension.py` | `interrupt()` con interrupt_id; lee respuesta PO; popula `correcciones_comp` o `comprension_aprobada`; ignora mensajes irrelevantes |
 | C-14 | Crear nodo `aplicar_corr_comp` | `nodos/aplicar_corr_comp.py` | LLM call incorpora correcciones al `se_comp`; `RetryPolicy` |
@@ -298,7 +300,7 @@ grafo_0_diagnostico/
 | FR-017 (checkpointer PostgreSQL) | `grafo.py: compile_graph(AsyncPostgresSaver)` | G-04 |
 | FR-018 (emitir SE_DIAG actualizado por WS) | `nodos/persistir_se_diag.py` → `ws_manager.broadcast(DIAGNOSTICO_ACTUALIZADO)` | G-05 |
 | FR-019 (emitir SE_COMP actualizado por WS) | `nodos/persistir_se_comp.py` → `ws_manager.broadcast(COMPRENSION_ACTUALIZADA)` | G-06 |
-| FR-020 (actualizar idea original si PO corrige) | `nodos/revisar_diagnostico.py` detecta cambios en payload; `servicios/lanzador.py` llama PATCH | G-05 |
+| FR-020 (actualizar idea si PO corrige) | `nodos/revisar_diagnostico.py` detecta cambios en titulo/descripción y los almacena en `Grafo0Estado.titulo_idea_actualizado` / `descripcion_idea_actualizada`; `nodos/señalizar_elicitando.py` llama `PATCH /internal/features/{fid}/idea` via `servicios/cliente_interno.py: actualizar_idea_feature()` si alguno de esos campos es no-nulo | G-05 |
 | FR-021 (retry LLM 3x + GRAFO_ERROR) | `RetryPolicy(max_attempts=3)` en nodos LLM + handler en `lanzador.py` | G-09 |
 | FR-022 (observabilidad completa) | Fases F-01 a F-06 | F-06 |
 | FR-023 (push interrupt en reconexión) | `transporte/ws_manager.py: connect()` | G-03, D-05 |

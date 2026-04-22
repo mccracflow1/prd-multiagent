@@ -114,7 +114,7 @@ GET /ready
 
 ---
 
-## Endpoint consumido por este servicio (API Backend)
+## Endpoints consumidos por este servicio (API Backend)
 
 ### POST /internal/features/{feature_id}/estado
 
@@ -144,6 +144,50 @@ Content-Type: application/json
 ```
 
 **Estrategia de error**: Si el API backend retorna error, el grafo emite `GRAFO_ERROR` por WebSocket con `nodo: "señalizar_elicitando"` y termina. La feature queda en `DIAGNOSTICANDO` (estado del grafo guardado en checkpointer — se puede re-intentar si se re-dispara el grafo).
+
+---
+
+### PATCH /internal/features/{feature_id}/idea
+
+El grafo llama a este endpoint cuando detecta que el PO ha corregido el título o la descripción original de la idea durante la revisión HITL de Fase 0 (FR-020). Se autentica con `X-Service-Token`, igual que `POST /internal/features/{feature_id}/estado`.
+
+**Quién llama**: `grafo_0_diagnostico` — `servicios/cliente_interno.py: actualizar_idea_feature()`  
+**Cuándo**: Nodo `señalizar_elicitando` — sólo si `Grafo0Estado.titulo_idea_actualizado` o `descripcion_idea_actualizada` son no-nulos.
+
+```http
+PATCH /internal/features/{feature_id}/idea
+X-Service-Token: {SERVICE_TOKEN}
+Content-Type: application/json
+
+{
+  "titulo_idea": "Nuevo título corregido por el PO",
+  "descripcion_idea": "Descripción revisada durante la sesión de diagnóstico"
+}
+```
+
+Los campos son opcionales individualmente: se envía sólo el/los campo/s que cambiaron.
+
+**Response 200 — OK**:
+```json
+{
+  "feature_id": "...",
+  "titulo_idea": "Nuevo título corregido por el PO",
+  "descripcion_idea": "Descripción revisada durante la sesión de diagnóstico",
+  "actualizado_en": "2026-04-22T10:30:00Z"
+}
+```
+
+**Responses de error (el grafo debe manejar)**:
+```http
+401 Unauthorized   → SERVICE_TOKEN inválido o expirado
+404 Not Found      → Feature no encontrada
+422 Unprocessable  → Payload vacío (ambos campos ausentes) o feature en estado no editable
+503 Service Unavailable → API backend no disponible
+```
+
+**Estrategia de error**: Si el API backend retorna error tras 3 reintentos con tenacity, el grafo emite `GRAFO_ERROR` por WebSocket con `nodo: "señalizar_elicitando"` y termina. La idea queda con los valores anteriores en BD; la feature queda en `DIAGNOSTICANDO` para re-trigger manual.
+
+> **Nota de implementación en API Backend**: Este endpoint requiere autenticación por service token (no por JWT de usuario). Debe validar que la feature exista, que los campos no estén vacíos simultáneamente, y registrar la actualización con `updated_at`. No debe disparar transición de estado — sólo actualiza campos de datos.
 
 ---
 
@@ -187,4 +231,4 @@ Content-Type: application/json
 }
 ```
 
-El grafo señaliza esta actualización al API backend via el mismo mecanismo interno cuando detecta cambios en el payload original durante la revisión HITL.
+El grafo señaliza esta actualización al API backend via `PATCH /internal/features/{feature_id}/idea` con `X-Service-Token`, desde el nodo `señalizar_elicitando` (ver sección anterior). Este endpoint es exclusivo para uso del grafo — el portal usa `PATCH /features/{feature_id}` con JWT de usuario para sus propias actualizaciones de idea.

@@ -152,7 +152,7 @@ Al arrancar, el grafo consulta la Biblioteca de Decisiones (ADRs) de alcance `GL
 
 - **FR-019**: El sistema DEBE emitir la comprensión actualizada por WebSocket cada vez que el artefacto `SE_COMP` sea actualizado.
 
-- **FR-020**: Si el PO corrige la idea original (título o descripción) en Fase 0, el grafo DEBE señalizar al API backend para actualizar esos campos en la base de datos vía el endpoint de actualización de feature.
+- **FR-020**: Si el PO corrige la idea original (título o descripción) en Fase 0, el grafo DEBE almacenar los valores actualizados en el estado del grafo (`titulo_idea_actualizado`, `descripcion_idea_actualizada`). Al terminar la ejecución exitosa (nodo `señalizar_elicitando`), el grafo DEBE llamar a `PATCH /internal/features/{fid}/idea` con `X-Service-Token` para persistir esos cambios en base de datos. Este endpoint es el equivalente interno del `PATCH /features/{fid}` de usuario — el grafo NUNCA llama al endpoint público de usuario. Si ambos campos son `None` (el PO no modificó la idea), no se realiza ninguna llamada PATCH.
 
 - **FR-021**: Si el análisis de la idea (Fase 0) o la elaboración de la comprensión (Fase 1) falla por error del modelo de lenguaje, el sistema DEBE reintentar la operación hasta 3 veces con espera incremental entre intentos. Si el fallo persiste tras los 3 reintentos, el sistema DEBE emitir un evento `GRAFO_ERROR` vía WebSocket indicando la causa, terminar el grafo, y dejar la feature en estado `DIAGNOSTICANDO` para que el PO pueda re-disparar el análisis manualmente desde el portal.
 
@@ -166,11 +166,11 @@ Al arrancar, el grafo consulta la Biblioteca de Decisiones (ADRs) de alcance `GL
 
 - **Feature**: Registro central del pipeline. Tiene `featureId`, `tituloIdea`, `descripcionIdea`, `proyectoId`, `ltResponsableId`, `estadoFlujoFeature`. El Grafo 0 la recibe en estado `DIAGNOSTICANDO` y la deja en `ELICITANDO` al terminar.
 
-- **ArtefactoMemoriaAgente (SE_DIAG)**: Diagnóstico producido por el Orquestador en Fase 0. Contiene: `vaciosDetectados[]`, `supuestosImplicitos[]`, `contradiccionesDetectadas[]`, `evaluacionAlcance` (tipo: FEATURE/EPICO/TAREA, justificación, recomendación), `correccionesPO`. Persiste en MCP gobernado.
+- **ArtefactoMemoriaAgente (SE_DIAG)**: Diagnóstico producido por el Orquestador en Fase 0. Contiene: `vacios_detectados[]`, `supuestos_implicitos[]`, `contradicciones_detectadas[]`, `evaluacion_alcance` (tipo: FEATURE/EPICO/TAREA, justificación, recomendación), `correcciones_po`. Persiste en MCP gobernado.
 
-- **ArtefactoMemoriaAgente (SE_COMP)**: Comprensión completa producida en Fase 1. Contiene: `queSeVaAConstruir`, `objetivoNegocio`, `valorEntregado`, `alcance`, `fueraDeAlcance`, `dependenciasConocidas[]`, `correccionesPO`. Persiste en MCP gobernado.
+- **ArtefactoMemoriaAgente (SE_COMP)**: Comprensión completa producida en Fase 1. Contiene: `que_se_va_a_construir`, `objetivo_negocio`, `valor_entregado`, `alcance` (incluye y excluye), `fuera_de_alcance`, `dependencias_conocidas[]`, `correcciones_po`. Persiste en MCP gobernado.
 
-- **InterruptHITL**: Registro de pausa del grafo para interacción humana. Tiene: `tipo` (CONTENIDO_INVALIDO, DIAGNOSTICO_REVISION, COMPRENSION_REVISION), `grafo` (GRAFO_0), `estado` (ESPERANDO_RESPUESTA, RESPONDIDO, PROCESADO), `payload`. Persiste en MCP y emite SSE al portal.
+- **InterruptHITL**: Registro de pausa del grafo para interacción humana. Tiene: `tipo` (CONTENIDO_INVALIDO, DIAGNOSTICO_REVISION, COMPRENSION_REVISION), `grafo` (GRAFO_0), `estado` (ESPERANDO_RESPUESTA, RESPONDIDO, PROCESADO), `payload`. Persiste en MCP y emite evento WebSocket al portal (no SSE — ver DEV-G0-01 en `plan.md`).
 
 - **ADR (Registro de Decisión de Arquitectura)**: Documento de decisión técnica o de implementación. El Grafo 0 solo los lee, nunca los escribe. Filtro: `alcance IN (GLOBAL, PROYECTO)` y `estado IN (APROBADO, VIGENTE)`.
 
@@ -216,7 +216,7 @@ Al arrancar, el grafo consulta la Biblioteca de Decisiones (ADRs) de alcance `GL
 
 - Se asume que el canal SSE entre MCP y el API backend ya existe o se implementa como parte de este mismo MVP, dado que es necesario para el relay de interrupts al portal.
 
-- Se asume que el WebSocket documentado en esta especificación es el canal de comunicación del grafo hacia el portal, reemplazando o complementando el canal SSE del API backend descrito en `secuencia-hitl.mmd`. El protocolo de reenvío (SSE relay vs WebSocket directo) se resolverá en la fase de definición técnica (Grafo 2).
+- Se asume que el WebSocket documentado en esta especificación es el canal de comunicación del grafo hacia el portal, reemplazando el canal SSE del API backend descrito en `secuencia-hitl.mmd` para este servicio específico (ver DEV-G0-01 en `plan.md`). El canal SSE entre MCP Server y el API Backend (descrito en la arquitectura general de BotSquad Studio) **no es requerido para este MVP** — Grafo 0 emite eventos directamente vía WebSocket y no depende de ese relay. La arquitectura de relay SSE aplica a los Grafos 1–4 que sí pasan por el API Backend. El protocolo de comunicación definitivo se consolida en la fase de definición técnica (Grafo 2).
 
 - Se asume que el Orquestador del Grafo 0 usa un modelo LLM con capacidad suficiente para analizar ideas de software en el dominio de telecomunicaciones (Telefónica), incluyendo gestión de clientes, canales digitales, operaciones, billing y OSS/BSS.
 
