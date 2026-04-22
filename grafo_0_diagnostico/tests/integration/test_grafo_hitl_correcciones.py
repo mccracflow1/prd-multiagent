@@ -157,11 +157,11 @@ async def test_hitl_correccion_confirmacion_avanza_fase1() -> None:
             new_callable=AsyncMock,
             side_effect=_mock_call_tool,
         ),
-        patch("grafo_0.nodos.analizar_idea.ChatOpenAI", return_value=mock_llm),
+        patch("grafo_0.nodos.analizar_idea.AzureChatOpenAI", return_value=mock_llm),
         # Los siguientes patches apuntan a módulos que no existen aún (T029, T035)
         # El patch fallará con ModuleNotFoundError → TDD red phase correcto
-        patch("grafo_0.nodos.aplicar_corr_diag.ChatOpenAI", return_value=mock_llm),
-        patch("grafo_0.nodos.elaborar_comprension.ChatOpenAI", return_value=mock_llm),
+        patch("grafo_0.nodos.aplicar_corr_diag.AzureChatOpenAI", return_value=mock_llm),
+        patch("grafo_0.nodos.elaborar_comprension.AzureChatOpenAI", return_value=mock_llm),
         patch(
             "grafo_0.transporte.ws_manager.ws_manager.broadcast",
             new_callable=AsyncMock,
@@ -253,7 +253,7 @@ async def test_hitl_abandono_en_revision_diagnostico() -> None:
             new_callable=AsyncMock,
             side_effect=_mock_call_tool,
         ),
-        patch("grafo_0.nodos.analizar_idea.ChatOpenAI", return_value=mock_llm),
+        patch("grafo_0.nodos.analizar_idea.AzureChatOpenAI", return_value=mock_llm),
         patch(
             "grafo_0.transporte.ws_manager.ws_manager.broadcast",
             new_callable=AsyncMock,
@@ -363,10 +363,10 @@ async def test_hitl_correccion_comprension_aprobacion_grafo_completado() -> None
             new_callable=AsyncMock,
             side_effect=_mock_call_tool,
         ),
-        patch("grafo_0.nodos.analizar_idea.ChatOpenAI", return_value=mock_llm),
+        patch("grafo_0.nodos.analizar_idea.AzureChatOpenAI", return_value=mock_llm),
         # Patches for modules that don't exist yet (T035, T039) → TDD red phase
-        patch("grafo_0.nodos.elaborar_comprension.ChatOpenAI", return_value=mock_llm),
-        patch("grafo_0.nodos.aplicar_corr_comp.ChatOpenAI", return_value=mock_llm),
+        patch("grafo_0.nodos.elaborar_comprension.AzureChatOpenAI", return_value=mock_llm),
+        patch("grafo_0.nodos.aplicar_corr_comp.AzureChatOpenAI", return_value=mock_llm),
         patch(
             "grafo_0.servicios.cliente_interno.señalizar_estado_elicitando",
             new_callable=AsyncMock,
@@ -487,8 +487,8 @@ async def test_hitl_abandono_en_revision_comprension() -> None:
             new_callable=AsyncMock,
             side_effect=_mock_call_tool,
         ),
-        patch("grafo_0.nodos.analizar_idea.ChatOpenAI", return_value=mock_llm),
-        patch("grafo_0.nodos.elaborar_comprension.ChatOpenAI", return_value=mock_llm),
+        patch("grafo_0.nodos.analizar_idea.AzureChatOpenAI", return_value=mock_llm),
+        patch("grafo_0.nodos.elaborar_comprension.AzureChatOpenAI", return_value=mock_llm),
         patch(
             "grafo_0.servicios.cliente_interno.señalizar_estado_elicitando",
             new_callable=AsyncMock,

@@ -7,9 +7,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    # --- LLM ---
-    openai_api_key: str = ""
-    openai_model: str = "gpt-4o"
+    # --- LLM (Azure OpenAI) ---
+    azure_openai_api_key: str = ""
+    azure_openai_endpoint: str = ""
+    azure_openai_deployment: str = "gpt-4o"
+    openai_api_version: str = "2024-11-20"
 
     # --- MCP Server ---
     mcp_server_url: str = "http://localhost:8001"

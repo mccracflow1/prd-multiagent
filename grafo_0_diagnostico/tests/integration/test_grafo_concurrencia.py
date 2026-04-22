@@ -126,7 +126,7 @@ async def test_10_features_concurrentes_sin_state_bleed() -> None:
             new_callable=AsyncMock,
             side_effect=_shared_call_tool,
         ),
-        patch("grafo_0.nodos.analizar_idea.ChatOpenAI", return_value=mock_llm),
+        patch("grafo_0.nodos.analizar_idea.AzureChatOpenAI", return_value=mock_llm),
         patch(
             "grafo_0.transporte.ws_manager.ws_manager.broadcast",
             new_callable=AsyncMock,

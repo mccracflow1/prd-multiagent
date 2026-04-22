@@ -134,8 +134,8 @@ async def test_sc011_otel_all_spans_captured() -> None:
                 new_callable=AsyncMock,
                 side_effect=_mock_call_tool,
             ),
-            patch("grafo_0.nodos.analizar_idea.ChatOpenAI", return_value=mock_llm),
-            patch("grafo_0.nodos.elaborar_comprension.ChatOpenAI", return_value=mock_llm),
+            patch("grafo_0.nodos.analizar_idea.AzureChatOpenAI", return_value=mock_llm),
+            patch("grafo_0.nodos.elaborar_comprension.AzureChatOpenAI", return_value=mock_llm),
             patch(
                 "grafo_0.servicios.cliente_interno.señalizar_estado_elicitando",
                 new_callable=AsyncMock,

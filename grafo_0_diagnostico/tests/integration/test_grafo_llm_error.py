@@ -55,7 +55,7 @@ async def test_llm_falla_3_veces_emite_grafo_error() -> None:
             side_effect=_mock_call_tool_valido,
         ),
         # Mock del LLM: always raises so RetryPolicy exhausts after 3 attempts
-        patch("grafo_0.nodos.analizar_idea.ChatOpenAI") as MockChatOpenAI,
+        patch("grafo_0.nodos.analizar_idea.AzureChatOpenAI") as MockAzureChatOpenAI,
         patch(
             "grafo_0.transporte.ws_manager.ws_manager.broadcast",
             new_callable=AsyncMock,
@@ -70,7 +70,7 @@ async def test_llm_falla_3_veces_emite_grafo_error() -> None:
         mock_llm_instance.with_structured_output.return_value.ainvoke = AsyncMock(
             side_effect=Exception("LLM service unavailable — test injection")
         )
-        MockChatOpenAI.return_value = mock_llm_instance
+        MockAzureChatOpenAI.return_value = mock_llm_instance
 
         from grafo_0.grafo import compile_graph
         from grafo_0.servicios.lanzador import _ejecutar_grafo, set_graph
@@ -111,7 +111,7 @@ async def test_llm_falla_grafo_error_payload_correcto() -> None:
             new_callable=AsyncMock,
             side_effect=_mock_call_tool_valido,
         ),
-        patch("grafo_0.nodos.analizar_idea.ChatOpenAI") as MockChatOpenAI,
+        patch("grafo_0.nodos.analizar_idea.AzureChatOpenAI") as MockAzureChatOpenAI,
         patch(
             "grafo_0.transporte.ws_manager.ws_manager.broadcast",
             new_callable=AsyncMock,
@@ -126,7 +126,7 @@ async def test_llm_falla_grafo_error_payload_correcto() -> None:
         mock_llm_instance.with_structured_output.return_value.ainvoke = AsyncMock(
             side_effect=Exception(error_msg)
         )
-        MockChatOpenAI.return_value = mock_llm_instance
+        MockAzureChatOpenAI.return_value = mock_llm_instance
 
         from grafo_0.grafo import compile_graph
         from grafo_0.servicios.lanzador import _ejecutar_grafo, set_graph

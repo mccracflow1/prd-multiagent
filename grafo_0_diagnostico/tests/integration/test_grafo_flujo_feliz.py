@@ -119,10 +119,10 @@ async def test_grafo_flujo_feliz_completo() -> None:
             new_callable=AsyncMock,
             side_effect=_mock_call_tool,
         ),
-        patch("grafo_0.nodos.analizar_idea.ChatOpenAI", return_value=mock_llm),
+        patch("grafo_0.nodos.analizar_idea.AzureChatOpenAI", return_value=mock_llm),
         # The following patch targets a module that doesn't exist yet (T035)
         # → will fail with ModuleNotFoundError (TDD red phase)
-        patch("grafo_0.nodos.elaborar_comprension.ChatOpenAI", return_value=mock_llm),
+        patch("grafo_0.nodos.elaborar_comprension.AzureChatOpenAI", return_value=mock_llm),
         patch(
             "grafo_0.servicios.cliente_interno.señalizar_estado_elicitando",
             new_callable=AsyncMock,
@@ -258,8 +258,8 @@ async def test_grafo_flujo_feliz_artefactos_escritos() -> None:
             new_callable=AsyncMock,
             side_effect=_mock_call_tool_track,
         ),
-        patch("grafo_0.nodos.analizar_idea.ChatOpenAI", return_value=mock_llm),
-        patch("grafo_0.nodos.elaborar_comprension.ChatOpenAI", return_value=mock_llm),
+        patch("grafo_0.nodos.analizar_idea.AzureChatOpenAI", return_value=mock_llm),
+        patch("grafo_0.nodos.elaborar_comprension.AzureChatOpenAI", return_value=mock_llm),
         patch(
             "grafo_0.servicios.cliente_interno.señalizar_estado_elicitando",
             new_callable=AsyncMock,

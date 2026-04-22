@@ -119,12 +119,18 @@ async def _clasificar_con_llm(titulo: str, descripcion: str) -> bool:
     Retorna True si es válido (es una idea de software), False si no lo es.
     Si el LLM falla, el caller hace fallback a True.
     """
-    from langchain_openai import ChatOpenAI
+    from langchain_openai import AzureChatOpenAI
 
     from grafo_0.config import get_settings
 
     settings = get_settings()
-    llm = ChatOpenAI(model=settings.openai_model, temperature=0, api_key=settings.openai_api_key)  # type: ignore[arg-type]
+    llm = AzureChatOpenAI(
+        azure_deployment=settings.azure_openai_deployment,
+        azure_endpoint=settings.azure_openai_endpoint,
+        api_key=settings.azure_openai_api_key,  # type: ignore[arg-type]
+        api_version=settings.openai_api_version,
+        temperature=0,
+    )
 
     prompt = (
         f"Determina si el siguiente contenido corresponde a una idea de desarrollo de software. "

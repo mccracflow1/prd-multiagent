@@ -13,7 +13,7 @@ from typing import Any
 
 import structlog
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
+from langchain_openai import AzureChatOpenAI
 
 from grafo_0.config import get_settings
 from grafo_0.estado import Grafo0Estado
@@ -67,10 +67,12 @@ async def aplicar_corr_diag(estado: Grafo0Estado) -> dict[str, Any]:
     )
 
     settings = get_settings()
-    llm = ChatOpenAI(
-        model=settings.openai_model,
+    llm = AzureChatOpenAI(
+        azure_deployment=settings.azure_openai_deployment,
+        azure_endpoint=settings.azure_openai_endpoint,
+        api_key=settings.azure_openai_api_key,  # type: ignore[arg-type]
+        api_version=settings.openai_api_version,
         temperature=0.2,
-        api_key=settings.openai_api_key,  # type: ignore[arg-type]
     )
     structured_llm = llm.with_structured_output(SeDiag)
 
@@ -103,7 +105,7 @@ async def aplicar_corr_diag(estado: Grafo0Estado) -> dict[str, Any]:
 
     tracer = get_tracer()
     with tracer.start_as_current_span("llm.aplicar_corr_diag") as llm_span:
-        llm_span.set_attribute("llm.model", settings.openai_model)
+        llm_span.set_attribute("llm.model", settings.azure_openai_deployment)
         t_llm = time.monotonic()
         se_diag_nuevo: SeDiag = await structured_llm.ainvoke(messages)  # type: ignore[assignment]
         llm_duration_ms = round((time.monotonic() - t_llm) * 1000, 2)
