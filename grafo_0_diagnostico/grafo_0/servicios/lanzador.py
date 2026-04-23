@@ -62,14 +62,26 @@ def get_graph() -> Any:
 # ---------------------------------------------------------------------------
 
 
-async def _ejecutar_grafo(feature_id: str) -> None:
+async def _ejecutar_grafo(
+    feature_id: str,
+    titulo_idea: str = "",
+    descripcion_idea: str = "",
+    proyecto_id: str = "",
+    lt_responsable_id: str = "",
+) -> None:
     """Corre el grafo via astream_events y emite EventoWS por cada evento relevante.
 
     Captura cualquier excepción no controlada y emite GRAFO_ERROR.
     Registra latencia de emisión de eventos (SC-004: < 2s).
     """
     graph = get_graph()
-    initial_state = estado_inicial(feature_id)
+    initial_state = estado_inicial(
+        feature_id=feature_id,
+        titulo_idea=titulo_idea,
+        descripcion_idea=descripcion_idea,
+        proyecto_id=proyecto_id,
+        lt_responsable_id=lt_responsable_id,
+    )
     config = {"configurable": {"thread_id": feature_id}}
 
     log = logger.bind(feature_id=feature_id, grafo="grafo_0")
@@ -162,17 +174,33 @@ async def _procesar_evento_langgraph(feature_id: str, event: dict[str, Any], sta
                     )
 
 
-def lanzar_grafo_0(feature_id: str) -> asyncio.Task:  # type: ignore[type-arg]
+def lanzar_grafo_0(
+    feature_id: str,
+    titulo_idea: str = "",
+    descripcion_idea: str = "",
+    proyecto_id: str = "",
+    lt_responsable_id: str = "",
+) -> asyncio.Task:  # type: ignore[type-arg]
     """Lanza la ejecución del Grafo 0 como tarea asyncio no bloqueante.
 
     Args:
         feature_id: UUID de la feature (también es el thread_id del checkpointer).
+        titulo_idea: Título de la idea de software ingresada por el PO.
+        descripcion_idea: Descripción de la idea de software.
+        proyecto_id: UUID del proyecto al que pertenece la feature.
+        lt_responsable_id: UUID del Líder Técnico responsable.
 
     Returns:
         asyncio.Task en ejecución.
     """
     return asyncio.create_task(
-        _ejecutar_grafo(feature_id),
+        _ejecutar_grafo(
+            feature_id=feature_id,
+            titulo_idea=titulo_idea,
+            descripcion_idea=descripcion_idea,
+            proyecto_id=proyecto_id,
+            lt_responsable_id=lt_responsable_id,
+        ),
         name=f"grafo_0_{feature_id}",
     )
 

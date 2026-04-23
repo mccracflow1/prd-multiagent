@@ -1,0 +1,22 @@
+meta {
+  name: 02 Listar Features del Proyecto
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{apiUrl}}/features/
+  body: none
+  auth: none
+}
+
+query {
+  proyecto_id: {{proyectoId}}
+  skip: 0
+  limit: 100
+}
+
+docs {
+  Lista todas las features de un proyecto.
+  Omitir proyecto_id para listar todas las features del sistema.
+}

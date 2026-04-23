@@ -1,0 +1,26 @@
+meta {
+  name: 08 Transicion - DEFINIENDO_REQ_TECNICOS
+  type: http
+  seq: 8
+}
+
+patch {
+  url: {{apiUrl}}/features/{{featureId}}/estado
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "estado_flujo_feature": "DEFINIENDO_REQ_TECNICOS"
+  }
+}
+
+docs {
+  El LT inicia la definición técnica — transiciona GI_BORRADOR → DEFINIENDO_REQ_TECNICOS.
+  Dispara Grafo 2 (en versión final; aún TODO en la implementación actual).
+}

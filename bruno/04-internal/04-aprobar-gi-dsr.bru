@@ -1,0 +1,51 @@
+meta {
+  name: 04 Aprobar GI Final (DSR Checklist)
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{apiUrl}}/features/{{featureId}}/aprobar-gi
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "estado_flujo_feature": "REQ_TECNICOS_APROBADOS",
+    "dsr_checklist": {
+      "gi_final_con_nfrs_numericos": true,
+      "adrs_con_tradeoffs": true,
+      "componentes_con_responsabilidades": true,
+      "sin_tbds_sin_responsable": true,
+      "sesion_elicitacion_cerrada": true,
+      "sub_critico_grafo2_aprobo": true
+    }
+  }
+}
+
+docs {
+  Transiciona GI_FINAL_PENDIENTE → REQ_TECNICOS_APROBADOS.
+  Solo disponible para el LT.
+  
+  TODOS los 6 ítems del DSR Checklist deben ser true.
+  Si alguno es false, retorna 422 con la lista de ítems fallidos.
+  
+  DSR Checklist — significado:
+    gi_final_con_nfrs_numericos:
+      El GI Final tiene NFRs con valores numéricos (p95, uptime %, TPS, etc.)
+    adrs_con_tradeoffs:
+      Todos los ADRs tienen mínimo 2 alternativas con tradeoffs explícitos
+    componentes_con_responsabilidades:
+      Los ComponentesTécnicos tienen responsabilidades definidas
+    sin_tbds_sin_responsable:
+      No quedan TBDs sin owner y deadline asignados
+    sesion_elicitacion_cerrada:
+      La sesión de elicitación fue cerrada formalmente
+    sub_critico_grafo2_aprobo:
+      El Sub Crítico del Grafo 2 aprobó el cierre
+}

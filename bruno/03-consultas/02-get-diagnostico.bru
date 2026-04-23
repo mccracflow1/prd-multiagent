@@ -1,0 +1,48 @@
+meta {
+  name: 02 Get Diagnostico y Comprension
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{apiUrl}}/features/{{featureId}}/diagnostico
+  body: none
+  auth: none
+}
+
+docs {
+  Retorna los artefactos SE_DIAG y SE_COMP generados por el Grafo 0.
+  
+  Estructura de respuesta:
+  {
+    "diagnostico": {
+      "tipo_artefacto": "SE_DIAG",
+      "feature_id": "...",
+      "vaciosDetectados": [...],
+      "supuestosImplicitos": [...],
+      "contradiccionesDetectadas": [...],
+      "evaluacionAlcance": {
+        "tipo": "FEATURE | EPICO | TAREA",
+        "justificacion": "...",
+        "recomendacion": null
+      },
+      "conflictosADR": [...],
+      "correccionesPO": null,
+      "version": 1
+    },
+    "comprension": {
+      "tipo_artefacto": "SE_COMP",
+      "feature_id": "...",
+      "queSeVaAConstruir": "...",
+      "objetivoNegocio": "...",
+      "valorEntregado": "...",
+      "alcance": "...",
+      "fueraDeAlcance": null,
+      "dependenciasConocidas": [...],
+      "correccionesPO": null,
+      "version": 1
+    }
+  }
+  
+  Retorna null en cualquiera de los campos si el grafo aún no generó ese artefacto.
+}

@@ -1,0 +1,20 @@
+meta {
+  name: 03 Listar Usuarios
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{apiUrl}}/usuarios/
+  body: none
+  auth: none
+}
+
+query {
+  skip: 0
+  limit: 100
+}
+
+docs {
+  Lista todos los usuarios registrados.
+}

@@ -33,7 +33,7 @@ Implementar el Grafo 0 (Diagnóstico y Comprensión) como servicio FastAPI indep
 
 **Testing**: `pytest>=8.3`, `pytest-asyncio>=0.24`, `pytest-httpx>=0.33`, `langgraph[inmemory]`
 
-**Target Platform**: Linux server (Docker container), puerto 8002
+**Target Platform**: Linux server (Podman container), puerto 8002
 
 **Project Type**: Web service FastAPI + LangGraph background async task
 

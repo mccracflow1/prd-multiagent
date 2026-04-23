@@ -1,0 +1,39 @@
+meta {
+  name: 04 Crear Feature
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{apiUrl}}/features/
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "proyecto_id": "{{proyectoId}}",
+    "lt_responsable_id": "{{usuarioLtId}}",
+    "titulo_idea": "Sistema de notificaciones en tiempo real",
+    "descripcion_idea": "El usuario quiere recibir alertas push cuando ocurran eventos importantes en el sistema, como cambios de estado en features, nuevos comentarios del equipo o aprobaciones pendientes. Las notificaciones deben aparecer en el portal web y eventualmente en email."
+  }
+}
+
+script:post-response {
+  if (res.status === 201) {
+    bru.setVar("featureId", res.body.id);
+  }
+}
+
+docs {
+  Crea la feature en estado BORRADOR.
+  Requiere: proyectoId y usuarioLtId seteados.
+  Guarda el id en featureId automáticamente.
+  
+  Estado inicial: BORRADOR
+  Próximo paso: transicionar a DIAGNOSTICANDO y luego lanzar Grafo 0.
+}

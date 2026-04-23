@@ -1331,7 +1331,7 @@ async def AuthDependency(
 ### Seguridad del MCP Server
 
 El MCP Server opera en una red privada y nunca es expuesto públicamente:
-- Solo acepta conexiones desde los grafos (misma red Docker)
+- Solo acepta conexiones desde los grafos (misma red Podman)
 - Valida `grafo_origen` en cada llamada a Tools sensibles
 - Aplica ACL según la matriz definida en AGENTS.md
 
@@ -1652,9 +1652,9 @@ jobs:
     - pytest mcp_server/tests/
   
   integration:
-    - docker compose up --build -d
+    - podman compose up --build -d
     - pytest tests/integration/ --timeout=120
-    - docker compose down
+    - podman compose down
 ```
 
 ### Checklist de PR

@@ -17,7 +17,7 @@ from langchain_openai import AzureChatOpenAI
 
 from grafo_0.config import get_settings
 from grafo_0.estado import Grafo0Estado
-from grafo_0.prompts.orquestador import SYSTEM_PROMPT
+from grafo_0.prompts.orquestador import SYSTEM_PROMPT_FASE_0, cuerpo_artefacto
 from grafo_0.schemas import SeDiag
 from grafo_0.transporte.evento_ws import TipoEventoWS, build_evento, payload_analizando
 from grafo_0.transporte.ws_manager import ws_manager
@@ -76,23 +76,20 @@ async def aplicar_corr_diag(estado: Grafo0Estado) -> dict[str, Any]:
     )
     structured_llm = llm.with_structured_output(SeDiag)
 
-    se_diag_json = json.dumps(se_diag_actual, ensure_ascii=False, indent=2)
+    se_diag_json = json.dumps(cuerpo_artefacto(se_diag_actual), ensure_ascii=False, separators=(",", ":"))
 
     human_content = (
         f"Tienes el siguiente diagnóstico SE_DIAG generado previamente:\n\n"
         f"```json\n{se_diag_json}\n```\n\n"
-        f"El Product Owner envió correcciones que DEBES incorporar obligatoriamente:\n"
-        f"**Correcciones PO**: {correcciones}\n\n"
-        f"Contexto actualizado de la idea:\n"
+        f"**Correcciones del PO** (incorporar obligatoriamente):\n{correcciones}\n\n"
+        f"Contexto actualizado:\n"
         f"- Título: {titulo}\n"
         f"- Descripción: {descripcion}\n\n"
-        f"Genera un SE_DIAG actualizado que incorpore fielmente las correcciones del PO.\n"
-        f"El campo `feature_id` debe ser exactamente: `{feature_id}`\n"
-        f"El campo `correccionesPO` debe contener exactamente el texto de correcciones del PO.\n"
+        f"Genera un SE_DIAG actualizado que incorpore fielmente las correcciones."
     )
 
     messages = [
-        SystemMessage(content=SYSTEM_PROMPT),
+        SystemMessage(content=SYSTEM_PROMPT_FASE_0),
         HumanMessage(content=human_content),
     ]
 

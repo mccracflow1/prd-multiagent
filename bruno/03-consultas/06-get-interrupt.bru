@@ -1,0 +1,23 @@
+meta {
+  name: 06 Get Interrupt por ID
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{apiUrl}}/interrupts/{{interruptId}}
+  body: none
+  auth: none
+}
+
+docs {
+  Obtiene un interrupt HITL por ID desde la API Backend.
+  
+  Estados del interrupt:
+    - ESPERANDO_RESPUESTA: el grafo está pausado esperando respuesta del PO/LT
+    - RESPONDIDO: el PO/LT ya respondió
+    - PROCESADO: el grafo ya fue reanudado con esa respuesta
+  
+  Nota: el interrupt activo también se puede consultar en:
+    GET {{grafo0Url}}/features/{{featureId}}/hitl/activo
+}

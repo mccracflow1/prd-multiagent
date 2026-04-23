@@ -1,0 +1,21 @@
+meta {
+  name: 04 Get Resumen Completo
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{apiUrl}}/features/{{featureId}}/resumen
+  body: none
+  auth: none
+}
+
+docs {
+  Retorna el resumen completo de la feature con todos sus artefactos:
+    - feature: datos básicos + estado
+    - gi_final: GI Final si existe
+    - componentes_tecnicos: lista de componentes con tecnologías
+    - adrs: Architecture Decision Records
+    - nfrs: Non-Functional Requirements con valores numéricos
+    - plan_desarrollo: Plan con HistoriasUsuario y CriteriosGherkin
+}

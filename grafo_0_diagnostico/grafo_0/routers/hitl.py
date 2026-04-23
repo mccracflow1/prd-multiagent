@@ -16,12 +16,25 @@ T031 añade:
 """
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import APIRouter, HTTPException
 
 from grafo_0.herramientas.mcp_interrupt import leer_interrupt_activo, marcar_procesado
 from grafo_0.schemas import RespuestaHITLRequest, RespuestaHITLResponse
 
 router = APIRouter(prefix="/features", tags=["hitl"])
+
+
+@router.get(
+    "/{feature_id}/hitl/activo",
+    summary="Obtener el interrupt HITL activo para una feature",
+)
+async def get_interrupt_activo(feature_id: str) -> dict[str, Any] | None:
+    """Retorna el interrupt HITL en estado ESPERANDO_RESPUESTA para la feature,
+    o null si no existe ninguno activo.
+    """
+    return await leer_interrupt_activo(feature_id)
 
 
 @router.post(
@@ -49,10 +62,11 @@ async def responder_hitl(
     if interrupt_activo is None:
         raise HTTPException(status_code=404, detail="No hay interrupt activo para esta feature")
 
-    if interrupt_activo.get("interrupt_id") != body.interrupt_id:
+    # Comparar normalizando ambos a str (el dict de MCP tiene "id" como str tras _ser())
+    if interrupt_activo.get("id") != str(body.interrupt_id):
         raise HTTPException(
             status_code=409,
-            detail=f"interrupt_id no coincide con el activo: {interrupt_activo.get('interrupt_id')}",
+            detail=f"interrupt_id no coincide con el activo: {interrupt_activo.get('id')}",
         )
 
     # T047 — primera-en-llegar-gana (FR-024): marcado atómico

@@ -1,0 +1,21 @@
+meta {
+  name: 06 Cerrar Sesion Elicitacion
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{apiUrl}}/sesiones-elicitacion/{{sesionId}}/cerrar
+  body: none
+  auth: none
+}
+
+docs {
+  Cierra formalmente la sesión de elicitación.
+  
+  El PO ejecuta esto cuando considera que la elicitación está completa.
+  Después de cerrar, se puede transicionar la feature a ELICITACION_COMPLETADA.
+  
+  Nota: sesionId se obtiene consultando:
+    GET {{apiUrl}}/sesiones-elicitacion/?feature_id={{featureId}}
+}

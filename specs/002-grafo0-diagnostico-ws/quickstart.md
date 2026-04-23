@@ -8,7 +8,7 @@
 ## Prerrequisitos
 
 - Python 3.12 instalado (`python --version` debe mostrar `3.12.x`)
-- PostgreSQL corriendo (local o via Docker)
+- PostgreSQL corriendo (local o via Podman)
 - MCP Server corriendo con Tool Contexto, Tool ADR, Tool Sesión y Tool InterruptHITL disponibles
 - API Backend corriendo con endpoint `POST /internal/features/{fid}/estado` disponible
 - `uv` como package manager (recomendado) o `pip`
@@ -296,14 +296,14 @@ grafo_0_diagnostico/
 
 ---
 
-## 7. Docker (desarrollo local completo)
+## 7. Podman (desarrollo local completo)
 
 ```bash
 # Desde la raíz del monorepo
-docker compose up grafo0 --build
+podman compose up grafo0 --build
 
 # O solo los servicios de soporte (PostgreSQL, MCP):
-docker compose up postgres mcp-server --build
+podman compose up postgres mcp-server --build
 # Luego el grafo en modo dev:
 cd grafo_0_diagnostico && uvicorn grafo_0.app:app --reload --port 8002
 ```

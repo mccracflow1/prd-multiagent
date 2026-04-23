@@ -105,11 +105,11 @@ El script verifica:
 
 ---
 
-## 7. Arranque con Docker (PostgreSQL incluido)
+## 7. Arranque con Podman (PostgreSQL incluido)
 
 ```bash
 # desde la raíz del proyecto
-docker compose up postgresql -d
+podman compose up postgresql -d
 DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/botsquad_grafo0 \
   uv run uvicorn grafo_0.app:app --port 8002
 ```

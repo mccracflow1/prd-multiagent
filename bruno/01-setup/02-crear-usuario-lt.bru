@@ -1,0 +1,36 @@
+meta {
+  name: 02 Crear Usuario LT
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{apiUrl}}/usuarios/
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "nombre": "Lider Tecnico",
+    "email": "lt@botsquad.dev",
+    "rol": "LT",
+    "password": "secret123"
+  }
+}
+
+script:post-response {
+  if (res.status === 201) {
+    bru.setVar("usuarioLtId", res.body.id);
+  }
+}
+
+docs {
+  Crea el usuario LT (Líder Técnico). Guarda el id en usuarioLtId automáticamente.
+  
+  El LT es el actor responsable de aprobar el GI final y generar los PRDs.
+}

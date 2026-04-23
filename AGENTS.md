@@ -418,7 +418,7 @@ Complete mockup with 13 screens at `frontend.pen`:
 Canonical source: `structurizr/workspace.dsl`
 
 ```bash
-docker compose up
+podman compose up
 # Open http://localhost:8080
 ```
 
@@ -465,7 +465,7 @@ docs/
 See full checklist in [`plan/CHECKLIST-GLOBAL.md`](plan/CHECKLIST-GLOBAL.md).
 
 ### Infrastructure
-- [ ] docker-compose up --build without errors
+- [ ] podman compose up --build without errors
 - [ ] All services healthy
 - [ ] PostgreSQL accessible
 - [ ] API and Frontend accessible

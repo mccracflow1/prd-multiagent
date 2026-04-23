@@ -131,7 +131,7 @@ class WebSocketManager:
             tipo=TipoEventoWS.INTERRUPT_HITL,
             feature_id=feature_id,
             payload={
-                "interrupt_id": interrupt_activo.get("interrupt_id", ""),
+                "interrupt_id": interrupt_activo.get("id", ""),
                 "tipo": interrupt_activo.get("tipo", ""),
                 "estado": interrupt_activo.get("estado", "ESPERANDO_RESPUESTA"),
                 "payload_interrupt": interrupt_activo.get("payload", {}),
@@ -141,7 +141,7 @@ class WebSocketManager:
             await ws.send_text(evento.to_json())
             logger.bind(feature_id=feature_id).info(
                 "ws.interrupt_activo_pusheado",
-                interrupt_id=interrupt_activo.get("interrupt_id"),
+                interrupt_id=interrupt_activo.get("id"),
             )
         except Exception as exc:
             logger.bind(feature_id=feature_id).warning(

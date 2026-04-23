@@ -63,14 +63,26 @@ class Grafo0Estado(TypedDict):
     reintentos_llm: int  # Contador acumulado de reintentos LLM
 
 
-def estado_inicial(feature_id: str) -> Grafo0Estado:
-    """Retorna el estado inicial mínimo para lanzar el grafo."""
+def estado_inicial(
+    feature_id: str,
+    titulo_idea: str = "",
+    descripcion_idea: str = "",
+    proyecto_id: str = "",
+    lt_responsable_id: str = "",
+) -> Grafo0Estado:
+    """Retorna el estado inicial para lanzar el grafo.
+
+    Los datos de la feature (titulo_idea, descripcion_idea, proyecto_id,
+    lt_responsable_id) son inyectados por el lanzador desde el cuerpo del
+    request POST /features/{id}/lanzar.  El nodo leer_contexto NO realiza
+    una llamada MCP para obtenerlos; simplemente los confirma desde el estado.
+    """
     return Grafo0Estado(
         feature_id=feature_id,
-        proyecto_id="",
-        titulo_idea="",
-        descripcion_idea="",
-        lt_responsable_id="",
+        proyecto_id=proyecto_id,
+        titulo_idea=titulo_idea,
+        descripcion_idea=descripcion_idea,
+        lt_responsable_id=lt_responsable_id,
         adrs_contexto=[],
         contenido_valido=False,
         intentos_contenido_invalido=0,

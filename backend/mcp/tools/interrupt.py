@@ -1,0 +1,95 @@
+"""Tool Interrupt HITL — todos los grafos (GRAFO_0 a GRAFO_4).
+
+Herramientas:
+  interrupt_crear        — crea un InterruptHITL al alcanzar un nodo de pausa
+  interrupt_leer_activo  — lee el interrupt activo o pendiente de una feature
+
+NOTA ARQUITECTÓNICA: marcar un interrupt como PROCESADO se hace vía HTTP al API
+Backend (canal aplicación), NO vía MCP. Ver cliente_interno.py en cada grafo.
+El API Backend aplica la guarda de deduplicación first-wins (FR-024).
+
+Respuesta de ambas herramientas: InterruptHITLRead
+  { id, feature_id, grafo_id, thread_id, tipo, estado,
+    payload, respuesta, creado_en, respondido_en }
+"""
+from __future__ import annotations
+
+import uuid
+
+from ...database import get_session
+from ...models.domain import EstadoInterruptHITL, TipoInterruptHITL
+from ...services import interrupt_service
+from ..acl import check_acl_interrupt
+from ..instance import mcp
+from ..serializer import _ser
+
+
+@mcp.tool()
+async def interrupt_crear(
+    grafo_id: str,
+    feature_id: str,
+    tipo: str,
+    thread_id: str,
+    payload: dict,
+) -> dict:
+    """
+    Crea un InterruptHITL cuando un grafo alcanza un nodo de pausa HITL.
+
+    Todos los grafos (GRAFO_0 a GRAFO_4) pueden usar esta herramienta.
+    El portal recibe la notificación vía SSE y muestra el interrupt al actor.
+
+    tipo:
+      DIAGNOSTICO_REVISION  — Grafo 0, Fase 0 (PO revisa diagnóstico)
+      COMPRENSION_REVISION  — Grafo 0, Fase 1 (PO aprueba comprensión)
+      TANDA_PREGUNTAS       — Grafo 1 (PO responde preguntas de elicitación)
+      GI_REVISION           — Grafo 2 (LT revisa GI Final)
+      PLAN_REVISION         — Grafo 3 (PO aprueba el plan de HUs)
+      HU_REVISION           — Grafo 3 (PO aprueba/itera las HUs generadas)
+      PRD_REVISION          — Grafo 4 (LT aprueba/revisa el PRD)
+
+    thread_id: ID del thread LangGraph para reanudar el grafo vía
+      POST /features/{fid}/hitl/responder → ainvoke(Command(resume=...)).
+      Por convención en este sistema: thread_id == feature_id.
+
+    Respuesta: InterruptHITLRead
+      { id, feature_id, grafo_id, thread_id, tipo, estado,
+        payload, respuesta, creado_en, respondido_en }
+    """
+    check_acl_interrupt(grafo_id)
+    async with get_session() as db:
+        interrupt = await interrupt_service.create(
+            db,
+            obj_in={
+                "feature_id": uuid.UUID(feature_id),
+                "grafo_id": grafo_id,
+                "tipo": TipoInterruptHITL(tipo),
+                "thread_id": thread_id,
+                "estado": EstadoInterruptHITL.ESPERANDO_RESPUESTA,
+                "payload": payload,
+            },
+        )
+        return _ser(interrupt)
+
+
+@mcp.tool()
+async def interrupt_leer_activo(
+    feature_id: str,
+) -> dict | None:
+    """
+    Lee el InterruptHITL activo (ESPERANDO_RESPUESTA) o RESPONDIDO para una feature.
+
+    El grafo llama esto tras reanudar (Command resume) para obtener la respuesta
+    del humano y continuar la ejecución.
+
+    Retorna None si no hay interrupt activo o pendiente de procesar.
+
+    Respuesta: InterruptHITLRead
+      { id, feature_id, grafo_id, thread_id, tipo, estado,
+        payload, respuesta, creado_en, respondido_en }
+      null si no existe interrupt activo.
+    """
+    async with get_session() as db:
+        interrupt = await interrupt_service.get_activo(
+            db, feature_id=uuid.UUID(feature_id)
+        )
+        return _ser(interrupt)

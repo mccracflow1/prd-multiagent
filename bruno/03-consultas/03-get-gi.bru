@@ -1,0 +1,21 @@
+meta {
+  name: 03 Get GI Final
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{apiUrl}}/features/{{featureId}}/gi
+  body: none
+  auth: none
+}
+
+docs {
+  Retorna el GI Final de la feature.
+  
+  Solo disponible desde estado GI_BORRADOR en adelante.
+  Retorna 404 si el GI aún no fue generado.
+  
+  El GI es el artefacto central del sistema — equivalente al PRD técnico.
+  Contiene: descripción funcional, componentes técnicos, ADRs, NFRs.
+}

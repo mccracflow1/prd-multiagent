@@ -1,0 +1,18 @@
+meta {
+  name: 05 Health Check Grafo 0
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{grafo0Url}}/health
+  body: none
+  auth: none
+}
+
+docs {
+  Health check del servicio Grafo 0 (puerto 8002).
+  Retorna 200 si el servicio está activo.
+  
+  Verificar antes de lanzar el grafo.
+}

@@ -17,7 +17,7 @@ from langchain_openai import AzureChatOpenAI
 
 from grafo_0.config import get_settings
 from grafo_0.estado import Grafo0Estado
-from grafo_0.prompts.orquestador import SYSTEM_PROMPT
+from grafo_0.prompts.orquestador import SYSTEM_PROMPT_FASE_1, cuerpo_artefacto
 from grafo_0.schemas import SeComp
 from grafo_0.transporte.evento_ws import TipoEventoWS, build_evento, payload_analizando
 from grafo_0.transporte.ws_manager import ws_manager
@@ -73,27 +73,19 @@ async def elaborar_comprension(estado: Grafo0Estado) -> dict[str, Any]:
     )
     structured_llm = llm.with_structured_output(SeComp)
 
-    se_diag_json = json.dumps(se_diag, ensure_ascii=False, indent=2)
+    se_diag_json = json.dumps(cuerpo_artefacto(se_diag), ensure_ascii=False, separators=(",", ":"))
 
     human_content = (
-        f"Basándote en el diagnóstico SE_DIAG confirmado por el PO, elabora una "
-        f"comprensión completa SE_COMP.\n\n"
-        f"**Feature ID**: {feature_id}\n"
+        f"Basándote en el diagnóstico SE_DIAG confirmado, elabora la comprensión SE_COMP.\n\n"
         f"**Título**: {titulo}\n"
         f"**Descripción**: {descripcion}\n\n"
         f"**Diagnóstico aprobado (SE_DIAG)**:\n```json\n{se_diag_json}\n```\n\n"
-        f"Genera un SE_COMP con los 5 campos obligatorios completos y no vacíos:\n"
-        f"- queSeVaAConstruir (mínimo 20 caracteres)\n"
-        f"- objetivoNegocio (mínimo 20 caracteres)\n"
-        f"- valorEntregado (mínimo 10 caracteres)\n"
-        f"- alcance (mínimo 10 caracteres)\n"
-        f"- fueraDeAlcance (opcional)\n\n"
-        f"El campo `feature_id` debe ser exactamente: `{feature_id}`\n"
-        f"NINGUNO de los 4 campos obligatorios puede estar vacío."
+        f"Completa los 4 campos obligatorios con contenido real y no vacío.\n"
+        f"El campo `feature_id` debe ser exactamente: `{feature_id}`"
     )
 
     messages = [
-        SystemMessage(content=SYSTEM_PROMPT),
+        SystemMessage(content=SYSTEM_PROMPT_FASE_1),
         HumanMessage(content=human_content),
     ]
 

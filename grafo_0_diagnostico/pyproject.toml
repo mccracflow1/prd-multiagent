@@ -44,6 +44,9 @@ dev = [
     "types-setuptools",
 ]
 
+[project.scripts]
+grafo-0 = "grafo_0.__main__:main"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

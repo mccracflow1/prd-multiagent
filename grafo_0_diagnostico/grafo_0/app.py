@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import structlog
 from fastapi import FastAPI
@@ -29,14 +29,24 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     settings = get_settings()
 
     # 1. Logging estructurado
-    configure_logging(settings.log_level)
+    configure_logging(settings.log_level, settings.log_format)
 
     # 2. Trazas distribuidas
     configure_tracing(otlp_endpoint=settings.otel_exporter_otlp_endpoint)
 
     logger.info("grafo_0_diagnostico.iniciando", puerto=8002)
 
-    # 3. Checkpointer PostgreSQL — kept open for the entire lifetime of the service.
+    # 3. MCP Client — debe inicializarse antes del grafo para que leer_adrs funcione.
+    #    Si el MCP Server no está disponible, se registra un warning y se continúa
+    #    (leer_adrs tiene fallo graceful y retornará adrs_contexto=[]).
+    from grafo_0.herramientas.mcp_cliente import mcp_client
+
+    try:
+        await mcp_client.initialize(settings.mcp_server_url)
+    except Exception as exc:
+        logger.warning("grafo_0_diagnostico.mcp_cliente.fallo_inicializacion", error=str(exc))
+
+    # 4. Checkpointer PostgreSQL — kept open for the entire lifetime of the service.
     #    Si la DB no está disponible, el servicio arranca de todos modos (para tests).
     try:
         from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
@@ -46,7 +56,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
         async with AsyncPostgresSaver.from_conn_string(settings.database_url) as saver:
             await saver.setup()
-            await _crear_indice_checkpoints(saver)
 
             # Compilar el grafo con el checkpointer y registrar el singleton
             graph = compile_graph(saver)
@@ -59,24 +68,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     except Exception as exc:
         logger.warning("grafo_0_diagnostico.checkpointer.fallo", error=str(exc))
         # Arranca sin checkpointer — útil en tests con InMemorySaver inyectado
-        logger.cd("grafo_0_diagnostico.listo_sin_checkpointer")
+        logger.info("grafo_0_diagnostico.listo_sin_checkpointer")
         yield
         logger.info("grafo_0_diagnostico.deteniendo")
-
-
-async def _crear_indice_checkpoints(saver: Any) -> None:
-    """Crea el índice de performance en langgraph_checkpoints si no existe."""
-    try:
-        # AsyncPostgresSaver expone la conexión interna via conn
-        if hasattr(saver, "conn") and saver.conn is not None:
-            await saver.conn.execute(
-                """
-                CREATE INDEX IF NOT EXISTS idx_langgraph_checkpoints_thread
-                ON langgraph_checkpoints(thread_id, checkpoint_ns)
-                """
-            )
-    except Exception as exc:
-        logger.warning("grafo_0.indice.no_creado", error=str(exc))
 
 
 def create_app() -> FastAPI:
@@ -92,10 +86,12 @@ def create_app() -> FastAPI:
 
     # --- Routers ---
     from grafo_0.routers import hitl as hitl_router
+    from grafo_0.routers import lanzar as lanzar_router
     from grafo_0.routers import websocket as ws_router
 
     app.include_router(ws_router.router)
     app.include_router(hitl_router.router)
+    app.include_router(lanzar_router.router)
 
     # --- Health endpoints ---
     @app.get("/health", tags=["health"])

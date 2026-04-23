@@ -1,0 +1,33 @@
+meta {
+  name: 03 Ver Interrupt Activo
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{grafo0Url}}/features/{{featureId}}/hitl/activo
+  body: none
+  auth: none
+}
+
+script:post-response {
+  if (res.status === 200 && res.body && res.body.id) {
+    bru.setVar("interruptId", res.body.id);
+  }
+}
+
+docs {
+  Consulta el interrupt HITL activo para la feature.
+  Guarda el id en interruptId automáticamente.
+  
+  Retorna null si no hay interrupt activo (grafo aún no llegó al punto de pausa).
+  
+  El interrupt contiene:
+    - id: UUID del interrupt
+    - tipo: DIAGNOSTICO_REVISION | COMPRENSION_REVISION
+    - payload: objeto con el diagnóstico o comprensión generados por el grafo
+    - estado: ESPERANDO_RESPUESTA
+  
+  Alternativa: conectar WebSocket ws://localhost:8002/ws/features/{{featureId}}
+  y el servidor empuja el interrupt automáticamente al conectar.
+}

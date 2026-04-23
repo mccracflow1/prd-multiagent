@@ -5,8 +5,11 @@ Spec: T040
 Funciones:
 - señalizar_estado_elicitando(feature_id): POST /internal/features/{fid}/estado
 - actualizar_idea_feature(feature_id, titulo_idea, descripcion_idea): PATCH /internal/features/{fid}/idea
+- marcar_interrupt_procesado(interrupt_id): PUT /interrupts/{interrupt_id}
+    Marca un interrupt como PROCESADO. Reemplaza la tool MCP inexistente
+    interrupt_hitl_marcar_respondido (FR-024 — primera-en-llegar-gana).
 
-Ambas usan tenacity retry 3× exponential backoff y emiten GRAFO_ERROR via WS en
+Todas usan tenacity retry 3× exponential backoff y emiten GRAFO_ERROR via WS en
 fallo persistente.
 """
 from __future__ import annotations
@@ -49,7 +52,7 @@ async def señalizar_estado_elicitando(feature_id: str) -> None:
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.post(
                 f"{settings.api_backend_url}/internal/features/{feature_id}/estado",
-                json={"estado": "ELICITANDO"},
+                json={"estado_flujo_feature": "ELICITANDO"},
                 headers={"X-Service-Token": settings.service_token},
             )
             resp.raise_for_status()
@@ -111,4 +114,63 @@ async def actualizar_idea_feature(
                 ),
             ),
         )
+        raise
+
+
+@retry(
+    stop=stop_after_attempt(3),
+    wait=wait_exponential(multiplier=1, min=1, max=10),
+    retry=retry_if_exception_type(_RETRYABLE),
+    reraise=True,
+)
+async def marcar_interrupt_procesado(interrupt_id: str) -> bool:
+    """PUT /interrupts/{interrupt_id} — marca el interrupt como PROCESADO (FR-024).
+
+    Implementa la deduplicación primera-en-llegar-gana:
+    - Retorna True  si el interrupt estaba ESPERANDO_RESPUESTA y fue marcado PROCESADO.
+    - Retorna False si el interrupt ya estaba en otro estado (ya respondido por otro cliente).
+
+    NOTA ARQUITECTÓNICA: el MCP Server no expone una tool para esta operación.
+    El canal correcto es el API Backend (canal aplicación), que aplica la guarda
+    de estado atómicamente vía interrupt_service.update().
+    """
+    settings = get_settings()
+    log = logger.bind(interrupt_id=interrupt_id, nodo="marcar_interrupt_procesado")
+    log.info("cliente_interno.marcar_interrupt_procesado.INICIADO")
+
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            # Primero leemos el estado actual para implementar la guarda de deduplicación
+            resp_get = await client.get(
+                f"{settings.api_backend_url}/interrupts/{interrupt_id}",
+                headers={"X-Service-Token": settings.service_token},
+            )
+            if resp_get.status_code == 404:
+                log.warning("cliente_interno.marcar_interrupt_procesado.NO_ENCONTRADO")
+                return False
+
+            resp_get.raise_for_status()
+            interrupt_data = resp_get.json()
+
+            estado_actual = interrupt_data.get("estado", "")
+            if estado_actual != "ESPERANDO_RESPUESTA":
+                log.info(
+                    "cliente_interno.marcar_interrupt_procesado.DUPLICADO",
+                    estado_actual=estado_actual,
+                )
+                return False
+
+            # Marcar como PROCESADO
+            resp_put = await client.put(
+                f"{settings.api_backend_url}/interrupts/{interrupt_id}",
+                json={"estado": "PROCESADO"},
+                headers={"X-Service-Token": settings.service_token},
+            )
+            resp_put.raise_for_status()
+
+        log.info("cliente_interno.marcar_interrupt_procesado.COMPLETADO")
+        return True
+
+    except Exception as exc:
+        log.error("cliente_interno.marcar_interrupt_procesado.ERROR", error=str(exc))
         raise

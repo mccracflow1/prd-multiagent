@@ -17,7 +17,7 @@ from langchain_openai import AzureChatOpenAI
 
 from grafo_0.config import get_settings
 from grafo_0.estado import Grafo0Estado
-from grafo_0.prompts.orquestador import SYSTEM_PROMPT
+from grafo_0.prompts.orquestador import SYSTEM_PROMPT_FASE_0, proyectar_adrs
 from grafo_0.schemas import SeDiag
 from grafo_0.transporte.evento_ws import TipoEventoWS, build_evento, payload_analizando
 from grafo_0.transporte.ws_manager import ws_manager
@@ -67,7 +67,7 @@ async def analizar_idea(estado: Grafo0Estado) -> dict[str, Any]:
     structured_llm = llm.with_structured_output(SeDiag)
 
     adrs_text = (
-        json.dumps(adrs_contexto, ensure_ascii=False, indent=2)
+        json.dumps(proyectar_adrs(adrs_contexto), ensure_ascii=False, separators=(",", ":"))
         if adrs_contexto
         else "Sin ADRs registrados para este proyecto."
     )
@@ -80,8 +80,7 @@ async def analizar_idea(estado: Grafo0Estado) -> dict[str, Any]:
         )
 
     human_content = (
-        f"Analiza la siguiente idea de feature de software y produce un diagnóstico SE_DIAG.\n\n"
-        f"**Feature ID**: {feature_id}\n"
+        f"Analiza la siguiente idea de feature y produce el diagnóstico SE_DIAG.\n\n"
         f"**Título**: {titulo}\n"
         f"**Descripción**: {descripcion}\n\n"
         f"**ADRs vigentes del proyecto**:\n{adrs_text}"
@@ -90,7 +89,7 @@ async def analizar_idea(estado: Grafo0Estado) -> dict[str, Any]:
     )
 
     messages = [
-        SystemMessage(content=SYSTEM_PROMPT),
+        SystemMessage(content=SYSTEM_PROMPT_FASE_0),
         HumanMessage(content=human_content),
     ]
 
