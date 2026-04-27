@@ -88,7 +88,7 @@ class WebSocketManager:
             span.set_attribute("ws.num_clients", len(sockets))
 
             if not sockets:
-                logger.bind(feature_id=feature_id).debug(
+                logger.bind(feature_id=feature_id).info(
                     "ws.broadcast.sin_clientes",
                     tipo_evento=evento.tipo_evento.value,
                 )
