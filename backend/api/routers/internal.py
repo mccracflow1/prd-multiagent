@@ -3,13 +3,18 @@ Router interno — sólo accesible con X-Service-Token.
 Usado por los grafos LangGraph para señalizar transiciones de estado.
 """
 import uuid
+import logging
 
+import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
 from ..dependencies import DbSession, verify_service_token
 from ...services import feature_service, sesion_service
-from ...models.domain import EstadoFlujoFeature, EstadoSesion
+from ...models.domain import EstadoFlujoFeature
 from ...schemas.domain import FeatureEstadoInternoUpdate, FeatureIdeaUpdate, FeatureRead
+from ...config import settings
+
+logger = logging.getLogger(__name__)
 
 # Estados que los grafos pueden señalizar automáticamente
 ESTADOS_INTERNOS_PERMITIDOS = {
@@ -18,6 +23,24 @@ ESTADOS_INTERNOS_PERMITIDOS = {
 }
 
 router = APIRouter(prefix="/internal", tags=["Internal (service token only)"])
+
+
+async def _lanzar_grafo_1(feature_id: str, proyecto_id: str = "") -> None:
+    """Llama al endpoint POST /features/{id}/lanzar del Grafo 1.
+
+    Se ejecuta como BackgroundTask — un fallo aquí no bloquea la respuesta al Grafo 0.
+    """
+    url = f"{settings.GRAFO1_URL}/features/{feature_id}/lanzar"
+    payload = {"feature_id": feature_id, "proyecto_id": proyecto_id}
+    headers = {"X-Service-Token": settings.SERVICE_TOKEN}
+
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.post(url, json=payload, headers=headers)
+            resp.raise_for_status()
+        logger.info("internal._lanzar_grafo_1.OK feature_id=%s status=%s", feature_id, resp.status_code)
+    except Exception as exc:
+        logger.error("internal._lanzar_grafo_1.ERROR feature_id=%s error=%s", feature_id, exc)
 
 
 @router.post(
@@ -59,7 +82,7 @@ async def senal_interna_estado(
             db,
             obj_in={"feature_id": feature_id, "numero_rondas": 0},
         )
-        # TODO: background_tasks.add_task(lanzar_grafo_1, feature_id=feature_id)
+        background_tasks.add_task(_lanzar_grafo_1, str(feature_id))
 
     # GI_FINAL_PENDIENTE: no dispara grafo, espera HITL del LT
     return feature
