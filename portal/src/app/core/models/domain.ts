@@ -1,0 +1,293 @@
+// ── Enums ─────────────────────────────────────────────────────────────────────
+
+export type EstadoFlujoFeature =
+  | 'BORRADOR'
+  | 'DIAGNOSTICANDO'
+  | 'ELICITANDO'
+  | 'ELICITACION_COMPLETADA'
+  | 'GI_BORRADOR'
+  | 'DEFINIENDO_REQ_TECNICOS'
+  | 'GI_FINAL_PENDIENTE'
+  | 'REQ_TECNICOS_APROBADOS'
+  | 'GENERANDO_HU'
+  | 'HU_APROBADAS'
+  | 'LISTA_PARA_DESARROLLO';
+
+export type RolUsuario = 'PO' | 'LT' | 'ADMIN';
+
+// ── Proyecto ──────────────────────────────────────────────────────────────────
+
+export interface Proyecto {
+  id: string;
+  nombre: string;
+  descripcion?: string;
+  propietario_id: string;
+  creado_en: string;
+  actualizado_en: string;
+}
+
+export interface ProyectoCreate {
+  nombre: string;
+  descripcion?: string;
+  propietario_id: string;
+}
+
+// ── Usuario ───────────────────────────────────────────────────────────────────
+
+export interface Usuario {
+  id: string;
+  nombre: string;
+  email: string;
+  rol: RolUsuario;
+  activo?: boolean;
+  creado_en?: string;
+}
+
+// ── Feature ───────────────────────────────────────────────────────────────────
+
+export interface Feature {
+  id: string;
+  titulo_idea: string;
+  descripcion_idea: string;
+  estado_flujo_feature: EstadoFlujoFeature;
+  proyecto_id: string;
+  lt_responsable_id?: string;
+  gi_artefacto_id?: string;
+  creado_en: string;
+  actualizado_en: string;
+}
+
+export interface FeatureCreate {
+  titulo_idea: string;
+  descripcion_idea: string;
+  proyecto_id: string;
+  lt_responsable_id?: string;
+}
+
+// ── Interrupt HITL ────────────────────────────────────────────────────────────
+
+export type TipoInterrupt =
+  | 'DIAGNOSTICO_REVISION'
+  | 'COMPRENSION_REVISION'
+  | 'TANDA_PREGUNTAS'
+  | 'GI_BORRADOR_REVISION';
+export type EstadoInterrupt = 'ESPERANDO_RESPUESTA' | 'RESPONDIDO' | 'ABANDONADO';
+
+export interface InterruptHITL {
+  id: string;
+  feature_id: string;
+  tipo: TipoInterrupt;
+  payload: Record<string, unknown>;
+  estado: EstadoInterrupt;
+  thread_id?: string;
+  creado_en: string;
+}
+
+export interface InterruptResponder {
+  interrupt_id: string;
+  tipo: 'CONFIRMACION' | 'APROBACION' | 'CORRECCION' | 'ABANDONO';
+  payload: Record<string, unknown>;
+}
+
+// ── Artefacto Memoria ─────────────────────────────────────────────────────────
+
+export interface ArtefactoMemoria {
+  id: string;
+  feature_id: string;
+  tipo_artefacto: string;
+  grafo_id?: string;
+  contenido: Record<string, unknown>;
+  version: number;
+  creado_en: string;
+}
+
+// ── GI Borrador (Grafo 1) ─────────────────────────────────────────────────────
+
+export interface GiBorradorSeccion {
+  titulo: string;
+  contenido: string;
+  estado: 'COMPLETO' | 'PARCIAL' | 'PENDIENTE';
+  ronda?: number;
+}
+
+// Tipos del contenido del GI Borrador generado por el Grafo 1
+export interface GiCasoUso {
+  id: string;
+  actor: string;
+  titulo: string;
+  flujoNormal: string;
+  flujoAlternativo?: string | null;
+  precondiciones: string;
+  postcondiciones: string;
+  condicionesBorde?: string[];
+}
+
+export interface GiReglaNegocio {
+  id: string;
+  tipo: 'RESTRICCION' | 'PROCESO' | 'DISPARADOR' | string;
+  condicion: string;
+  descripcion: string;
+}
+
+export interface GiCriterioAceptacion {
+  id: string;
+  moscow: 'MUST' | 'SHOULD' | 'COULD' | 'WONT' | string;
+  descripcion: string;
+  origenId?: string;
+}
+
+export interface GiFlujoUX {
+  pantalla: string;
+  estadosUI: string[];
+  accesibilidad: string;
+}
+
+export interface GiEntidadDatos {
+  nombre: string;
+  owner: string;
+  accion: 'NUEVA' | 'MODIFICADA' | string;
+  sensible: boolean;
+  cicloVida: string;
+}
+
+export interface GiRequisitoLegal {
+  tipo: string;
+  aplicable: boolean;
+  descripcion: string;
+}
+
+export interface GiDependenciaExterna {
+  tipo: string;
+  sistema: string;
+  descripcion: string;
+}
+
+export interface GiVacio {
+  area: string;
+  descripcion: string;
+}
+
+export interface GiCalidadRequisito {
+  requisitoId: string;
+  dimensionFallida: string;
+  descripcionProblema: string;
+  accionRequerida: string;
+}
+
+export interface GiRequirementSmell {
+  tipo: string;
+  texto: string;
+  descripcion: string;
+  sugerencia: string;
+}
+
+export interface GiSupuesto {
+  supuesto: string;
+  riesgo: string;
+}
+
+export interface GiRiesgoTemprano {
+  impacto: 'ALTO' | 'MEDIO' | 'BAJO' | string;
+  descripcion: string;
+}
+
+export interface GiCasoBorde {
+  descripcion: string;
+  impacto: string;
+}
+
+export interface GiImpacto {
+  modulosAfectados: string[];
+  featuresAfectadas: string[];
+  superficieRegresion: string;
+}
+
+export interface GiBorradorContenido {
+  version?: number;
+  feature_id?: string;
+  segmentacion?: string;
+  alcanceMVP?: string;
+  flujoExtremoAExtremo?: string;
+  evaluacionAlcance?: { tipo: string; justificacion: string; recomendacion?: string | null };
+  casosDeUso?: GiCasoUso[];
+  reglasNegocio?: GiReglaNegocio[];
+  criteriosAceptacionPreliminares?: GiCriterioAceptacion[];
+  flujosUX?: GiFlujoUX[];
+  entidadesDatos?: GiEntidadDatos[];
+  impactoEsquema?: string;
+  requisitosLegales?: GiRequisitoLegal[];
+  dependenciasExternas?: GiDependenciaExterna[];
+  vaciosDetectados?: GiVacio[];
+  calidadRequisitos?: GiCalidadRequisito[];
+  requirementsSmells?: GiRequirementSmell[];
+  supuestosImplicitos?: GiSupuesto[];
+  riesgosTecnicosTemprano?: GiRiesgoTemprano[];
+  casosBorde?: GiCasoBorde[];
+  impacto?: GiImpacto;
+  interaccionesNoTriviales?: Array<{ tipo: string; descripcion: string }>;
+  stakeholdersIREB?: Array<{ nombre: string; categoria: string; requisitoORestriccion: string }>;
+  conflictos?: unknown[];
+  conflictosADR?: unknown[];
+  contradiccionesDetectadas?: unknown[];
+  restriccionesTecnicas?: Array<{ descripcion: string; impactoFuncional: string }>;
+  componentesImplicados?: Array<{ nombre: string; rol: string }>;
+  correccionesPO?: string | null;
+  ambiguedadesFuncionales?: Array<{ tipo: string; contexto: string; pregunta: string }>;
+  dependenciasEntreRequisitos?: Array<{ requisitoOrigen: string; requisitoDependiente: string; naturaleza: string; bloqueaDesarrollo: boolean }>;
+  dependenciasTecnicasInternas?: Array<{ sistema: string; descripcion: string }>;
+  restriccionesExternas?: Array<{ sistema: string; descripcion: string }>;
+  requisitosTransicion?: Array<{ descripcion: string; impactoUsuario: string }>;
+  justificacionSegmentacion?: string;
+}
+
+export interface GiBorrador {
+  // Estructura real que devuelve el backend (wrapping el contenido)
+  version: string | number;
+  feature_id: string;
+  estado: 'EN_CONSTRUCCION' | 'BORRADOR';
+  // Campos del GI antiguo (compatibilidad)
+  descripcionGeneral?: string;
+  criteriosAceptacion?: Array<{ id: string; descripcion: string }>;
+  requisitosNoFuncionales?: Array<{ id: string; metrica: string; valor: string; unidad?: string }>;
+  flujosPrincipales?: Array<{ id: string; nombre: string; pasos: string[] }>;
+  consideracionesLegales?: string;
+  impactoModulos?: string;
+  secciones?: GiBorradorSeccion[];
+  pendientes?: string[];
+  rondaActual?: number;
+  totalRondas?: number;
+  // Contenido rico del Grafo 1 (estructura nueva)
+  contenido?: GiBorradorContenido;
+}
+
+// ── Sesión Elicitación ────────────────────────────────────────────────────────
+
+export interface SesionElicitacion {
+  id: string;
+  feature_id: string;
+  numero: number;
+  cerrada: boolean;
+  creado_en: string;
+}
+
+// ── Estado descriptivo de la feature en el stepper ────────────────────────────
+
+export interface StepInfo {
+  label: string;
+  estado: EstadoFlujoFeature;
+  index: number;
+}
+
+export const STEPS: StepInfo[] = [
+  { label: '1 · Borrador',       estado: 'BORRADOR',                  index: 0 },
+  { label: '2 · Diagnosticando', estado: 'DIAGNOSTICANDO',            index: 1 },
+  { label: '3 · Elicitando',     estado: 'ELICITANDO',                index: 2 },
+  { label: '4 · Elic. Completa', estado: 'ELICITACION_COMPLETADA',    index: 3 },
+  { label: '5 · GI Borrador',    estado: 'GI_BORRADOR',               index: 4 },
+  { label: '6 · Def. Técnica',   estado: 'DEFINIENDO_REQ_TECNICOS',   index: 5 },
+  { label: '7 · GI Final Pend.', estado: 'GI_FINAL_PENDIENTE',        index: 6 },
+  { label: '8 · Req. Aprobados', estado: 'REQ_TECNICOS_APROBADOS',    index: 7 },
+  { label: '9 · Gen. HU',        estado: 'GENERANDO_HU',              index: 8 },
+  { label: '10 · HU Aprobadas',  estado: 'HU_APROBADAS',              index: 9 },
+  { label: '11 · Lista Dev',     estado: 'LISTA_PARA_DESARROLLO',     index: 10 },
+];

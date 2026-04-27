@@ -1,0 +1,572 @@
+<div class="shell">
+
+  <!-- ── NAV (fiel al pen S2: rol pill + nombre separados) ──────────────── -->
+  <nav class="nav">
+    <span class="logo">botsquad·studio</span>
+    <div class="nav-sp">
+      @if (feature(); as f) {
+        <span class="nav-title">{{ f.titulo_idea }}</span>
+      }
+    </div>
+    <div class="nav-right">
+      <span class="rol-pill">PO</span>
+      <span class="nav-user">María García</span>
+    </div>
+  </nav>
+
+  <!-- ── BREADCRUMB / STEPPER (fiel al pen S2) ──────────────────────────── -->
+  <div class="bc">
+    @for (step of steps; track step.estado; let i = $index) {
+      @if (i < currentStepIndex()) {
+        <span class="bc-done">✓ {{ step.label }}  ——  </span>
+      } @else if (i === currentStepIndex()) {
+        <span class="bc-active">
+          <span class="bc-dot"></span>{{ step.label }}
+        </span>
+      } @else {
+        <span class="bc-pending">  ——  {{ step.label }}</span>
+      }
+    }
+  </div>
+
+  <!-- ── BODY ────────────────────────────────────────────────────────────── -->
+  @if (cargando()) {
+    <div class="loading-full">Cargando...</div>
+  } @else {
+    <div class="main">
+
+      <!-- ── PANEL IZQUIERDO ─────────────────────────────────────────────── -->
+      <div class="left">
+
+        <!-- Header izquierdo -->
+        <div class="lhdr">
+          <span class="lhdr-title">Diagnóstico del Agente</span>
+          <div class="lhdr-meta">
+            <span class="meta-fase">Fase {{ faseActiva() === 'fase1' ? '1' : '0' }} — {{ faseActiva() === 'fase1' ? 'Comprensión' : 'Diagnóstico' }}</span>
+            <span class="meta-ia">IA activa</span>
+          </div>
+        </div>
+
+        <!-- Chat -->
+        <div class="chat" #chatEl>
+          @if (mensajes().length === 0) {
+            <div class="chat-empty">
+              <p>El agente está procesando la feature.</p>
+              <p class="chat-empty-sub">Los resultados aparecerán aquí automáticamente.</p>
+            </div>
+          }
+
+          @for (msg of mensajes(); track msg.timestamp.getTime()) {
+
+            <!-- Burbuja agente: texto simple -->
+            @if (msg.tipo === 'agente' && msg.texto && !msg.diagCard && !msg.fase1Card && !msg.interruptCard) {
+              <div class="msg-agente">
+                <span class="chip chip-orch">{{ msg.subagente ?? 'Orquestador — Grafo 0' }}</span>
+                <div class="bubble bubble-agente">
+                  <p class="msg-text">{{ msg.texto }}</p>
+                </div>
+              </div>
+
+            <!-- Burbuja diagCard (DIAGNÓSTICO — Fase 0) -->
+            } @else if (msg.tipo === 'agente' && msg.diagCard) {
+              <div class="msg-agente">
+                <span class="chip chip-orch">{{ msg.subagente ?? 'Orquestador — Grafo 0' }}</span>
+                <div class="diag-card">
+                  <span class="diag-card-hdr">DIAGNÓSTICO — Fase 0</span>
+
+                  @if (msg.diagCard.info_presente.length) {
+                    <div class="diag-sec">
+                      <span class="diag-sec-h green">Información presente:</span>
+                      @for (item of msg.diagCard.info_presente; track $index) {
+                        <p class="diag-item green-text">✓  {{ item }}</p>
+                      }
+                    </div>
+                  }
+
+                  @if (msg.diagCard.vacios.length) {
+                    <div class="diag-sec">
+                      <span class="diag-sec-h yellow">Vacíos identificados:</span>
+                      @for (item of msg.diagCard.vacios; track $index) {
+                        <p class="diag-item yellow-text">?  {{ item }}</p>
+                      }
+                    </div>
+                  }
+
+                  @if (msg.diagCard.supuestos.length) {
+                    <div class="diag-sec">
+                      <span class="diag-sec-h red">Supuestos implícitos detectados:</span>
+                      @for (item of msg.diagCard.supuestos; track $index) {
+                        <p class="diag-item red-text">⚠  {{ item }}</p>
+                      }
+                    </div>
+                  }
+
+                  @if (msg.diagCard.contradicciones && msg.diagCard.contradicciones.length) {
+                    <div class="diag-sec">
+                      <span class="diag-sec-h red">Contradicciones:</span>
+                      @for (item of msg.diagCard.contradicciones; track $index) {
+                        <p class="diag-item red-text">✗  {{ item }}</p>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+
+            <!-- Burbuja fase1Card (COMPRENSIÓN — Fase 1) -->
+            } @else if (msg.tipo === 'agente' && msg.fase1Card) {
+              <div class="msg-agente">
+                <span class="chip chip-orch">{{ msg.subagente ?? 'Orquestador — Grafo 0' }}</span>
+                <div class="fase1-card">
+                  <span class="fase1-card-hdr">COMPRENSIÓN — Fase 1</span>
+                  <p class="fase1-card-text">{{ msg.fase1Card.resumen }}</p>
+                </div>
+              </div>
+
+            <!-- Interrupt card (banner amarillo con preguntas) -->
+            } @else if (msg.tipo === 'agente' && msg.interruptCard) {
+              <div class="msg-agente">
+                <span class="chip chip-orch">{{ msg.subagente ?? 'Orquestador — Grafo 0' }}</span>
+                <div class="interrupt-card">
+                  <span class="interrupt-lbl">INTERRUPT — {{ msg.interruptCard.fase }}</span>
+                  @for (pregunta of msg.interruptCard.preguntas; track $index) {
+                    <div class="interrupt-q">
+                      <span class="interrupt-q-n">{{ $index + 1 }}.</span>
+                      <span class="interrupt-q-t">{{ pregunta }}</span>
+                    </div>
+                  }
+                </div>
+              </div>
+
+            <!-- Respuesta del PO -->
+            } @else if (msg.tipo === 'po') {
+              <div class="msg-po">
+                <span class="chip chip-po">PO · María García</span>
+                <div class="bubble bubble-po">
+                  <p class="msg-text">{{ msg.texto }}</p>
+                </div>
+              </div>
+
+            <!-- Sistema -->
+            } @else if (msg.tipo === 'sistema') {
+              <div class="sistema-msg">{{ msg.texto }}</div>
+            }
+
+          }
+        </div>
+
+        <!-- ── INPUT AREA (fiel al pen: inputBox + Confirmar + Solicitar ajuste) -->
+        <div class="input-area">
+
+          @if (modoCorreccion()) {
+            <!-- Modo corrección: misma fila que el estado normal -->
+            <div class="input-row">
+              <textarea
+                class="corr-textarea"
+                placeholder="Escribe tu corrección o ajuste..."
+                [value]="correccionTexto()"
+                (input)="correccionTexto.set($any($event.target).value)"
+                (keydown.escape)="modoCorreccion.set(false); correccionTexto.set('')"
+              ></textarea>
+              <button
+                class="btn-confirmar"
+                (click)="solicitarAjuste()"
+                [disabled]="respondiendo() || !correccionTexto().trim()"
+              >
+                Enviar →
+              </button>
+              <button
+                class="btn-ajuste"
+                (click)="modoCorreccion.set(false); correccionTexto.set('')"
+                [disabled]="respondiendo()"
+              >
+                Cancelar
+              </button>
+            </div>
+          } @else {
+            <!-- Estado normal: inputBox + 2 botones del pen -->
+            <div class="input-row">
+              <div class="input-box">
+                <span class="input-box-ph">Confirmar o corregir diagnóstico...</span>
+              </div>
+              @if (tieneInterruptActivo) {
+                <button
+                  class="btn-confirmar"
+                  (click)="confirmar()"
+                  [disabled]="respondiendo()"
+                >
+                  @if (esInterruptComprension) { Aprobar ✓ } @else { Confirmar → }
+                </button>
+                <button
+                  class="btn-ajuste"
+                  (click)="modoCorreccion.set(true)"
+                  [disabled]="respondiendo()"
+                >
+                  Solicitar ajuste
+                </button>
+              } @else if (grafoEnProceso) {
+                <span class="waiting-row">
+                  <span class="waiting-dot"></span>
+                  <span class="waiting-text">Agente procesando...</span>
+                </span>
+                <button class="btn-gray-sm" (click)="volver()">← Dashboard</button>
+              } @else {
+                <!-- Diagnóstico ya completado pero sin interrupt activo (reset o recarga) -->
+                <button class="btn-confirmar" (click)="relanzarGrafo()">Relanzar diagnóstico →</button>
+                <button class="btn-gray-sm" (click)="volver()">← Dashboard</button>
+              }
+            </div>
+          }
+
+          @if (errorMsg()) {
+            <div class="error-msg">{{ errorMsg() }}</div>
+          }
+        </div>
+      </div>
+
+      <!-- Divider -->
+      <div class="div-vert"></div>
+
+      <!-- ── PANEL DERECHO ───────────────────────────────────────────────── -->
+      <div class="right">
+
+        <!-- Tabs: Idea Original | Artefacto Diagnóstico | Comprensión -->
+        <div class="rhdr">
+          <button
+            class="rtab"
+            [class.rtab-active]="tabActivo() === 'idea'"
+            (click)="tabActivo.set('idea')"
+          >Idea Original</button>
+          <button
+            class="rtab rtab-comprension"
+            [class.rtab-active]="tabActivo() === 'artefacto'"
+            (click)="tabActivo.set('artefacto')"
+          >
+            Artefacto Diagnóstico
+            <span class="rtab-badge rtab-badge-blue">Fase 0</span>
+          </button>
+          @if (comprension()) {
+            <button
+              class="rtab rtab-comprension"
+              [class.rtab-active]="tabActivo() === 'comprension'"
+              (click)="tabActivo.set('comprension')"
+            >
+              Comprensión
+              <span class="rtab-badge">Fase 1</span>
+            </button>
+          }
+        </div>
+
+        <div class="rcont">
+
+          <!-- ── Tab: Idea Original ──────────────────────────────────────── -->
+          @if (tabActivo() === 'idea') {
+            @if (feature(); as f) {
+              <div class="idea-card">
+                <span class="card-title blue">Idea enviada por el PO</span>
+
+                <span class="field-label">Nombre</span>
+                <p class="field-val bold">{{ f.titulo_idea }}</p>
+
+                <span class="field-label">Descripción</span>
+                <p class="field-val muted">{{ f.descripcion_idea }}</p>
+
+                <span class="field-label">Proyecto</span>
+                <p class="field-val muted">{{ f.proyecto_id }}</p>
+
+                @if (f.lt_responsable_id) {
+                  <span class="field-label">Líder Técnico</span>
+                  <p class="field-val muted">{{ f.lt_responsable_id }}</p>
+                }
+              </div>
+            }
+          }
+
+          <!-- ── Tab: Artefacto Diagnóstico ─────────────────────────────── -->
+          @if (tabActivo() === 'artefacto') {
+
+            @if (diagnosticoParsed(); as dp) {
+
+              <!-- Header -->
+              <div class="comp-header">
+                <div class="comp-header-left">
+                  <span class="card-title blue">Artefacto Diagnóstico</span>
+                  <span class="comp-badge ci-badge-blue">SE_DIAG</span>
+                </div>
+                <span class="comp-sub">Grafo 0 · Fase 0 — versión {{ dp.version }}</span>
+              </div>
+
+              <!-- Evaluación de alcance -->
+              @if (dp.evaluacionAlcance.justificacion) {
+                <div class="ci-card ci-card-blue">
+                  <span class="ci-icon">📐</span>
+                  <div class="ci-body">
+                    <span class="ci-label">
+                      Evaluación de alcance
+                      @if (dp.evaluacionAlcance.tipo) {
+                        <span class="ci-tag ci-tag-blue">{{ dp.evaluacionAlcance.tipo }}</span>
+                      }
+                    </span>
+                    <p class="ci-value">{{ dp.evaluacionAlcance.justificacion }}</p>
+                    @if (dp.evaluacionAlcance.recomendacion && dp.evaluacionAlcance.recomendacion !== 'null') {
+                      <p class="ci-value ci-value-muted">↳ {{ dp.evaluacionAlcance.recomendacion }}</p>
+                    }
+                  </div>
+                </div>
+              }
+
+              <!-- Vacíos detectados -->
+              @if (dp.vaciosDetectados.length) {
+                <div class="ci-card ci-card-amber">
+                  <span class="ci-icon">?</span>
+                  <div class="ci-body">
+                    <span class="ci-label">Vacíos detectados ({{ dp.vaciosDetectados.length }})</span>
+                    <div class="ci-item-list">
+                      @for (v of dp.vaciosDetectados; track $index) {
+                        <div class="ci-item ci-item-amber">
+                          <span class="ci-item-tag">{{ v.area }}</span>
+                          <p class="ci-item-desc">{{ v.descripcion }}</p>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                </div>
+              }
+
+              <!-- Supuestos implícitos -->
+              @if (dp.supuestosImplicitos.length) {
+                <div class="ci-card ci-card-red">
+                  <span class="ci-icon">⚠</span>
+                  <div class="ci-body">
+                    <span class="ci-label">Supuestos implícitos ({{ dp.supuestosImplicitos.length }})</span>
+                    <div class="ci-item-list">
+                      @for (s of dp.supuestosImplicitos; track $index) {
+                        <div class="ci-item ci-item-red">
+                          <p class="ci-item-main">{{ s.supuesto }}</p>
+                          <p class="ci-item-sub">Riesgo: {{ s.riesgo }}</p>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                </div>
+              }
+
+              <!-- Contradicciones -->
+              @if (dp.contradiccionesDetectadas.length) {
+                <div class="ci-card ci-card-red">
+                  <span class="ci-icon">✗</span>
+                  <div class="ci-body">
+                    <span class="ci-label">Contradicciones ({{ dp.contradiccionesDetectadas.length }})</span>
+                    @for (c of dp.contradiccionesDetectadas; track $index) {
+                      <p class="ci-list-item ci-value-warn">✗ {{ c }}</p>
+                    }
+                  </div>
+                </div>
+              }
+
+              <!-- Conflictos ADR -->
+              @if (dp.conflictosADR.length) {
+                <div class="ci-card ci-card-red">
+                  <span class="ci-icon">⛔</span>
+                  <div class="ci-body">
+                    <span class="ci-label">Conflictos ADR ({{ dp.conflictosADR.length }})</span>
+                    @for (c of dp.conflictosADR; track $index) {
+                      <p class="ci-list-item ci-value-warn">· {{ c }}</p>
+                    }
+                  </div>
+                </div>
+              }
+
+              <!-- Correcciones del PO (si las hay) -->
+              @if (dp.correccionesPO) {
+                <div class="ci-card ci-card-indigo">
+                  <span class="ci-icon">✏</span>
+                  <div class="ci-body">
+                    <span class="ci-label">Corrección aplicada del PO</span>
+                    <p class="ci-value">"{{ dp.correccionesPO }}"</p>
+                  </div>
+                </div>
+              }
+
+              <!-- Sin vacíos / supuestos / contradicciones -->
+              @if (!dp.vaciosDetectados.length && !dp.supuestosImplicitos.length && !dp.contradiccionesDetectadas.length) {
+                <div class="ci-card ci-card-green">
+                  <span class="ci-icon">✓</span>
+                  <div class="ci-body">
+                    <span class="ci-label">Sin observaciones</span>
+                    <p class="ci-value">No se detectaron vacíos, supuestos ni contradicciones.</p>
+                  </div>
+                </div>
+              }
+
+            } @else {
+              <!-- Diagnóstico aún generándose -->
+              <div class="comp-header">
+                <div class="comp-header-left">
+                  <span class="card-title blue">Artefacto Diagnóstico</span>
+                  <span class="comp-badge ci-badge-blue">SE_DIAG</span>
+                </div>
+                <span class="comp-sub">Grafo 0 · Fase 0 activa</span>
+              </div>
+              <div class="ci-card ci-card-slate">
+                <span class="ci-icon">⋯</span>
+                <div class="ci-body">
+                  <span class="ci-label">Estado</span>
+                  <p class="ci-value ci-value-muted">Generando diagnóstico...</p>
+                </div>
+              </div>
+            }
+
+            <!-- Phase indicator -->
+            <div class="phase-indicator">
+              <span class="phase-title">Grafo 0 — Diagnóstico y Comprensión</span>
+              <div class="phase-row">
+                <span class="phase-pill" [class.phase-pill-active]="faseActiva() === 'fase0'">● Fase 0 — Diagnóstico</span>
+                <span class="phase-arrow">→</span>
+                <span class="phase-pill" [class.phase-pill-active]="faseActiva() === 'fase1'">Fase 1 — Comprensión</span>
+              </div>
+              <span class="phase-status">Estado: {{ faseActiva() === 'fase1' ? 'Generando comprensión...' : 'Analizando idea del PO...' }}</span>
+            </div>
+          }
+
+          <!-- ── Tab: Comprensión ────────────────────────────────────────── -->
+          @if (tabActivo() === 'comprension') {
+            @if (comprensionParsed(); as cp) {
+
+              <!-- Header -->
+              <div class="comp-header">
+                <div class="comp-header-left">
+                  <span class="card-title purple">Comprensión del Agente</span>
+                  <span class="comp-badge">SE_COMP</span>
+                </div>
+                <span class="comp-sub">Grafo 0 · Fase 1 activa</span>
+              </div>
+
+              @if (cp.objetivoNegocio) {
+                <div class="ci-card ci-card-blue">
+                  <span class="ci-icon">🎯</span>
+                  <div class="ci-body">
+                    <span class="ci-label">Objetivo de negocio</span>
+                    <p class="ci-value">{{ cp.objetivoNegocio }}</p>
+                  </div>
+                </div>
+              }
+
+              @if (cp.queSeVaAConstruir) {
+                <div class="ci-card ci-card-indigo">
+                  <span class="ci-icon">🔨</span>
+                  <div class="ci-body">
+                    <span class="ci-label">Qué se va a construir</span>
+                    <p class="ci-value">{{ cp.queSeVaAConstruir }}</p>
+                  </div>
+                </div>
+              }
+
+              @if (cp.valorEntregado) {
+                <div class="ci-card ci-card-green">
+                  <span class="ci-icon">✦</span>
+                  <div class="ci-body">
+                    <span class="ci-label">Valor entregado</span>
+                    <p class="ci-value">{{ cp.valorEntregado }}</p>
+                  </div>
+                </div>
+              }
+
+              @if (cp.alcance) {
+                <div class="ci-card ci-card-slate">
+                  <span class="ci-icon">📐</span>
+                  <div class="ci-body">
+                    <span class="ci-label">Alcance</span>
+                    <p class="ci-value">{{ cp.alcance }}</p>
+                  </div>
+                </div>
+              }
+
+              @if (cp.fueraDeAlcance) {
+                <div class="ci-card ci-card-amber">
+                  <span class="ci-icon">⚠</span>
+                  <div class="ci-body">
+                    <span class="ci-label">Fuera de alcance</span>
+                    <p class="ci-value ci-value-warn">{{ cp.fueraDeAlcance }}</p>
+                  </div>
+                </div>
+              }
+
+              @if (cp.resumen && !cp.objetivoNegocio) {
+                <div class="ci-card ci-card-slate">
+                  <span class="ci-icon">📋</span>
+                  <div class="ci-body">
+                    <span class="ci-label">Resumen</span>
+                    <p class="ci-value">{{ cp.resumen }}</p>
+                  </div>
+                </div>
+              }
+
+              @if (cp.objetivos.length) {
+                <div class="ci-card ci-card-slate">
+                  <span class="ci-icon">◎</span>
+                  <div class="ci-body">
+                    <span class="ci-label">Objetivos</span>
+                    @for (obj of cp.objetivos; track $index) {
+                      <p class="ci-list-item">· {{ obj }}</p>
+                    }
+                  </div>
+                </div>
+              }
+
+              @if (cp.restricciones.length) {
+                <div class="ci-card ci-card-amber">
+                  <span class="ci-icon">🚧</span>
+                  <div class="ci-body">
+                    <span class="ci-label">Restricciones de alcance</span>
+                    @for (r of cp.restricciones; track $index) {
+                      <p class="ci-list-item ci-value-warn">⚠ {{ r }}</p>
+                    }
+                  </div>
+                </div>
+              }
+
+              @if (cp.dependenciasConocidas.length) {
+                <div class="ci-card ci-card-slate ci-card-deps">
+                  <span class="ci-icon">🔗</span>
+                  <div class="ci-body">
+                    <span class="ci-label">Dependencias conocidas</span>
+                    <div class="ci-deps-list">
+                      @for (dep of cp.dependenciasConocidas; track $index) {
+                        <div class="ci-dep">
+                          <div class="ci-dep-hdr">
+                            <span class="ci-dep-tipo">{{ dep.tipo }}</span>
+                            <span class="ci-dep-nombre">{{ dep.nombre }}</span>
+                          </div>
+                          <p class="ci-dep-desc">{{ dep.descripcion }}</p>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                </div>
+              }
+
+              <!-- Fallback raw -->
+              @if (!cp.resumen && !cp.objetivoNegocio && !cp.queSeVaAConstruir) {
+                <div class="ci-card ci-card-slate">
+                  <span class="ci-icon">JSON</span>
+                  <div class="ci-body">
+                    <span class="ci-label">contenido (completo)</span>
+                    <pre class="comp-raw">{{ comprension()?.contenido | json }}</pre>
+                  </div>
+                </div>
+              }
+
+            } @else {
+              <div class="artefacto-row">
+                <span class="artefacto-row-h">Estado</span>
+                <span class="artefacto-row-v muted">Generando comprensión...</span>
+              </div>
+            }
+          }
+
+        </div>
+      </div>
+
+    </div>
+  }
+</div>

@@ -1,0 +1,793 @@
+import {
+  Component, OnInit, OnDestroy, signal, computed, ViewChild, ElementRef, effect,
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { Subscription } from 'rxjs';
+import { FeatureService } from '../../core/services/feature.service';
+import { HitlService } from '../../core/services/hitl.service';
+import { WebSocketService } from '../../core/services/websocket.service';
+import { environment } from '../../../environments/environment';
+import { Feature, InterruptHITL, GiBorrador, STEPS } from '../../core/models/domain';
+
+// ── Interfaces de chat ────────────────────────────────────────────────────────
+
+interface MensajeChat {
+  tipo: 'worker' | 'po' | 'sistema' | 'tanda' | 'critico';
+  subagente?: string;
+  texto?: string;
+  tandaCard?: TandaCard;
+  workerCard?: WorkerCard;
+  timestamp: Date;
+}
+
+interface WorkerCard {
+  subagente: string;
+  analisis: string;
+  preguntasGeneradas: Array<{id: string; texto: string; worker: string; itemAbierto: string}>;
+  itemsNuevos?: string[];
+  itemsCerrados?: string[];
+  // Sub Crítico extra
+  itemsAbiertos?: string[];
+  completitudTotal?: boolean;
+}
+
+interface TandaCard {
+  numero: number;
+  fase: string;
+  preguntas: Array<{texto: string; worker: string; id: string; opciones?: {A: string; B: string; C: string}}>;
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function toArr(val: unknown): string[] {
+  if (Array.isArray(val)) return val.map((v) =>
+    v && typeof v === 'object' ? String((v as Record<string,unknown>)['texto'] ?? JSON.stringify(v)) : String(v)
+  );
+  if (typeof val === 'string' && val.trim()) return [val];
+  return [];
+}
+
+/** Extrae preguntas como objetos completos (con worker) desde el payload del interrupt */
+function toPreguntasObj(val: unknown): Array<{texto: string; worker: string; id: string}> {
+  if (!Array.isArray(val)) return [];
+  return val.map((v) => {
+    if (v && typeof v === 'object') {
+      const r = v as Record<string, unknown>;
+      return { texto: String(r['texto'] ?? ''), worker: String(r['worker'] ?? ''), id: String(r['id'] ?? '') };
+    }
+    return { texto: String(v), worker: '', id: '' };
+  });
+}
+
+/** Color chip por nombre de sub-agente */
+function chipClasePor(subagente: string): string {
+  const n = subagente.toLowerCase();
+  if (n.includes('funcional')) return 'chip-funcional';
+  if (n.includes('ux'))        return 'chip-ux';
+  if (n.includes('datos'))     return 'chip-datos';
+  if (n.includes('impacto'))   return 'chip-impacto';
+  if (n.includes('legal'))     return 'chip-legal';
+  if (n.includes('po'))        return 'chip-po-sub';
+  if (n.includes('lt'))        return 'chip-lt';
+  if (n.includes('contexto'))  return 'chip-contexto';
+  if (n.includes('critico') || n.includes('crítico')) return 'chip-critico';
+  return 'chip-orch';
+}
+
+// ── Componente ────────────────────────────────────────────────────────────────
+
+@Component({
+  selector: 'app-elicitando',
+  standalone: true,
+  imports: [CommonModule, FormsModule, RouterModule],
+  templateUrl: './elicitando.component.html',
+  styleUrl: './elicitando.component.css',
+})
+export class ElicitandoComponent implements OnInit, OnDestroy {
+  steps = STEPS;
+
+  @ViewChild('chatEl') chatEl!: ElementRef<HTMLDivElement>;
+
+  feature     = signal<Feature | null>(null);
+  interrupt   = signal<InterruptHITL | null>(null);
+  giBorrador  = signal<GiBorrador | null>(null);
+  giArtefactoId = signal<string | null>(null);  // persiste el id del GI para el PATCH de cierre
+  historialTandas = signal<Array<{ tanda: Record<string, unknown>; respuesta: Record<string, unknown> | null }>>([]);
+
+  mensajes    = signal<MensajeChat[]>([]);
+  cargando    = signal(true);
+  respondiendo = signal(false);
+  errorMsg    = signal('');
+
+  // Input de respuesta a tanda
+  respuestaTexto = signal('');
+
+  // Panel derecho
+  tabActivo = signal<'gi' | 'sesion' | 'contexto'>('gi');
+  giTab = signal<'resumen' | 'casos' | 'reglas' | 'datos' | 'calidad' | 'ux'>('resumen');
+
+  // Checklist S4 — 5 ítems para habilitar confirmar cierre
+  checklist = signal<boolean[]>([false, false, false, false, false]);
+
+  // Filtro de workers activos en el chat
+  filtroWorker = signal<string>('todos');
+
+  // Estado de la sesión
+  sesionCerrada = signal(false);
+  totalRondas   = signal(0);
+  totalPreguntas = signal(0);
+
+  readonly checklistLabels = [
+    'He revisado la Descripción General completa',
+    'He revisado todos los Criterios de Aceptación',
+    'He revisado los Requisitos No Funcionales',
+    'He revisado los Flujos principales (resumen)',
+    'He revisado el Impacto en módulos existentes',
+  ];
+
+  private featureId = '';
+  private wsSub?: Subscription;
+
+  constructor(
+    private route: ActivatedRoute,
+    private router: Router,
+    private featureSvc: FeatureService,
+    private hitlSvc: HitlService,
+    private wsSvc: WebSocketService,
+  ) {
+    effect(() => {
+      this.mensajes();
+      setTimeout(() => {
+        if (this.chatEl?.nativeElement) {
+          this.chatEl.nativeElement.scrollTop = this.chatEl.nativeElement.scrollHeight;
+        }
+      }, 50);
+    });
+  }
+
+  ngOnInit(): void {
+    this.featureId = this.route.snapshot.paramMap.get('id') ?? '';
+    this.cargarFeature();
+    this.conectarWS();
+  }
+
+  ngOnDestroy(): void {
+    this.wsSub?.unsubscribe();
+    this.wsSvc.disconnect();
+  }
+
+  // ── Carga inicial ──────────────────────────────────────────────────────────
+
+  private cargarFeature(): void {
+    this.featureSvc.obtener(this.featureId).subscribe({
+      next: (f) => {
+        this.feature.set(f);
+        this.cargando.set(false);
+        if (f.gi_artefacto_id) this.giArtefactoId.set(f.gi_artefacto_id);
+        if (f.estado_flujo_feature === 'ELICITACION_COMPLETADA' ||
+            f.estado_flujo_feature === 'GI_BORRADOR') {
+          this.sesionCerrada.set(true);
+        }
+        this.cargarHistorial();
+        this.cargarGiBorrador();
+      },
+      error: () => {
+        this.cargando.set(false);
+        this.errorMsg.set('Feature no encontrada');
+      },
+    });
+  }
+
+  /** Hidrata el historial de mensajes desde el MCP al cargar la página */
+  private cargarHistorial(): void {
+    this.hitlSvc.getSesionHistorial(this.featureId).subscribe({
+      next: ({ tandas }) => {
+        // Siempre almacenamos el historial completo de tandas para la tab Sesión
+        this.historialTandas.set(tandas);
+
+        if (!tandas.length) {
+          // Sin historial — cargar solo interrupt activo
+          this.cargarInterruptActivo();
+          return;
+        }
+
+        const msgs: MensajeChat[] = [];
+        let totalPregs = 0;
+        let maxRonda = 0;
+
+        for (const { tanda, respuesta } of tandas) {
+          const ronda = Number(tanda['numero_ronda'] ?? 0);
+          if (ronda > maxRonda) maxRonda = ronda;
+
+          // ── Rehidratar aportes de workers ──────────────────────────────────
+          // Por cada subagente en preguntas_por_worker, crear un mensaje worker
+          // con sus preguntas — equivale al WORKER_APORTE que llega por WS.
+          const pwMap = (tanda['preguntas_por_worker'] ?? {}) as Record<string, unknown[]>;
+
+          // Mensaje de sistema indicando inicio de ronda
+          msgs.push({
+            tipo: 'sistema',
+            texto: `Ronda ${ronda} — workers analizando…`,
+            timestamp: new Date(String(tanda['creada_en'] ?? '')),
+          });
+
+          // Una WorkerCard por subagente
+          for (const [worker, pArr] of Object.entries(pwMap)) {
+            const pregsWorker = (pArr as Array<Record<string, unknown>>).map((p) => ({
+              id: String(p['id'] ?? ''),
+              texto: String(p['texto'] ?? ''),
+              worker,
+              itemAbierto: String(p['itemAbierto'] ?? ''),
+            }));
+            totalPregs += pregsWorker.length;
+
+            const itemAbierto = pregsWorker[0]?.itemAbierto || `Ronda ${ronda}`;
+            const card: WorkerCard = {
+              subagente: worker,
+              analisis: itemAbierto,
+              preguntasGeneradas: pregsWorker,
+            };
+            msgs.push({
+              tipo: 'worker',
+              subagente: worker,
+              workerCard: card,
+              timestamp: new Date(String(tanda['creada_en'] ?? '')),
+            });
+          }
+
+          // ── Tanda consolidada (interrupt card) ─────────────────────────────
+          const pregsObj = Object.entries(pwMap).flatMap(([worker, pArr]) =>
+            (pArr as Array<Record<string, unknown>>).map((p) => ({
+              id: String(p['id'] ?? ''),
+              texto: String(p['texto'] ?? ''),
+              worker,
+            }))
+          );
+
+          msgs.push({
+            tipo: 'tanda',
+            subagente: 'Orquestador — Grafo 1',
+            tandaCard: {
+              numero: ronda,
+              fase: respuesta
+                ? `Tanda #${ronda} · respondida`
+                : `Tanda #${ronda} · esperando respuesta PO`,
+              preguntas: pregsObj,
+            },
+            timestamp: new Date(String(tanda['creada_en'] ?? '')),
+          });
+
+          if (respuesta) {
+            // respuesta_leer devuelve { respuestas: {pregunta_id: texto}, respondida_en }
+            // El PO responde en texto libre mapeado contra cada pregunta — tomamos el primer valor.
+            const respuestasDict = (respuesta as Record<string,unknown>)['respuestas'];
+            let texto = '';
+            if (respuestasDict && typeof respuestasDict === 'object') {
+              texto = Object.values(respuestasDict as Record<string,unknown>)[0] as string ?? '';
+            }
+            // Compatibilidad con campo legacy 'respuesta' o 'contenido'
+            if (!texto) {
+              texto = String(
+                (respuesta as Record<string,unknown>)['respuesta'] ??
+                (respuesta as Record<string,unknown>)['contenido'] ?? ''
+              );
+            }
+            if (texto) {
+              msgs.push({
+                tipo: 'po',
+                texto,
+                timestamp: new Date(String(
+                  (respuesta as Record<string,unknown>)['respondida_en'] ??
+                  (respuesta as Record<string,unknown>)['creada_en'] ?? ''
+                )),
+              });
+            }
+          }
+        }
+
+        this.mensajes.set(msgs);
+        this.totalRondas.set(maxRonda);
+        this.totalPreguntas.set(totalPregs);
+
+        // Cargar interrupt activo DESPUÉS de hidratar historial
+        this.cargarInterruptActivo();
+      },
+      error: () => {
+        // Fallback: sin historial, solo cargar interrupt activo
+        this.cargarInterruptActivo();
+      },
+    });
+  }
+
+  private cargarInterruptActivo(): void {
+    this.hitlSvc.getInterruptActivoGrafo1(this.featureId).subscribe({
+      next: (interrupt) => {
+        if (interrupt?.estado === 'ESPERANDO_RESPUESTA') {
+          this.recibirInterrupt(interrupt);
+        }
+      },
+      error: () => {},
+    });
+  }
+
+  private cargarGiBorrador(): void {
+    // El API backend expone GET /features/{id}/gi-borrador
+    this.featureSvc.getGiBorrador(this.featureId).subscribe({
+      next: (gi) => { if (gi) this.giBorrador.set(gi); },
+      error: () => {},
+    });
+  }
+
+  // ── WebSocket ──────────────────────────────────────────────────────────────
+
+  private conectarWS(): void {
+    this.wsSub = this.wsSvc.connect(this.featureId, environment.grafo1Url).subscribe({
+      next: (msg) => this.procesarMensajeWS(msg as Record<string, unknown>),
+    });
+  }
+
+  private procesarMensajeWS(msg: Record<string, unknown>): void {
+    const tipoEvento = msg['tipo_evento'] as string;
+    const payload = (msg['payload'] ?? {}) as Record<string, unknown>;
+
+    switch (tipoEvento) {
+
+      // ── Plan de activación (inicio del grafo 1) ───────────────────────────
+      case 'PLAN_ACTIVACION_LISTO': {
+        const workers = toArr(payload['workers_activos']);
+        this.mensajes.update((l) => [...l, {
+          tipo: 'sistema',
+          texto: `Sesión iniciada. ${workers.length} workers activados: ${workers.join(', ')}.`,
+          timestamp: new Date(),
+        }]);
+        break;
+      }
+
+      // ── Mensaje de un worker ──────────────────────────────────────────────
+      case 'WORKER_APORTE': {
+        const sub = String(payload['subagente'] ?? 'Worker');
+        const analisis = String(payload['analisis'] ?? payload['contenido'] ?? payload['mensaje'] ?? '');
+        const preguntasRaw = payload['preguntasGeneradas'] ?? payload['preguntas'] ?? [];
+        const preguntas = Array.isArray(preguntasRaw)
+          ? preguntasRaw.map((p: unknown) => {
+              if (p && typeof p === 'object') {
+                const r = p as Record<string, unknown>;
+                return { id: String(r['id'] ?? ''), texto: String(r['texto'] ?? ''), worker: String(r['worker'] ?? sub), itemAbierto: String(r['itemAbierto'] ?? '') };
+              }
+              return { id: '', texto: String(p), worker: sub, itemAbierto: '' };
+            })
+          : [];
+        const isCritico = sub.toLowerCase().includes('critico') || sub.toLowerCase().includes('crítico');
+        const card: WorkerCard = {
+          subagente: sub,
+          analisis,
+          preguntasGeneradas: preguntas,
+          itemsNuevos: toArr(payload['itemsNuevos']),
+          itemsCerrados: toArr(payload['itemsCerrados']),
+          itemsAbiertos: isCritico ? toArr(payload['itemsAbiertos']) : undefined,
+          completitudTotal: isCritico ? Boolean(payload['completitudTotal']) : undefined,
+        };
+        this.mensajes.update((l) => [...l, {
+          tipo: isCritico ? 'critico' : 'worker',
+          subagente: sub,
+          workerCard: card,
+          timestamp: new Date(),
+        }]);
+        break;
+      }
+
+      // ── Sub Crítico evaluation ────────────────────────────────────────────
+      case 'SUB_CRITICO_EVALUACION': {
+        const resumen = String(payload['resumen'] ?? payload['evaluacion'] ?? '');
+        const abiertas = payload['items_abiertos'] as unknown[];
+        const texto = resumen || (abiertas?.length
+          ? `${abiertas.length} ítems pendientes de cubrir.`
+          : 'Evaluación completada.');
+        this.mensajes.update((l) => [...l, {
+          tipo: 'critico',
+          subagente: 'Sub Crítico',
+          texto,
+          timestamp: new Date(),
+        }]);
+        break;
+      }
+
+      // ── Tanda de preguntas HITL ───────────────────────────────────────────
+      case 'INTERRUPT_HITL': {
+        const interruptId = payload['interrupt_id'] as string | undefined;
+        const numero = Number(payload['numero_tanda'] ?? payload['ronda'] ?? 1);
+        const preguntas = toArr(payload['preguntas']);
+        if (interruptId) {
+          this.cargarInterruptPorId(interruptId, numero, preguntas);
+        }
+        break;
+      }
+
+      // ── GI Borrador listo — interrupt de revisión del PO (S4) ──────────────
+      case 'GI_BORRADOR_LISTO': {
+        const giId = payload['gi_artefacto_id'] as string | undefined;
+        if (giId) this.giArtefactoId.set(giId);
+        const interruptId = payload['interrupt_id'] as string | undefined;
+        if (interruptId) {
+          // Cargar el interrupt para que confirmarCierre() lo use
+          this.hitlSvc.getInterruptActivoGrafo1(this.featureId).subscribe({
+            next: (i) => { if (i) this.interrupt.set(i); },
+            error: () => {},
+          });
+        }
+        const rondas = Number(payload['rondas_completadas'] ?? 0);
+        if (rondas) this.totalRondas.set(rondas);
+        // Mostrar action zone S4
+        this.sesionCerrada.set(true);
+        // Cargar el GI en el panel derecho
+        this.cargarGiBorrador();
+        // Mensaje del Sub Crítico (fiel al mockup S4)
+        this.mensajes.update((l) => [...l, {
+          tipo: 'critico' as const,
+          subagente: 'Sub Crítico',
+          texto: `He revisado el contenido acumulado de las ${rondas || 'todas las'} rondas. Todos los ítems están cerrados. El Borrador ha sido consolidado. Puede confirmar el cierre para avanzar a la Definición Técnica.`,
+          timestamp: new Date(),
+        }]);
+        this.tabActivo.set('gi');
+        break;
+      }
+
+      // ── GI Borrador actualizado ───────────────────────────────────────────
+      case 'GI_BORRADOR_ACTUALIZADO': {
+        const gi = payload['gi_borrador'] as GiBorrador | undefined;
+        if (gi) {
+          this.giBorrador.set(gi);
+          this.tabActivo.set('gi');
+        }
+        this.mensajes.update((l) => [...l, {
+          tipo: 'sistema',
+          texto: `GI Borrador actualizado — ${gi?.estado === 'BORRADOR' ? 'completo' : 'en construcción'}.`,
+          timestamp: new Date(),
+        }]);
+        break;
+      }
+
+      // ── Ronda completada ──────────────────────────────────────────────────
+      case 'RONDA_COMPLETADA': {
+        const ronda = Number(payload['ronda'] ?? 0);
+        this.totalRondas.set(ronda);
+        this.mensajes.update((l) => [...l, {
+          tipo: 'sistema',
+          texto: `Ronda ${ronda} completada.`,
+          timestamp: new Date(),
+        }]);
+        break;
+      }
+
+      // ── Respuesta del PO procesada ────────────────────────────────────────
+      case 'RESPUESTA_PO_RECIBIDA': {
+        const resumen = String(payload['resumen'] ?? '');
+        if (resumen) {
+          this.mensajes.update((l) => [...l, {
+            tipo: 'sistema',
+            texto: `✓ Respuesta procesada: ${resumen}`,
+            timestamp: new Date(),
+          }]);
+        }
+        break;
+      }
+
+      // ── Cierre confirmado (Sub Crítico propone cerrar) ────────────────────
+      case 'CIERRE_CONFIRMADO': {
+        this.interrupt.set(null);
+        this.sesionCerrada.set(true);
+        const gi = payload['gi_borrador'] as GiBorrador | undefined;
+        if (gi) this.giBorrador.set(gi);
+        const rondas = Number(payload['total_rondas'] ?? this.totalRondas());
+        const preguntas = Number(payload['total_preguntas'] ?? this.totalPreguntas());
+        this.totalRondas.set(rondas);
+        this.totalPreguntas.set(preguntas);
+        this.mensajes.update((l) => [...l, {
+          tipo: 'critico',
+          subagente: 'Sub Crítico',
+          texto: 'He revisado el contenido acumulado. Todos los ítems están cerrados. Propongo cerrar la sesión de elicitación.',
+          timestamp: new Date(),
+        }]);
+        // Recargar feature para obtener estado actualizado
+        this.featureSvc.obtener(this.featureId).subscribe((f) => this.feature.set(f));
+        break;
+      }
+
+      // ── Grafo completado (señal final del grafo 1) ────────────────────────
+      case 'GRAFO_COMPLETADO': {
+        this.interrupt.set(null);
+        this.sesionCerrada.set(true);
+        const giId = payload['gi_artefacto_id'] as string | undefined;
+        if (giId) this.giArtefactoId.set(giId);
+        // Contar rondas y preguntas desde el historial acumulado
+        const rondas = Number(payload['total_rondas'] ?? this.totalRondas());
+        const pregs  = Number(payload['total_preguntas'] ?? this.totalPreguntas());
+        if (rondas) this.totalRondas.set(rondas);
+        if (pregs)  this.totalPreguntas.set(pregs);
+        // Mensaje del Sub Crítico declarando completitud (fiel al mockup S4)
+        this.mensajes.update((l) => [...l, {
+          tipo: 'critico' as const,
+          subagente: 'Sub Crítico',
+          texto: 'He revisado el contenido acumulado de las rondas. Todos los ítems están cerrados: flujos funcionales ✓, criterios UX ✓, atributos de datos ✓, impacto en módulos ✓, regulación aplicable ✓, coherencia de producto ✓, dependencias externas ✓. El Borrador ha sido consolidado. Propongo cerrar la sesión de elicitación.',
+          timestamp: new Date(),
+        }]);
+        // Cargar el GI generado para mostrarlo en el panel derecho
+        this.cargarGiBorrador();
+        this.featureSvc.obtener(this.featureId).subscribe((f) => this.feature.set(f));
+        break;
+      }
+
+      // ── Error del grafo ────────────────────────────────────────────────────
+      case 'GRAFO_ERROR': {
+        const error = payload['error'] as string | undefined;
+        this.mensajes.update((l) => [...l, {
+          tipo: 'sistema',
+          texto: `✗ Error en el agente: ${error ?? 'sin detalle'}`,
+          timestamp: new Date(),
+        }]);
+        break;
+      }
+    }
+  }
+
+  private cargarInterruptPorId(interruptId: string, numero: number, preguntasWs: string[]): void {
+    this.hitlSvc.getInterruptActivoGrafo1(this.featureId).subscribe({
+      next: (interrupt) => {
+        if (interrupt?.estado === 'ESPERANDO_RESPUESTA') {
+          this.recibirInterrupt(interrupt, numero, preguntasWs);
+        }
+      },
+      error: () => {
+        // Fallback con datos del WS
+        const fakeInterrupt: InterruptHITL = {
+          id: interruptId,
+          feature_id: this.featureId,
+          tipo: 'TANDA_PREGUNTAS',
+          payload: { preguntas: preguntasWs, numero_tanda: numero },
+          estado: 'ESPERANDO_RESPUESTA',
+          creado_en: new Date().toISOString(),
+        };
+        this.recibirInterrupt(fakeInterrupt, numero, preguntasWs);
+      },
+    });
+  }
+
+  private recibirInterrupt(interrupt: InterruptHITL, numero?: number, _preguntasOverride?: string[]): void {
+    if (this.interrupt()?.id === interrupt.id) return;
+    this.interrupt.set(interrupt);
+
+    const payload = interrupt.payload as Record<string, unknown>;
+
+    // Si el interrupt tiene gi_artefacto_id → es revisión de GI (S4), no tanda de preguntas
+    const giId = payload['gi_artefacto_id'] as string | undefined;
+    if (giId || interrupt.tipo === 'GI_BORRADOR_REVISION') {
+      if (giId) this.giArtefactoId.set(giId);
+      const rondas = Number(payload['rondas_completadas'] ?? 0);
+      if (rondas) this.totalRondas.set(rondas);
+      this.sesionCerrada.set(true);
+      this.cargarGiBorrador();
+      this.mensajes.update((l) => [...l, {
+        tipo: 'critico' as const,
+        subagente: 'Sub Crítico',
+        texto: `He revisado el contenido acumulado de las ${rondas || 'todas las'} rondas. Todos los ítems están cerrados. El Borrador ha sido consolidado. Puede confirmar el cierre para avanzar a la Definición Técnica.`,
+        timestamp: new Date(),
+      }]);
+      this.tabActivo.set('gi');
+      return;
+    }
+
+    const preguntas = toPreguntasObj(payload['preguntas'] ?? payload['items']);
+    const numTanda = numero ?? Number(payload['numero_tanda'] ?? payload['ronda'] ?? 1);
+    this.totalPreguntas.update((n) => n + preguntas.length);
+
+    this.mensajes.update((l) => [...l, {
+      tipo: 'tanda' as const,
+      subagente: 'Orquestador — Grafo 1',
+      tandaCard: {
+        numero: numTanda,
+        fase: `Tanda #${numTanda} · esperando respuesta PO`,
+        preguntas,
+      },
+      timestamp: new Date(),
+    }]);
+  }
+
+  // ── Acciones HITL ──────────────────────────────────────────────────────────
+
+  /** Enviar respuesta a la tanda de preguntas */
+  enviarRespuesta(): void {
+    const interrupt = this.interrupt();
+    const texto = this.respuestaTexto().trim();
+    if (!interrupt || !texto) return;
+    this.respondiendo.set(true);
+    this.hitlSvc.responderGrafo1(this.featureId, {
+      interrupt_id: interrupt.id,
+      tipo: 'RESPUESTA_TANDA',
+      payload: { respuesta: texto },
+    }).subscribe({
+      next: () => {
+        this.mensajes.update((l) => [...l, {
+          tipo: 'po', texto, timestamp: new Date(),
+        }]);
+        this.interrupt.set(null);
+        this.respuestaTexto.set('');
+        this.respondiendo.set(false);
+      },
+      error: (e) => {
+        this.errorMsg.set(e?.error?.detail ?? 'Error al responder');
+        this.respondiendo.set(false);
+      },
+    });
+  }
+
+  /** Confirmar cierre de elicitación — S4 */
+  confirmarCierre(): void {
+    if (!this.todosCheckeados()) return;
+    this.respondiendo.set(true);
+    const interrupt = this.interrupt();
+
+    if (interrupt?.estado === 'ESPERANDO_RESPUESTA') {
+      // Hay un interrupt activo de cierre — responder con CONFIRMAR_CIERRE
+      this.hitlSvc.responderGrafo1(this.featureId, {
+        interrupt_id: interrupt.id,
+        tipo: 'CONFIRMAR_CIERRE',
+        payload: {},
+      }).subscribe({
+        next: () => this.postConfirmarCierre(),
+        error: (e) => {
+          this.errorMsg.set(e?.error?.detail ?? 'Error al confirmar cierre');
+          this.respondiendo.set(false);
+        },
+      });
+    } else {
+      // No hay interrupt — hacer PATCH directamente al API backend
+      const giId = this.giArtefactoId();
+      this.featureSvc.transicionarEstado(this.featureId, {
+        estado_flujo_feature: 'ELICITACION_COMPLETADA',
+        ...(giId ? { gi_artefacto_id: giId } : {}),
+      }).subscribe({
+        next: (f) => {
+          this.feature.set(f);
+          this.postConfirmarCierre();
+        },
+        error: (e) => {
+          this.errorMsg.set(e?.error?.detail ?? 'Error al transicionar estado');
+          this.respondiendo.set(false);
+        },
+      });
+    }
+  }
+
+  private postConfirmarCierre(): void {
+    this.respondiendo.set(false);
+    this.mensajes.update((l) => [...l, {
+      tipo: 'po',
+      texto: 'Confirmo el cierre.',
+      timestamp: new Date(),
+    }]);
+    this.mensajes.update((l) => [...l, {
+      tipo: 'sistema',
+      texto: '✓ Sesión cerrada. El estado avanza a GI_BORRADOR.',
+      timestamp: new Date(),
+    }]);
+    // Refrescar feature
+    this.featureSvc.obtener(this.featureId).subscribe((f) => this.feature.set(f));
+  }
+
+  toggleChecklist(i: number): void {
+    this.checklist.update((arr) => {
+      const next = [...arr];
+      next[i] = !next[i];
+      return next;
+    });
+  }
+
+  volver(): void { this.router.navigate(['/']); }
+
+  // ── Computeds & getters ────────────────────────────────────────────────────
+
+  todosCheckeados = computed(() => this.checklist().every(Boolean));
+
+  get tieneInterruptActivo(): boolean {
+    return !!this.interrupt() && this.interrupt()?.estado === 'ESPERANDO_RESPUESTA';
+  }
+
+  get esInterruptCierre(): boolean {
+    return this.interrupt()?.tipo === 'GI_BORRADOR_REVISION';
+  }
+
+  currentStepIndex = computed(() => {
+    const estado = this.feature()?.estado_flujo_feature;
+    return STEPS.find((s) => s.estado === estado)?.index ?? 2;
+  });
+
+  chipClase(subagente: string): string {
+    return chipClasePor(subagente);
+  }
+
+  /** Retorna los worker entries de preguntas_por_worker para iterar en el template */
+  ppwEntries(tanda: Record<string, unknown>): Array<{ key: string; preguntas: any[] }> {
+    const ppw = tanda['preguntas_por_worker'];
+    if (!ppw || typeof ppw !== 'object') return [];
+    return Object.entries(ppw as Record<string, any[]>).map(([key, preguntas]) => ({ key, preguntas: preguntas ?? [] }));
+  }
+
+  /** Retorna los respuesta entries para iterar en el template */
+  respuestasEntries(respuesta: Record<string, unknown> | null): Array<{ key: string; valor: string }> {
+    if (!respuesta) return [];
+    const resp = respuesta['respuestas'];
+    if (!resp || typeof resp !== 'object') return [];
+    const seen = new Set<string>();
+    const entries: Array<{ key: string; valor: string }> = [];
+    for (const [key, valor] of Object.entries(resp as Record<string, string>)) {
+      const v = String(valor ?? '').trim();
+      if (v && !seen.has(v)) { seen.add(v); entries.push({ key, valor: v }); }
+    }
+    return entries;
+  }
+
+  moscowClass(moscow: string): string {
+    switch (moscow) {
+      case 'MUST':   return 'moscow-must';
+      case 'SHOULD': return 'moscow-should';
+      case 'COULD':  return 'moscow-could';
+      case 'WONT':   return 'moscow-wont';
+      default:       return 'moscow-other';
+    }
+  }
+
+  impactoClass(impacto: string): string {
+    const i = impacto?.toUpperCase();
+    if (i === 'ALTO')  return 'ci-tag-red';
+    if (i === 'MEDIO') return 'ci-tag-amber';
+    return 'ci-tag-blue';
+  }
+
+  tipoRnClass(tipo: string): string {
+    if (tipo === 'RESTRICCION') return 'ci-tag-red';
+    if (tipo === 'PROCESO')     return 'ci-tag-blue';
+    if (tipo === 'DISPARADOR')  return 'ci-tag-amber';
+    return 'ci-tag-slate';
+  }
+
+  mensajesFiltrados = computed(() => {
+    const filtro = this.filtroWorker();
+    if (filtro === 'todos') return this.mensajes();
+    return this.mensajes().filter((m) =>
+      m.tipo === 'sistema' ||
+      m.tipo === 'tanda' ||
+      m.tipo === 'po' ||
+      (m.subagente?.toLowerCase().includes(filtro.toLowerCase()))
+    );
+  });
+
+  /** GI parseado para render en el panel derecho */
+  giParsed = computed(() => {
+    const gi = this.giBorrador();
+    if (!gi) return null;
+    return gi;
+  });
+
+  /** Contenido rico del GI (Grafo 1 nuevo formato) */
+  giContenido = computed(() => {
+    const gi = this.giBorrador();
+    if (!gi) return null;
+    // El backend puede envolver el contenido en gi.contenido
+    return (gi as any).contenido ?? gi as any;
+  });
+
+  /** Porcentaje de completitud del GI */
+  giProgreso = computed(() => {
+    const c = this.giContenido();
+    if (!c) return 0;
+    const secciones = [
+      !!(c.alcanceMVP || c.evaluacionAlcance),
+      !!(c.casosDeUso?.length),
+      !!(c.reglasNegocio?.length || c.criteriosAceptacionPreliminares?.length),
+      !!(c.entidadesDatos?.length || c.requisitosLegales?.length),
+    ];
+    return Math.round((secciones.filter(Boolean).length / secciones.length) * 100);
+  });
+}

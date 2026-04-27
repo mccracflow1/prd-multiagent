@@ -1,0 +1,982 @@
+<div class="shell">
+
+  <!-- ── NAV ──────────────────────────────────────────────────────────────── -->
+  <nav class="nav">
+    <span class="logo">botsquad·studio</span>
+    <div class="nav-sp">
+      @if (feature(); as f) {
+        <span class="nav-title">{{ f.titulo_idea }}</span>
+      }
+    </div>
+    <div class="nav-right">
+      <span class="rol-pill">PO</span>
+      <span class="nav-user">María García</span>
+    </div>
+  </nav>
+
+  <!-- ── STEPPER ───────────────────────────────────────────────────────────── -->
+  <div class="bc">
+    @for (step of steps; track step.estado; let i = $index) {
+      @if (i < currentStepIndex()) {
+        <span class="bc-done">✓ {{ step.label }}  ——  </span>
+      } @else if (i === currentStepIndex()) {
+        <span class="bc-active">
+          <span class="bc-dot"></span>{{ step.label }}
+        </span>
+      } @else {
+        <span class="bc-pending">  ——  {{ step.label }}</span>
+      }
+    }
+  </div>
+
+  <!-- ── BODY ──────────────────────────────────────────────────────────────── -->
+  @if (cargando()) {
+    <div class="loading-full">Cargando...</div>
+  } @else {
+    <div class="main">
+
+      <!-- ── PANEL IZQUIERDO ──────────────────────────────────────────────── -->
+      <div class="left">
+
+        <!-- Header izquierdo -->
+        <div class="lhdr">
+          @if (sesionCerrada()) {
+            <span class="lhdr-title">Sesión de Elicitación — Completada</span>
+            <div class="lhdr-meta">
+              <span class="meta-verde">{{ totalRondas() }} rondas</span>
+              <span class="meta-azul">{{ totalPreguntas() }} preguntas</span>
+            </div>
+          } @else {
+            <span class="lhdr-title">Sesión de Elicitación</span>
+            <div class="lhdr-meta">
+              <span class="meta-badge-id">Sesión #1</span>
+              <span class="meta-azul">
+                <span class="meta-dot"></span>7 workers activos
+              </span>
+            </div>
+          }
+        </div>
+
+        <!-- Chat -->
+        <div class="chat" #chatEl>
+          @if (mensajes().length === 0) {
+            <div class="chat-empty">
+              <p>Iniciando sesión de elicitación...</p>
+              <p class="chat-empty-sub">Los aportes de los workers aparecerán aquí automáticamente.</p>
+            </div>
+          }
+
+          @for (msg of mensajesFiltrados(); track msg.timestamp.getTime()) {
+
+            <!-- Mensaje de worker -->
+            @if (msg.tipo === 'worker') {
+              <div class="msg-worker">
+                <span class="chip {{ chipClase(msg.subagente ?? '') }}">{{ msg.subagente }}</span>
+                @if (msg.workerCard; as wc) {
+                  <div class="bubble bubble-worker">
+                    @if (wc.analisis) {
+                      <p class="msg-text">{{ wc.analisis }}</p>
+                    }
+                    @if (wc.preguntasGeneradas.length) {
+                      <div class="worker-qs">
+                        @for (q of wc.preguntasGeneradas; track q.id) {
+                          <div class="worker-q">
+                            <span class="worker-q-dot">·</span>
+                            <span class="worker-q-txt">{{ q.texto }}</span>
+                          </div>
+                        }
+                      </div>
+                    }
+                    @if (wc.itemsNuevos?.length) {
+                      <span class="worker-items-lbl">{{ wc.itemsNuevos!.length }} ítem(s) nuevo(s)</span>
+                    }
+                  </div>
+                } @else if (msg.texto) {
+                  <div class="bubble bubble-worker">
+                    <p class="msg-text">{{ msg.texto }}</p>
+                  </div>
+                }
+              </div>
+
+            <!-- Mensaje Sub Crítico -->
+            } @else if (msg.tipo === 'critico') {
+              <div class="msg-worker">
+                <span class="chip chip-critico">{{ msg.subagente ?? 'Sub Crítico' }}</span>
+                @if (msg.workerCard; as wc) {
+                  <div class="bubble bubble-critico">
+                    @if (wc.analisis) {
+                      <p class="msg-text">{{ wc.analisis }}</p>
+                    }
+                    @if (wc.itemsAbiertos?.length) {
+                      <div class="critico-items">
+                        @for (item of wc.itemsAbiertos!; track $index) {
+                          <div class="critico-item">
+                            <span class="critico-check critico-check-open">○</span>
+                            <span class="critico-item-txt">{{ item }}</span>
+                          </div>
+                        }
+                      </div>
+                    }
+                    @if (wc.itemsCerrados?.length) {
+                      <div class="critico-items">
+                        @for (item of wc.itemsCerrados!; track $index) {
+                          <div class="critico-item">
+                            <span class="critico-check">✓</span>
+                            <span class="critico-item-txt">{{ item }}</span>
+                          </div>
+                        }
+                      </div>
+                    }
+                    @if (wc.completitudTotal) {
+                      <div class="critico-items">
+                        <div class="critico-item">
+                          <span class="critico-check">✓</span>
+                          <span class="critico-item-txt">El Borrador ha sido consolidado. Puede confirmar el cierre para avanzar a la siguiente fase.</span>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                } @else if (msg.texto) {
+                  <div class="bubble bubble-critico">
+                    <p class="msg-text">{{ msg.texto }}</p>
+                  </div>
+                }
+              </div>
+
+            <!-- Tanda de preguntas HITL (interrupt card amber) -->
+            } @else if (msg.tipo === 'tanda' && msg.tandaCard) {
+              <div class="tanda-card">
+                <span class="tanda-lbl">INTERRUPT — {{ msg.tandaCard.fase }}</span>
+                @for (pregunta of msg.tandaCard.preguntas; track $index) {
+                  <div class="tanda-q">
+                    <span class="tanda-q-n">{{ $index + 1 }}.</span>
+                    <div class="tanda-q-body">
+                      @if (pregunta.worker) {
+                        <span class="tanda-q-worker" [class]="chipClase(pregunta.worker)">{{ pregunta.worker }}</span>
+                      }
+                      <span class="tanda-q-t">{{ pregunta.texto }}</span>
+                      @if (pregunta.opciones) {
+                        <div class="tanda-q-opciones">
+                          @if (pregunta.opciones.A) {
+                            <div class="tanda-q-opcion"><span class="opcion-lbl">A</span><span class="opcion-txt">{{ pregunta.opciones.A }}</span></div>
+                          }
+                          @if (pregunta.opciones.B) {
+                            <div class="tanda-q-opcion"><span class="opcion-lbl">B</span><span class="opcion-txt">{{ pregunta.opciones.B }}</span></div>
+                          }
+                          @if (pregunta.opciones.C) {
+                            <div class="tanda-q-opcion"><span class="opcion-lbl">C</span><span class="opcion-txt">{{ pregunta.opciones.C }}</span></div>
+                          }
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+
+            <!-- Mensaje del PO -->
+            } @else if (msg.tipo === 'po') {
+              <div class="msg-po">
+                <span class="chip chip-po-actor">PO · María García</span>
+                <div class="bubble bubble-po">
+                  <p class="msg-text">{{ msg.texto }}</p>
+                </div>
+              </div>
+
+            <!-- Sistema -->
+            } @else if (msg.tipo === 'sistema') {
+              <div class="sistema-msg">{{ msg.texto }}</div>
+            }
+
+          }
+        </div>
+
+        <!-- ── ZONA INFERIOR — cambia entre S3 (input) y S4 (action zone) ── -->
+        @if (sesionCerrada()) {
+
+          <!-- S4: Action Zone + Checklist -->
+          <div class="action-zone">
+            <span class="az-label">✓ Todos los ítems revisados — Listo para confirmar</span>
+            <p class="az-sub">El Sub Crítico ha validado que todos los ítems de elicitación están cubiertos. Confirme el cierre para persistir la GI Borrador y habilitar la Fase 2 (Definición Técnica).</p>
+            <button
+              class="btn-confirmar-cierre"
+              [disabled]="respondiendo() || !todosCheckeados()"
+              (click)="confirmarCierre()"
+            >
+              ✓ Confirmar cierre de Elicitación
+            </button>
+            <span class="az-patch">→ PATCH /features/id  · estadoFlujo: ELICITACION_COMPLETADA, giArtefactoId</span>
+            <div class="az-sep"></div>
+            <span class="az-note">Tras confirmar: estado avanza automáticamente a GI_BORRADOR. El LT podrá iniciar la Definición Técnica desde el dashboard.</span>
+          </div>
+
+          <!-- Checklist PO -->
+          <div class="checklist-zone">
+            <span class="cl-hdr">⚠ Revisión Obligatoria — PO</span>
+            <span class="cl-sub">Marca todos los ítems antes de confirmar el cierre:</span>
+            @for (label of checklistLabels; track label; let i = $index) {
+              <div class="cl-row" (click)="toggleChecklist(i)">
+                <div class="cl-box" [class.cl-box-checked]="checklist()[i]">
+                  @if (checklist()[i]) { <span class="cl-check">✓</span> }
+                </div>
+                <span class="cl-lbl" [class.cl-lbl-checked]="checklist()[i]">{{ label }}</span>
+              </div>
+            }
+          </div>
+
+        } @else {
+
+          <!-- S3: Input de respuesta a tanda -->
+          <div class="input-area">
+            @if (tieneInterruptActivo) {
+              <div class="input-row">
+                <input
+                  class="input-box"
+                  type="text"
+                  placeholder="Escribir respuesta..."
+                  [value]="respuestaTexto()"
+                  (input)="respuestaTexto.set($any($event.target).value)"
+                  (keydown.enter)="enviarRespuesta()"
+                />
+                <button
+                  class="btn-enviar"
+                  (click)="enviarRespuesta()"
+                  [disabled]="respondiendo() || !respuestaTexto().trim()"
+                >
+                  Enviar →
+                </button>
+              </div>
+            } @else {
+              <div class="input-row">
+                <div class="input-box-ph">
+                  <span class="waiting-dot"></span>
+                  <span class="waiting-text">Agente procesando...</span>
+                </div>
+                <button class="btn-gray-sm" (click)="volver()">← Dashboard</button>
+              </div>
+            }
+            @if (errorMsg()) {
+              <div class="error-msg">{{ errorMsg() }}</div>
+            }
+          </div>
+
+          <!-- Filtros de workers -->
+          <div class="chat-filters">
+            <button class="filter-pill" [class.filter-pill-active]="filtroWorker() === 'todos'"  (click)="filtroWorker.set('todos')">Todos</button>
+            <button class="filter-pill filter-pill-funcional" [class.filter-pill-active]="filtroWorker() === 'funcional'" (click)="filtroWorker.set('funcional')">Funcional</button>
+            <button class="filter-pill filter-pill-ux"        [class.filter-pill-active]="filtroWorker() === 'ux'"        (click)="filtroWorker.set('ux')">UX</button>
+            <button class="filter-pill filter-pill-datos"     [class.filter-pill-active]="filtroWorker() === 'datos'"     (click)="filtroWorker.set('datos')">Datos</button>
+            <button class="filter-pill filter-pill-critico"   [class.filter-pill-active]="filtroWorker() === 'critico'"   (click)="filtroWorker.set('critico')">Crítico</button>
+          </div>
+
+        }
+
+      </div>
+
+      <!-- Divider -->
+      <div class="div-vert"></div>
+
+      <!-- ── PANEL DERECHO ─────────────────────────────────────────────────── -->
+      <div class="right">
+
+        <!-- Tabs: GI Borrador | Sesión | Contexto -->
+        <div class="rhdr">
+          <button class="rtab rtab-gi" [class.rtab-active]="tabActivo() === 'gi'" (click)="tabActivo.set('gi')">
+            GI Borrador
+            @if (!sesionCerrada()) {
+              <span class="rtab-badge rtab-badge-live">live ●</span>
+            } @else {
+              <span class="rtab-badge rtab-badge-green">v1.0 · BORRADOR</span>
+            }
+          </button>
+          @if (sesionCerrada()) {
+            <button class="rtab" [class.rtab-active]="tabActivo() === 'sesion'"  (click)="tabActivo.set('sesion')">Sesión de Elicitación</button>
+          }
+          <button class="rtab" [class.rtab-active]="tabActivo() === 'contexto'" (click)="tabActivo.set('contexto')">Contexto</button>
+        </div>
+
+        <div class="rcont">
+
+          <!-- ── Tab: GI Borrador ────────────────────────────────────────── -->
+          @if (tabActivo() === 'gi') {
+            @if (giContenido(); as c) {
+
+              <!-- Header + Badge -->
+              <div class="gi-header">
+                <span class="gi-title">GI Borrador — {{ feature()?.titulo_idea }}</span>
+                <span class="gi-badge" [class.gi-badge-amber]="!sesionCerrada()" [class.gi-badge-green]="sesionCerrada()">
+                  v{{ c.version || '1.0' }} · {{ sesionCerrada() ? 'BORRADOR' : 'EN CONSTRUCCIÓN' }}
+                </span>
+              </div>
+
+              <!-- Progreso -->
+              @if (!sesionCerrada()) {
+                <div class="gi-progreso">
+                  <div class="gi-progreso-bar" [style.width.%]="giProgreso()"></div>
+                </div>
+                <span class="gi-progreso-lbl">{{ giProgreso() }}% completo · Ronda {{ totalRondas() }}</span>
+              }
+
+              <!-- ── Sub-tabs del GI ──────────────────────────────────────── -->
+              <div class="gi-subtabs">
+                <button class="gi-stab" [class.gi-stab-active]="giTab() === 'resumen'"  (click)="giTab.set('resumen')">Resumen</button>
+                @if (c.casosDeUso?.length) {
+                  <button class="gi-stab" [class.gi-stab-active]="giTab() === 'casos'"   (click)="giTab.set('casos')">
+                    Casos de Uso <span class="gi-stab-cnt">{{ c.casosDeUso!.length }}</span>
+                  </button>
+                }
+                @if (c.reglasNegocio?.length || c.criteriosAceptacionPreliminares?.length) {
+                  <button class="gi-stab" [class.gi-stab-active]="giTab() === 'reglas'"  (click)="giTab.set('reglas')">
+                    Reglas & CA
+                    <span class="gi-stab-cnt">{{ (c.reglasNegocio?.length ?? 0) + (c.criteriosAceptacionPreliminares?.length ?? 0) }}</span>
+                  </button>
+                }
+                @if (c.entidadesDatos?.length || c.requisitosLegales?.length) {
+                  <button class="gi-stab" [class.gi-stab-active]="giTab() === 'datos'"   (click)="giTab.set('datos')">Datos & Legal</button>
+                }
+                @if (c.vaciosDetectados?.length || c.calidadRequisitos?.length || c.requirementsSmells?.length) {
+                  <button class="gi-stab gi-stab-amber" [class.gi-stab-active]="giTab() === 'calidad'" (click)="giTab.set('calidad')">
+                    Calidad
+                    @if ((c.vaciosDetectados?.length ?? 0) + (c.requirementsSmells?.length ?? 0) + (c.supuestosImplicitos?.length ?? 0) + (c.riesgosTecnicosTemprano?.length ?? 0) > 0) {
+                      <span class="gi-stab-warn">!</span>
+                    }
+                  </button>
+                }
+                @if (c.flujosUX?.length || c.casosBorde?.length || c.impacto) {
+                  <button class="gi-stab" [class.gi-stab-active]="giTab() === 'ux'"      (click)="giTab.set('ux')">UX & Impacto</button>
+                }
+              </div>
+
+              <!-- ═══════════ SUB-TAB: RESUMEN ═══════════ -->
+              @if (giTab() === 'resumen') {
+
+                @if (c.evaluacionAlcance) {
+                  <div class="ci-card ci-card-blue">
+                    <span class="ci-icon">◎</span>
+                    <div class="ci-body">
+                      <span class="ci-label">Evaluación de Alcance
+                        <span class="ci-tag ci-tag-blue">{{ c.evaluacionAlcance.tipo }}</span>
+                      </span>
+                      <p class="ci-value">{{ c.evaluacionAlcance.justificacion }}</p>
+                      @if (c.evaluacionAlcance.recomendacion) {
+                        <p class="ci-value ci-value-muted">Recomendación: {{ c.evaluacionAlcance.recomendacion }}</p>
+                      }
+                    </div>
+                  </div>
+                }
+
+                @if (c.alcanceMVP) {
+                  <div class="ci-card ci-card-indigo">
+                    <span class="ci-icon">🎯</span>
+                    <div class="ci-body">
+                      <span class="ci-label">Alcance MVP</span>
+                      <p class="ci-value">{{ c.alcanceMVP }}</p>
+                    </div>
+                  </div>
+                }
+
+                @if (c.flujoExtremoAExtremo) {
+                  <div class="ci-card ci-card-slate">
+                    <span class="ci-icon">→</span>
+                    <div class="ci-body">
+                      <span class="ci-label">Flujo Extremo a Extremo</span>
+                      <p class="ci-value">{{ c.flujoExtremoAExtremo }}</p>
+                    </div>
+                  </div>
+                }
+
+                @if (c.componentesImplicados?.length) {
+                  <div class="ci-card ci-card-slate">
+                    <span class="ci-icon">⬡</span>
+                    <div class="ci-body">
+                      <span class="ci-label">Componentes Implicados</span>
+                      @for (comp of c.componentesImplicados!; track comp.nombre) {
+                        <div class="ci-item ci-item-slate">
+                          <span class="ci-item-tag">{{ comp.nombre }}</span>
+                          <p class="ci-item-desc">{{ comp.rol }}</p>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+
+                @if (c.restriccionesTecnicas?.length) {
+                  <div class="ci-card ci-card-amber">
+                    <span class="ci-icon">⚙</span>
+                    <div class="ci-body">
+                      <span class="ci-label">Restricciones Técnicas</span>
+                      @for (rt of c.restriccionesTecnicas!; track $index) {
+                        <div class="ci-item ci-item-amber">
+                          <p class="ci-item-desc">{{ rt.descripcion }}</p>
+                          @if (rt.impactoFuncional) {
+                            <p class="ci-item-note">Impacto: {{ rt.impactoFuncional }}</p>
+                          }
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+
+                @if (c.stakeholdersIREB?.length) {
+                  <div class="ci-card ci-card-slate">
+                    <span class="ci-icon">👥</span>
+                    <div class="ci-body">
+                      <span class="ci-label">Stakeholders IREB</span>
+                      @for (sh of c.stakeholdersIREB!; track $index) {
+                        <div class="ci-item ci-item-slate">
+                          <span class="ci-item-tag">{{ sh.categoria }}</span>
+                          <p class="ci-item-desc"><strong>{{ sh.nombre }}</strong> — {{ sh.requisitoORestriccion }}</p>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+
+                @if (c.correccionesPO) {
+                  <div class="ci-card ci-card-indigo">
+                    <span class="ci-icon">✏</span>
+                    <div class="ci-body">
+                      <span class="ci-label">Corrección PO Aplicada</span>
+                      <p class="ci-value">{{ c.correccionesPO }}</p>
+                    </div>
+                  </div>
+                }
+
+              }
+
+              <!-- ═══════════ SUB-TAB: CASOS DE USO ═══════════ -->
+              @if (giTab() === 'casos') {
+                @for (cu of c.casosDeUso!; track cu.id) {
+                  <div class="ci-card ci-card-blue">
+                    <span class="ci-icon">▶</span>
+                    <div class="ci-body">
+                      <span class="ci-label">{{ cu.id }} — {{ cu.titulo }}
+                        <span class="ci-tag ci-tag-slate">{{ cu.actor }}</span>
+                      </span>
+                      <div class="cu-section">
+                        <span class="cu-sec-lbl">Flujo Normal</span>
+                        <p class="ci-value">{{ cu.flujoNormal }}</p>
+                      </div>
+                      @if (cu.flujoAlternativo) {
+                        <div class="cu-section">
+                          <span class="cu-sec-lbl cu-sec-amber">Flujo Alternativo</span>
+                          <p class="ci-value ci-value-muted">{{ cu.flujoAlternativo }}</p>
+                        </div>
+                      }
+                      @if (cu.precondiciones) {
+                        <div class="cu-meta">
+                          <span class="cu-meta-lbl">Pre:</span><span class="cu-meta-val">{{ cu.precondiciones }}</span>
+                        </div>
+                      }
+                      @if (cu.postcondiciones) {
+                        <div class="cu-meta">
+                          <span class="cu-meta-lbl">Post:</span><span class="cu-meta-val">{{ cu.postcondiciones }}</span>
+                        </div>
+                      }
+                      @if (cu.condicionesBorde?.length) {
+                        <div class="cu-bordes">
+                          @for (cb of cu.condicionesBorde!; track $index) {
+                            <div class="cu-borde-item">
+                              <span class="cu-borde-dot">◇</span>
+                              <span class="cu-borde-txt">{{ cb }}</span>
+                            </div>
+                          }
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+              }
+
+              <!-- ═══════════ SUB-TAB: REGLAS & CRITERIOS ═══════════ -->
+              @if (giTab() === 'reglas') {
+
+                @if (c.criteriosAceptacionPreliminares?.length) {
+                  <div class="gi-group-hdr">
+                    <span class="gi-group-lbl">Criterios de Aceptación</span>
+                    <span class="gi-group-cnt">{{ c.criteriosAceptacionPreliminares!.length }}</span>
+                  </div>
+                  @for (ca of c.criteriosAceptacionPreliminares!; track ca.id) {
+                    <div class="ci-card" [class]="ca.moscow === 'MUST' ? 'ci-card-green' : ca.moscow === 'SHOULD' ? 'ci-card-blue' : 'ci-card-slate'">
+                      <span class="ci-icon">✓</span>
+                      <div class="ci-body">
+                        <span class="ci-label">{{ ca.id }}
+                          <span class="ci-tag" [class]="moscowClass(ca.moscow)">{{ ca.moscow }}</span>
+                        </span>
+                        <p class="ci-value">{{ ca.descripcion }}</p>
+                      </div>
+                    </div>
+                  }
+                }
+
+                @if (c.reglasNegocio?.length) {
+                  <div class="gi-group-hdr gi-group-sep">
+                    <span class="gi-group-lbl">Reglas de Negocio</span>
+                    <span class="gi-group-cnt">{{ c.reglasNegocio!.length }}</span>
+                  </div>
+                  @for (rn of c.reglasNegocio!; track rn.id) {
+                    <div class="ci-card ci-card-slate">
+                      <span class="ci-icon">§</span>
+                      <div class="ci-body">
+                        <span class="ci-label">{{ rn.id }}
+                          <span class="ci-tag" [class]="tipoRnClass(rn.tipo)">{{ rn.tipo }}</span>
+                        </span>
+                        <p class="ci-value">{{ rn.descripcion }}</p>
+                        @if (rn.condicion) {
+                          <p class="ci-value ci-value-muted">Cuando: {{ rn.condicion }}</p>
+                        }
+                      </div>
+                    </div>
+                  }
+                }
+
+                @if (c.dependenciasEntreRequisitos?.length) {
+                  <div class="gi-group-hdr gi-group-sep">
+                    <span class="gi-group-lbl">Dependencias entre Requisitos</span>
+                    <span class="gi-group-cnt">{{ c.dependenciasEntreRequisitos!.length }}</span>
+                  </div>
+                  @for (dep of c.dependenciasEntreRequisitos!; track $index) {
+                    <div class="ci-card" [class]="dep.bloqueaDesarrollo ? 'ci-card-red' : 'ci-card-slate'">
+                      <span class="ci-icon">⇒</span>
+                      <div class="ci-body">
+                        <span class="ci-label">
+                          {{ dep.requisitoOrigen }} → {{ dep.requisitoDependiente }}
+                          <span class="ci-tag ci-tag-slate">{{ dep.naturaleza }}</span>
+                          @if (dep.bloqueaDesarrollo) {
+                            <span class="ci-tag ci-tag-red">BLOQUEA</span>
+                          }
+                        </span>
+                      </div>
+                    </div>
+                  }
+                }
+
+              }
+
+              <!-- ═══════════ SUB-TAB: DATOS & LEGAL ═══════════ -->
+              @if (giTab() === 'datos') {
+
+                @if (c.entidadesDatos?.length) {
+                  <div class="gi-group-hdr">
+                    <span class="gi-group-lbl">Entidades de Datos</span>
+                  </div>
+                  @for (ent of c.entidadesDatos!; track ent.nombre) {
+                    <div class="ci-card" [class]="ent.sensible ? 'ci-card-red' : 'ci-card-slate'">
+                      <span class="ci-icon">🗄</span>
+                      <div class="ci-body">
+                        <span class="ci-label">{{ ent.nombre }}
+                          <span class="ci-tag" [class]="ent.accion === 'NUEVA' ? 'ci-tag-green' : 'ci-tag-amber'">{{ ent.accion }}</span>
+                          @if (ent.sensible) {
+                            <span class="ci-tag ci-tag-red">SENSIBLE</span>
+                          }
+                        </span>
+                        <p class="ci-value ci-value-muted">Owner: {{ ent.owner }}</p>
+                        <p class="ci-value">{{ ent.cicloVida }}</p>
+                      </div>
+                    </div>
+                  }
+                }
+
+                @if (c.impactoEsquema) {
+                  <div class="ci-card ci-card-amber">
+                    <span class="ci-icon">⚡</span>
+                    <div class="ci-body">
+                      <span class="ci-label">Impacto en Esquema</span>
+                      <p class="ci-value">{{ c.impactoEsquema }}</p>
+                    </div>
+                  </div>
+                }
+
+                @if (c.requisitosLegales?.length) {
+                  <div class="gi-group-hdr gi-group-sep">
+                    <span class="gi-group-lbl">Requisitos Legales</span>
+                  </div>
+                  @for (rl of c.requisitosLegales!; track rl.tipo) {
+                    <div class="ci-card" [class]="rl.aplicable ? 'ci-card-red' : 'ci-card-slate'">
+                      <span class="ci-icon">⚖</span>
+                      <div class="ci-body">
+                        <span class="ci-label">{{ rl.tipo }}
+                          @if (rl.aplicable) {
+                            <span class="ci-tag ci-tag-red">APLICA</span>
+                          } @else {
+                            <span class="ci-tag ci-tag-slate">NO APLICA</span>
+                          }
+                        </span>
+                        <p class="ci-value">{{ rl.descripcion }}</p>
+                      </div>
+                    </div>
+                  }
+                }
+
+                @if (c.dependenciasExternas?.length) {
+                  <div class="gi-group-hdr gi-group-sep">
+                    <span class="gi-group-lbl">Dependencias Externas</span>
+                  </div>
+                  @for (dep of c.dependenciasExternas!; track dep.sistema) {
+                    <div class="ci-card ci-card-slate">
+                      <span class="ci-icon">⛓</span>
+                      <div class="ci-body">
+                        <span class="ci-label">{{ dep.sistema }}
+                          <span class="ci-tag ci-tag-blue">{{ dep.tipo }}</span>
+                        </span>
+                        <p class="ci-value">{{ dep.descripcion }}</p>
+                      </div>
+                    </div>
+                  }
+                }
+
+                @if (c.restriccionesExternas?.length) {
+                  <div class="gi-group-hdr gi-group-sep">
+                    <span class="gi-group-lbl">Restricciones Externas</span>
+                  </div>
+                  @for (re of c.restriccionesExternas!; track re.sistema) {
+                    <div class="ci-card ci-card-amber">
+                      <span class="ci-icon">!</span>
+                      <div class="ci-body">
+                        <span class="ci-label">{{ re.sistema }}</span>
+                        <p class="ci-value">{{ re.descripcion }}</p>
+                      </div>
+                    </div>
+                  }
+                }
+
+                @if (c.requisitosTransicion?.length) {
+                  <div class="gi-group-hdr gi-group-sep">
+                    <span class="gi-group-lbl">Requisitos de Transición</span>
+                  </div>
+                  @for (rt of c.requisitosTransicion!; track $index) {
+                    <div class="ci-card ci-card-indigo">
+                      <span class="ci-icon">↗</span>
+                      <div class="ci-body">
+                        <span class="ci-label">Transición</span>
+                        <p class="ci-value">{{ rt.descripcion }}</p>
+                        <p class="ci-value ci-value-muted">Impacto usuario: {{ rt.impactoUsuario }}</p>
+                      </div>
+                    </div>
+                  }
+                }
+
+              }
+
+              <!-- ═══════════ SUB-TAB: CALIDAD ═══════════ -->
+              @if (giTab() === 'calidad') {
+
+                @if (c.vaciosDetectados?.length) {
+                  <div class="gi-group-hdr">
+                    <span class="gi-group-lbl">Vacíos Detectados</span>
+                    <span class="gi-group-cnt gi-group-cnt-amber">{{ c.vaciosDetectados!.length }}</span>
+                  </div>
+                  @for (v of c.vaciosDetectados!; track $index) {
+                    <div class="ci-card ci-card-amber">
+                      <span class="ci-icon">△</span>
+                      <div class="ci-body">
+                        <span class="ci-label">Vacío <span class="ci-tag ci-tag-amber">{{ v.area }}</span></span>
+                        <p class="ci-value">{{ v.descripcion }}</p>
+                      </div>
+                    </div>
+                  }
+                }
+
+                @if (c.calidadRequisitos?.length) {
+                  <div class="gi-group-hdr gi-group-sep">
+                    <span class="gi-group-lbl">Calidad de Requisitos</span>
+                    <span class="gi-group-cnt gi-group-cnt-amber">{{ c.calidadRequisitos!.length }}</span>
+                  </div>
+                  @for (cr of c.calidadRequisitos!; track cr.requisitoId) {
+                    <div class="ci-card ci-card-amber">
+                      <span class="ci-icon">◉</span>
+                      <div class="ci-body">
+                        <span class="ci-label">{{ cr.requisitoId }}
+                          <span class="ci-tag ci-tag-amber">{{ cr.dimensionFallida }}</span>
+                        </span>
+                        <p class="ci-value">{{ cr.descripcionProblema }}</p>
+                        <p class="ci-value ci-value-muted">Acción: {{ cr.accionRequerida }}</p>
+                      </div>
+                    </div>
+                  }
+                }
+
+                @if (c.requirementsSmells?.length) {
+                  <div class="gi-group-hdr gi-group-sep">
+                    <span class="gi-group-lbl">Requirements Smells</span>
+                    <span class="gi-group-cnt gi-group-cnt-amber">{{ c.requirementsSmells!.length }}</span>
+                  </div>
+                  @for (rs of c.requirementsSmells!; track $index) {
+                    <div class="ci-card ci-card-amber">
+                      <span class="ci-icon">⚠</span>
+                      <div class="ci-body">
+                        <span class="ci-label">
+                          <span class="ci-tag ci-tag-amber">{{ rs.tipo }}</span>
+                        </span>
+                        <p class="ci-value ci-value-muted ci-italic">{{ rs.texto }}</p>
+                        <p class="ci-value">{{ rs.descripcion }}</p>
+                        <p class="ci-value ci-value-muted">Sugerencia: {{ rs.sugerencia }}</p>
+                      </div>
+                    </div>
+                  }
+                }
+
+                @if (c.supuestosImplicitos?.length) {
+                  <div class="gi-group-hdr gi-group-sep">
+                    <span class="gi-group-lbl">Supuestos Implícitos</span>
+                  </div>
+                  @for (sup of c.supuestosImplicitos!; track $index) {
+                    <div class="ci-card ci-card-red">
+                      <span class="ci-icon">!</span>
+                      <div class="ci-body">
+                        <span class="ci-label">Supuesto</span>
+                        <p class="ci-value">{{ sup.supuesto }}</p>
+                        <p class="ci-value ci-value-muted">Riesgo: {{ sup.riesgo }}</p>
+                      </div>
+                    </div>
+                  }
+                }
+
+                @if (c.riesgosTecnicosTemprano?.length) {
+                  <div class="gi-group-hdr gi-group-sep">
+                    <span class="gi-group-lbl">Riesgos Técnicos Tempranos</span>
+                  </div>
+                  @for (rt of c.riesgosTecnicosTemprano!; track $index) {
+                    <div class="ci-card" [class]="rt.impacto === 'ALTO' ? 'ci-card-red' : 'ci-card-amber'">
+                      <span class="ci-icon">⚡</span>
+                      <div class="ci-body">
+                        <span class="ci-label">Riesgo
+                          <span class="ci-tag" [class]="impactoClass(rt.impacto)">{{ rt.impacto }}</span>
+                        </span>
+                        <p class="ci-value">{{ rt.descripcion }}</p>
+                      </div>
+                    </div>
+                  }
+                }
+
+                @if (c.ambiguedadesFuncionales?.length) {
+                  <div class="gi-group-hdr gi-group-sep">
+                    <span class="gi-group-lbl">Ambigüedades Funcionales</span>
+                    <span class="gi-group-cnt gi-group-cnt-amber">{{ c.ambiguedadesFuncionales!.length }}</span>
+                  </div>
+                  @for (amb of c.ambiguedadesFuncionales!; track $index) {
+                    <div class="ci-card ci-card-slate">
+                      <span class="ci-icon">?</span>
+                      <div class="ci-body">
+                        <span class="ci-label">
+                          <span class="ci-tag ci-tag-slate">{{ amb.tipo }}</span>
+                        </span>
+                        <p class="ci-value ci-value-muted">{{ amb.contexto }}</p>
+                        <p class="ci-value">{{ amb.pregunta }}</p>
+                      </div>
+                    </div>
+                  }
+                }
+
+              }
+
+              <!-- ═══════════ SUB-TAB: UX & IMPACTO ═══════════ -->
+              @if (giTab() === 'ux') {
+
+                @if (c.flujosUX?.length) {
+                  <div class="gi-group-hdr">
+                    <span class="gi-group-lbl">Flujos UX</span>
+                  </div>
+                  @for (flujo of c.flujosUX!; track flujo.pantalla) {
+                    <div class="ci-card ci-card-indigo">
+                      <span class="ci-icon">🖥</span>
+                      <div class="ci-body">
+                        <span class="ci-label">{{ flujo.pantalla }}</span>
+                        <div class="ux-estados">
+                          @for (est of flujo.estadosUI; track est) {
+                            <span class="ux-estado-pill">{{ est }}</span>
+                          }
+                        </div>
+                        @if (flujo.accesibilidad) {
+                          <p class="ci-value ci-value-muted">♿ {{ flujo.accesibilidad }}</p>
+                        }
+                      </div>
+                    </div>
+                  }
+                }
+
+                @if (c.interaccionesNoTriviales?.length) {
+                  <div class="gi-group-hdr gi-group-sep">
+                    <span class="gi-group-lbl">Interacciones No Triviales</span>
+                  </div>
+                  @for (int of c.interaccionesNoTriviales!; track $index) {
+                    <div class="ci-card ci-card-blue">
+                      <span class="ci-icon">⇄</span>
+                      <div class="ci-body">
+                        <span class="ci-label">
+                          <span class="ci-tag ci-tag-blue">{{ int.tipo }}</span>
+                        </span>
+                        <p class="ci-value">{{ int.descripcion }}</p>
+                      </div>
+                    </div>
+                  }
+                }
+
+                @if (c.impacto) {
+                  <div class="gi-group-hdr gi-group-sep">
+                    <span class="gi-group-lbl">Impacto</span>
+                  </div>
+                  @if (c.impacto.modulosAfectados?.length) {
+                    <div class="ci-card ci-card-amber">
+                      <span class="ci-icon">⬡</span>
+                      <div class="ci-body">
+                        <span class="ci-label">Módulos Afectados</span>
+                        <div class="ci-tags-row">
+                          @for (mod of c.impacto.modulosAfectados; track mod) {
+                            <span class="ci-tag ci-tag-amber">{{ mod }}</span>
+                          }
+                        </div>
+                      </div>
+                    </div>
+                  }
+                  @if (c.impacto.featuresAfectadas?.length) {
+                    <div class="ci-card ci-card-amber">
+                      <span class="ci-icon">✦</span>
+                      <div class="ci-body">
+                        <span class="ci-label">Features Afectadas</span>
+                        @for (feat of c.impacto.featuresAfectadas; track feat) {
+                          <div class="ci-item ci-item-amber">
+                            <p class="ci-item-desc">{{ feat }}</p>
+                          </div>
+                        }
+                      </div>
+                    </div>
+                  }
+                  @if (c.impacto.superficieRegresion) {
+                    <div class="ci-card ci-card-red">
+                      <span class="ci-icon">◎</span>
+                      <div class="ci-body">
+                        <span class="ci-label">Superficie de Regresión</span>
+                        <p class="ci-value">{{ c.impacto.superficieRegresion }}</p>
+                      </div>
+                    </div>
+                  }
+                }
+
+                @if (c.casosBorde?.length) {
+                  <div class="gi-group-hdr gi-group-sep">
+                    <span class="gi-group-lbl">Casos Borde</span>
+                  </div>
+                  @for (cb of c.casosBorde!; track $index) {
+                    <div class="ci-card ci-card-red">
+                      <span class="ci-icon">◇</span>
+                      <div class="ci-body">
+                        <span class="ci-label">Caso Borde</span>
+                        <p class="ci-value">{{ cb.descripcion }}</p>
+                        <p class="ci-value ci-value-muted">Impacto: {{ cb.impacto }}</p>
+                      </div>
+                    </div>
+                  }
+                }
+
+              }
+
+            } @else {
+              <!-- GI aún no generado -->
+              <div class="gi-header">
+                <span class="gi-title">GI Borrador</span>
+                <span class="gi-badge gi-badge-amber">EN CONSTRUCCIÓN</span>
+              </div>
+              <div class="ci-card ci-card-slate">
+                <span class="ci-icon">⋯</span>
+                <div class="ci-body">
+                  <span class="ci-label">Estado</span>
+                  <p class="ci-value ci-value-muted">El GI Borrador se está construyendo a medida que avanzan las rondas de elicitación.</p>
+                </div>
+              </div>
+            }
+          }
+
+          <!-- ── Tab: Sesión de Elicitación (S4) ──────────────────────────── -->
+          @if (tabActivo() === 'sesion') {
+            <!-- Resumen sesión -->
+            <div class="ci-card ci-card-green" style="margin-bottom:8px">
+              <span class="ci-icon">✓</span>
+              <div class="ci-body">
+                <span class="ci-label">Sesión completada</span>
+                <p class="ci-value">{{ totalRondas() }} rondas · {{ totalPreguntas() }} preguntas procesadas.</p>
+              </div>
+            </div>
+
+            <!-- Historial detallado de tandas -->
+            @for (item of historialTandas(); track $index) {
+              <div class="sesion-tanda">
+                <!-- Header tanda -->
+                <div class="sesion-tanda-hdr">
+                  <span class="sesion-ronda-badge">Ronda {{ item.tanda['numero_ronda'] }}</span>
+                  <span class="sesion-estado-badge" [class.sesion-estado-respondida]="item.tanda['estado'] === 'RESPONDIDA'">
+                    {{ item.tanda['estado'] }}
+                  </span>
+                  <span class="sesion-ts">{{ $any(item.tanda['creada_en']) | date:'HH:mm' }}</span>
+                </div>
+
+                <!-- Preguntas por worker -->
+                @for (workerEntry of ppwEntries(item.tanda); track workerEntry.key) {
+                  @for (pregunta of workerEntry.preguntas; track $index) {
+                    <div class="sesion-pregunta">
+                      <div class="sesion-pregunta-hdr">
+                        <span class="tanda-q-worker" [class]="chipClase(workerEntry.key)">{{ workerEntry.key }}</span>
+                        @if (pregunta.itemAbierto) {
+                          <span class="sesion-item-abierto">{{ pregunta.itemAbierto }}</span>
+                        }
+                      </div>
+                      <p class="sesion-pregunta-texto">{{ pregunta.texto }}</p>
+                      @if (pregunta.opciones) {
+                        <div class="sesion-opciones">
+                          @if (pregunta.opciones.A) {
+                            <div class="sesion-opcion"><span class="opcion-lbl">A</span><span class="sesion-opcion-txt">{{ pregunta.opciones.A }}</span></div>
+                          }
+                          @if (pregunta.opciones.B) {
+                            <div class="sesion-opcion"><span class="opcion-lbl">B</span><span class="sesion-opcion-txt">{{ pregunta.opciones.B }}</span></div>
+                          }
+                          @if (pregunta.opciones.C) {
+                            <div class="sesion-opcion"><span class="opcion-lbl">C</span><span class="sesion-opcion-txt">{{ pregunta.opciones.C }}</span></div>
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
+                }
+
+                <!-- Respuesta del PO -->
+                @if (item.respuesta) {
+                  <div class="sesion-respuesta">
+                    <span class="sesion-respuesta-actor">PO · María García</span>
+                    @for (rEntry of respuestasEntries(item.respuesta); track rEntry.key) {
+                      <p class="sesion-respuesta-txt">{{ rEntry.valor }}</p>
+                      @if (!$last) { <hr class="sesion-resp-sep"> }
+                    }
+                    <span class="sesion-ts sesion-resp-ts">{{ $any(item.respuesta['respondida_en']) | date:'HH:mm' }}</span>
+                  </div>
+                }
+              </div>
+            }
+
+            @if (!historialTandas().length) {
+              <div class="ci-card ci-card-slate">
+                <span class="ci-icon">📋</span>
+                <div class="ci-body">
+                  <span class="ci-label">Sin tandas cargadas</span>
+                  <p class="ci-value ci-value-muted">Aún no hay tandas registradas para esta sesión.</p>
+                </div>
+              </div>
+            }
+          }
+
+          <!-- ── Tab: Contexto ───────────────────────────────────────────── -->
+          @if (tabActivo() === 'contexto') {
+            <div class="ci-card ci-card-slate">
+              <span class="ci-icon">📐</span>
+              <div class="ci-body">
+                <span class="ci-label">Contexto de la sesión</span>
+                <p class="ci-value ci-value-muted">Contexto acumulado de diagnóstico y comprensión (Grafo 0) más los aportes de la sesión de elicitación en curso.</p>
+              </div>
+            </div>
+          }
+
+        </div>
+      </div>
+
+    </div>
+  }
+
+</div>

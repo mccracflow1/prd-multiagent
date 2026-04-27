@@ -1,0 +1,109 @@
+<div class="shell">
+  <!-- NAV -->
+  <nav class="nav">
+    <span class="logo">botsquad·studio</span>
+    <div class="nav-center">
+      <span class="nav-title">Nueva Feature</span>
+    </div>
+    <div class="nav-right">
+      <span class="badge-user"><span class="badge-dot"></span>PO · María García</span>
+    </div>
+  </nav>
+
+  <!-- STEPPER -->
+  <div class="stepper">
+    @for (step of steps; track step.estado; let i = $index) {
+      <span class="step" [class.active]="i === 0">{{ step.label }}</span>
+      @if (i < steps.length - 1) {
+        <span class="step-sep">——</span>
+      }
+    }
+  </div>
+
+  <!-- BODY -->
+  <div class="body">
+    <div class="card">
+      <!-- Header -->
+      <div class="card-header">
+        <h1 class="card-title">Crear nueva Feature</h1>
+        <p class="card-sub">
+          El agente iniciará la sesión de diagnóstico automáticamente al crear la feature.
+          El PO recibirá el diagnóstico inicial para revisión.
+        </p>
+      </div>
+
+      <!-- Campo: Nombre -->
+      <div class="field">
+        <label class="label">Nombre de la Feature *</label>
+        <input
+          class="input"
+          [class.input-focus]="nombre().length > 0"
+          placeholder="Ej. Autenticación MFA con biometría"
+          [value]="nombre()"
+          (input)="nombre.set($any($event.target).value)"
+        />
+      </div>
+
+      <!-- Campo: Descripción -->
+      <div class="field">
+        <label class="label">Descripción / Idea inicial *</label>
+        <textarea
+          class="textarea"
+          rows="4"
+          placeholder="Describe la idea de la feature con suficiente contexto para el agente..."
+          [value]="descripcion()"
+          (input)="descripcion.set($any($event.target).value)"
+        ></textarea>
+      </div>
+
+      <!-- Fila: Proyecto + LT -->
+      <div class="row">
+        <div class="field half">
+          <label class="label">Proyecto *</label>
+          <select class="select" [value]="proyectoId()" (change)="proyectoId.set($any($event.target).value)">
+            <option value="" disabled>Selecciona un proyecto</option>
+            @for (p of proyectos(); track p.id) {
+              <option [value]="p.id">{{ p.nombre }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="field half">
+          <label class="label">LT Responsable *</label>
+          <select class="select" [value]="ltId()" (change)="ltId.set($any($event.target).value)">
+            <option value="" disabled>Selecciona un LT</option>
+            @for (u of ltUsuarios; track u.id) {
+              <option [value]="u.id">{{ u.nombre }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      <!-- Hint -->
+      <div class="hint">
+        <span class="hint-icon">ℹ</span>
+        <span class="hint-text">
+          Puedes guardar la feature como borrador y comenzar el diagnóstico más tarde,
+          o iniciar directamente el agente de diagnóstico (Grafo 0) que validará la idea
+          y generará la primera comprensión.
+        </span>
+      </div>
+
+      <!-- Error -->
+      @if (error()) {
+        <div class="error-msg">{{ error() }}</div>
+      }
+
+      <!-- Botones -->
+      <div class="btns">
+        <button class="btn-cancel" (click)="cancelar()" [disabled]="guardando()">Cancelar</button>
+        <button class="btn-draft" (click)="guardarBorrador()" [disabled]="guardando()">
+          Guardar como Borrador
+        </button>
+        <button class="btn-primary" (click)="crearEIniciarDiagnostico()" [disabled]="guardando()">
+          @if (guardando()) { Creando... } @else { Crear e Iniciar Diagnóstico → }
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

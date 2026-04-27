@@ -1,0 +1,27 @@
+import { Routes } from '@angular/router';
+
+export const routes: Routes = [
+  {
+    path: '',
+    loadComponent: () =>
+      import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
+  },
+  {
+    path: 'feature/nueva',
+    loadComponent: () =>
+      import('./features/feature-create/feature-create.component').then(
+        (m) => m.FeatureCreateComponent
+      ),
+  },
+  {
+    path: 'diagnostico/:id',
+    loadComponent: () =>
+      import('./features/diagnostico/diagnostico.component').then((m) => m.DiagnosticoComponent),
+  },
+  {
+    path: 'elicitando/:id',
+    loadComponent: () =>
+      import('./features/elicitando/elicitando.component').then((m) => m.ElicitandoComponent),
+  },
+  { path: '**', redirectTo: '' },
+];

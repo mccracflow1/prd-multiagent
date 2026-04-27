@@ -1,0 +1,151 @@
+<div class="shell">
+  <!-- NAV -->
+  <nav class="nav">
+    <span class="logo">botsquad·studio</span>
+    <span class="nav-title">Dashboard</span>
+    <div class="nav-right">
+      <span class="badge-user">
+        <span class="badge-dot"></span>
+        PO · María García
+      </span>
+    </div>
+  </nav>
+
+  <!-- BODY -->
+  <div class="body">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <span class="sidebar-title">Proyectos</span>
+        <button class="btn-icon" (click)="mostrarCrearProyecto.set(true)" title="Nuevo proyecto">+</button>
+      </div>
+
+      @if (cargandoProyectos()) {
+        <div class="loading">Cargando...</div>
+      } @else {
+        <ul class="proyecto-list">
+          @for (p of proyectos(); track p.id) {
+            <li
+              class="proyecto-item"
+              [class.active]="proyectoSeleccionado()?.id === p.id"
+              (click)="seleccionarProyecto(p)"
+            >
+              <span class="proyecto-icon">◈</span>
+              <div class="proyecto-info">
+                <span class="proyecto-nombre">{{ p.nombre }}</span>
+                @if (p.descripcion) {
+                  <span class="proyecto-desc">{{ p.descripcion }}</span>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+
+        @if (proyectos().length === 0) {
+          <p class="empty-hint">Sin proyectos. Crea el primero.</p>
+        }
+      }
+
+      <!-- Modal crear proyecto inline -->
+      @if (mostrarCrearProyecto()) {
+        <div class="crear-proyecto-form">
+          <p class="form-title">Nuevo Proyecto</p>
+          <input
+            class="input"
+            placeholder="Nombre *"
+            [value]="nuevoProyectoNombre()"
+            (input)="nuevoProyectoNombre.set($any($event.target).value)"
+          />
+          <input
+            class="input"
+            placeholder="Descripción (opcional)"
+            [value]="nuevoProyectoDesc()"
+            (input)="nuevoProyectoDesc.set($any($event.target).value)"
+          />
+          <div class="form-btns">
+            <button class="btn-secondary" (click)="mostrarCrearProyecto.set(false)">Cancelar</button>
+            <button class="btn-primary" (click)="crearProyecto()">Crear</button>
+          </div>
+        </div>
+      }
+    </aside>
+
+    <!-- MAIN -->
+    <main class="main">
+      @if (proyectoSeleccionado(); as p) {
+        <div class="main-header">
+          <div>
+            <h2 class="main-title">{{ p.nombre }}</h2>
+            @if (p.descripcion) {
+              <p class="main-desc">{{ p.descripcion }}</p>
+            }
+          </div>
+          <button class="btn-primary" (click)="irACrearFeature()">+ Nueva Feature</button>
+        </div>
+
+        @if (cargandoFeatures()) {
+          <div class="loading">Cargando features...</div>
+        } @else if (features().length === 0) {
+          <div class="empty-state">
+            <p class="empty-state-title">Sin features</p>
+            <p class="empty-state-sub">Crea la primera feature para este proyecto.</p>
+            <button class="btn-primary" (click)="irACrearFeature()">+ Nueva Feature</button>
+          </div>
+        } @else {
+          <div class="feature-grid">
+            @for (f of features(); track f.id) {
+              <div class="feature-card" (click)="irAFeature(f)">
+                <div class="feature-card-top">
+                  <span [class]="'estado-badge ' + estadoColor(f.estado_flujo_feature)">
+                    {{ estadoLabel(f.estado_flujo_feature) }}
+                  </span>
+                  @if (puedeEliminar(f)) {
+                    <button
+                      class="btn-eliminar"
+                      title="Eliminar feature"
+                      (click)="confirmarEliminar(f, $event)"
+                    >✕</button>
+                  }
+                </div>
+                <h3 class="feature-nombre">{{ f.titulo_idea }}</h3>
+                <p class="feature-desc">{{ f.descripcion_idea }}</p>
+                <div class="feature-footer">
+                  <span class="feature-date">{{ f.creado_en | date:'dd MMM yyyy' }}</span>
+                  @if (f.estado_flujo_feature === 'DIAGNOSTICANDO') {
+                    <span class="feature-action">Ver diagnóstico →</span>
+                  } @else {
+                    <span class="feature-action">Ver detalle →</span>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        }
+      } @else {
+        <div class="empty-state">
+          <p class="empty-state-title">Selecciona un proyecto</p>
+          <p class="empty-state-sub">O crea uno nuevo desde el panel izquierdo.</p>
+        </div>
+      }
+    </main>
+  </div>
+</div>
+
+<!-- Modal confirmación eliminar -->
+@if (featureAEliminar()) {
+  <div class="modal-overlay" (click)="cancelarEliminar()">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+      <p class="modal-title">Eliminar feature</p>
+      <p class="modal-desc">
+        ¿Eliminar <strong>{{ featureAEliminar()!.titulo_idea }}</strong>?
+        Esta acción no se puede deshacer.
+      </p>
+      <div class="modal-btns">
+        <button class="btn-secondary" (click)="cancelarEliminar()" [disabled]="eliminando()">Cancelar</button>
+        <button class="btn-danger" (click)="ejecutarEliminar()" [disabled]="eliminando()">
+          {{ eliminando() ? 'Eliminando...' : 'Eliminar' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
