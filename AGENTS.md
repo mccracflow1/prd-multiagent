@@ -4,6 +4,204 @@
 
 ---
 
+## Session Progress — What Has Been Built
+
+### MVP-00: Foundation — ✅ COMPLETO
+
+- Docker Compose con todos los servicios: `postgres`, `api` (8000), `mcp` (8001), `grafo0` (8002), `mcp-inspector` (5173)
+- Base de datos `botsquad_grafo0` creada manualmente (el volumen ya existía, `init-dbs.sh` no corrió)
+- `.env` en raíz con `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT`, `OPENAI_API_VERSION`, `SECRET_KEY`, `SERVICE_TOKEN`
+- Usuarios fijos en BD: PO `María García` (`d0e1f4db-3d1c-4d48-a15d-511095073b92`), LT `Carlos Mendiola` (`28101c20-6916-4e89-ada2-4504cf1c2564`)
+- `AuthService` Angular con `usuarioActual` signal (PO por defecto)
+- Modelos `Feature`/`FeatureCreate`/`ProyectoCreate` con campo correcto `titulo_idea` y `propietario_id`
+- Compilación TypeScript sin errores
+
+### MVP-01: Grafo 0 — Diagnóstico — ✅ COMPLETO (flujo end-to-end verificado)
+
+**Backend (grafo_0_diagnostico/):**
+- Grafo 0 compila y ejecuta: `validar_contenido` → `leer_adrs` → `leer_contexto` → `analizar_idea` → `persistir_se_diag` → `revisar_diagnostico` (HITL Fase 0) → `aplicar_corr_diag` (si corrección) → `elaborar_comprension` → `persistir_se_comp` → `revisar_comprension` (HITL Fase 1) → `aplicar_corr_comp` (si corrección) → `señalizar_elicitando` → `GRAFO_COMPLETADO`
+- WS Manager emite eventos tipados: `DIAGNOSTICO_LISTO`, `DIAGNOSTICO_ACTUALIZADO`, `COMPRENSION_LISTA`, `COMPRENSION_ACTUALIZADA`, `INTERRUPT_HITL`, `GRAFO_COMPLETADO`, `ANALIZANDO`, `CONTENIDO_INVALIDO`, `GRAFO_ERROR`, `RESPUESTA_DUPLICADA_IGNORADA`
+- Endpoint `POST /features/{id}/hitl/responder` — deduplicación FR-024, reanuda grafo en background
+- Endpoint `GET /features/{id}/hitl/activo` — retorna interrupt en `ESPERANDO_RESPUESTA`
+- `señalizar_elicitando.py` — llama `PATCH /internal/features/{id}/estado` con `ELICITANDO` + cierra WS
+- Azure OpenAI (gpt-4o) integrado vía LangChain
+- **Checkpointer resiliente**: `AsyncConnectionPool` (psycopg_pool) con reconexión automática — NO usar `AsyncPostgresSaver.from_conn_string()` porque no sobrevive reinicios de Postgres (`AdminShutdown`)
+- **Dependencia requerida**: `psycopg[binary,pool]>=3.1` — el extra `pool` instala `psycopg_pool` que no viene con `binary` solo
+
+**Frontend (portal/):**
+- Pantalla S2 `DIAGNOSTICANDO` — `/diagnostico/:id`
+- Chat tipo conversación: burbujas agente, PO, sistema
+- `DiagCard` con secciones: info presente, vacíos (amarillo), supuestos (rojo), contradicciones
+- `Fase1Card` — bloque comprensión del agente
+- `InterruptCard` — tarjeta de interrupt con preguntas y botones HITL
+- Modo corrección inline: textarea con `flex:1`, botones "Enviar →" y "Cancelar" en la misma fila
+- `WebSocketService` — conecta a `ws://localhost:8002/ws/features/{id}`, retry automático
+- `procesarMensajeWS` — switch por `tipo_evento`, actualiza signals, llama `cargarInterruptPorId`
+- `confirmar()` — envía `CONFIRMACION` (Fase 0) o `APROBACION` (Fase 1)
+- `solicitarAjuste()` — envía `CORRECCION` con payload `{ correcciones: texto }`
+- `GRAFO_COMPLETADO` — muestra mensaje de sistema, recarga feature via `featureSvc.obtener()`
+- **Layout chat fijo**: `.shell { height: 100vh; overflow: hidden }`, `.left { height: 100%; overflow: hidden }`, `.chat { flex: 1; overflow-y: auto }`, `.input-area { flex-shrink: 0; margin-top: auto }` — el scroll es solo en el chat, el input-area queda anclado al fondo
+- **Panel derecho — sistema de tabs con cards**:
+  - Tab "Idea Original" — datos del PO
+  - Tab "Artefacto Diagnóstico" `[Fase 0]` — cards individuales por sección: evaluación de alcance (azul), vacíos detectados (ámbar, sub-cards con pill de área), supuestos implícitos (rojo, supuesto + riesgo), contradicciones (rojo), corrección PO aplicada (índigo)
+  - Tab "Comprensión" `[Fase 1]` — aparece solo cuando `comprension()` tiene datos; cards: objetivo de negocio (azul), qué se va a construir (índigo), valor entregado (verde), alcance (slate), fuera de alcance (ámbar), dependencias conocidas (slate, sub-cards con pill tipo + nombre + descripción)
+  - Las tabs se activan automáticamente al llegar `DIAGNOSTICO_LISTO` → tab artefacto; `COMPRENSION_LISTA` → tab comprensión
+- **Sistema de cards CI** (`.ci-card`): borde izquierdo de color por semántica, ícono, label uppercase 11px, valor 13px — reutilizable en grafos futuros
+
+### MVP-02: Grafo 1 — Elicitación — ⏳ PENDIENTE
+
+- Pantalla S3 `ELICITANDO` no implementada aún
+- Después de `GRAFO_COMPLETADO` en S2, el frontend muestra mensaje de sistema y permanece en la pantalla de diagnóstico
+- **Próximo paso**: navegar a `/elicitando/:id` al recibir `GRAFO_COMPLETADO` en S2, o al hacer clic en la feature desde el dashboard cuando `estado === 'ELICITANDO'`
+
+---
+
+## Known Issues / Decisions
+
+| # | Issue | Decisión |
+|---|-------|----------|
+| 1 | `init-dbs.sh` no corre si el volumen Postgres ya existe | Crear DBs manualmente: `docker exec botsquad-studio-postgres-1 psql -U postgres -c "CREATE DATABASE botsquad_grafo0;"` |
+| 2 | Campo WS es `tipo_evento`, no `tipo` | Usar `msg['tipo_evento']` en `procesarMensajeWS` |
+| 3 | `ArtefactoMemoria` del WS no tiene `id`/`feature_id` | Usar `{ contenido: seDiag } as any` para poblar el signal |
+| 4 | `cargarInterruptPorId` hace GET aunque ya tengamos el `interrupt_id` | Necesario porque el signal `interrupt` requiere el objeto completo con `estado` |
+| 5 | Modo corrección usa mismo `input-area` (128px) | No expande verticalmente — fiel al mockup del pen |
+| 6 | `AsyncPostgresSaver.from_conn_string()` no sobrevive reinicios de Postgres | Usar `AsyncConnectionPool` con `open=False` + `await pool.open()` + `reconnect_failed` callback; `psycopg[binary,pool]` en pyproject.toml |
+| 7 | `{ }` en texto de template Angular rompe el parser | Usar texto alternativo (`JSON`, `·`, etc.) — nunca poner llaves sueltas en contenido de elemento |
+| 8 | Los íconos emoji en `.ci-icon` (`⋯`, `✦`, `◎`) pueden no renderizar en algunos OS | Aceptable para uso interno; si hay reporte, reemplazar con SVG icons o text |
+| 9 | `tabActivo` debe incluir el nuevo literal en su tipo al agregar tabs | Actualizar `signal<'idea' \| 'artefacto' \| 'comprension'>` antes de usarlo en el template |
+| 10 | `COMPRENSION_LISTA` y carga de historial deben activar la tab comprensión | Agregar `this.tabActivo.set('comprension')` en ambos paths (WS y `cargarArtefactos`) |
+
+---
+
+## Lecciones Aprendidas — Patrones Establecidos
+
+### Backend — LangGraph / FastAPI
+
+**Checkpointer PostgreSQL resiliente:**
+```python
+# ✅ CORRECTO — sobrevive reinicios de Postgres
+pool = AsyncConnectionPool(
+    conninfo=settings.database_url,
+    min_size=2,
+    max_size=settings.db_pool_size,
+    reconnect_failed=lambda exc: logger.error("pool.reconexion_fallida", error=str(exc)),
+    open=False,
+)
+await pool.open()
+saver = AsyncPostgresSaver(pool)
+await saver.setup()
+# ... yield ... await pool.close()
+
+# ❌ INCORRECTO — pool interno sin reconexión automática
+async with AsyncPostgresSaver.from_conn_string(settings.database_url) as saver:
+    ...
+```
+
+**Dependencia correcta:**
+```toml
+"psycopg[binary,pool]>=3.1"   # ✅ instala psycopg_pool
+"psycopg[binary]>=3.1"         # ❌ no incluye psycopg_pool
+```
+
+**WS Manager — campo correcto:**
+- El servidor emite `{ tipo_evento, feature_id, timestamp, payload }` — no `tipo`
+- Siempre usar `msg['tipo_evento']` en el switch del frontend
+
+**Señalización interna entre grafos:**
+- `señalizar_elicitando.py` llama `PATCH /internal/features/{id}/estado` con `SERVICE_TOKEN`
+- El API backend verifica el token en el header `X-Service-Token`
+- El grafo cierra el WS tras señalizar — el frontend debe reconectar en la nueva pantalla
+
+### Frontend — Angular / CSS
+
+**Layout de pantalla split con input fijo al fondo:**
+```css
+.shell { height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+.main  { flex: 1; display: flex; overflow: hidden; min-height: 0; }
+.left  { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+.chat  { flex: 1; overflow-y: auto; }
+.input-area { flex-shrink: 0; margin-top: auto; }  /* anclado al fondo */
+```
+
+**Sistema de cards CI (reutilizar en todos los grafos futuros):**
+```css
+.ci-card            /* base: flex row, gap, border-radius, border-left 3px */
+.ci-card-blue       /* evaluación de alcance, objetivo de negocio */
+.ci-card-indigo     /* qué se construye, correcciones PO */
+.ci-card-green      /* valor entregado, sin observaciones */
+.ci-card-amber      /* fuera de alcance, vacíos */
+.ci-card-red        /* supuestos, contradicciones, conflictos ADR */
+.ci-card-slate      /* neutro: alcance, dependencias, raw */
+```
+
+**Estructura de card:**
+```html
+<div class="ci-card ci-card-[color]">
+  <span class="ci-icon">🎯</span>
+  <div class="ci-body">
+    <span class="ci-label">Label uppercase <span class="ci-tag ci-tag-blue">TIPO</span></span>
+    <p class="ci-value">Contenido principal</p>
+    <!-- sub-items para listas -->
+    <div class="ci-item ci-item-amber">
+      <span class="ci-item-tag">ÁREA</span>
+      <p class="ci-item-desc">descripción</p>
+    </div>
+  </div>
+</div>
+```
+
+**Tabs con badges de fase:**
+```html
+<button class="rtab rtab-comprension" [class.rtab-active]="tabActivo() === 'tab'">
+  Label <span class="rtab-badge rtab-badge-blue">Fase 0</span>
+</button>
+```
+- `rtab-badge` = púrpura (Fase 1 — Comprensión)
+- `rtab-badge-blue` = azul (Fase 0 — Diagnóstico)
+
+**Parsers de artefactos — estructura real del backend:**
+
+`SE_DIAG` (Fase 0):
+```typescript
+{
+  version, feature_id, tipo_artefacto: "SE_DIAG",
+  evaluacionAlcance: { tipo, justificacion, recomendacion },
+  vaciosDetectados: [{ area, descripcion }],
+  supuestosImplicitos: [{ supuesto, riesgo }],
+  contradiccionesDetectadas: [],
+  conflictosADR: [],
+  correccionesPO: string   // presente en versiones corregidas
+}
+```
+
+`SE_COMP` (Fase 1):
+```typescript
+{
+  version, feature_id, tipo_artefacto: "SE_COMP",
+  objetivoNegocio: string,
+  queSeVaAConstruir: string,
+  valorEntregado: string,
+  alcance: string,
+  fueraDeAlcance: string,
+  dependenciasConocidas: [{ tipo, nombre, descripcion }],
+  // campos legacy posibles: resumen, objetivos[], restricciones[]
+}
+```
+
+**Pitfall — llaves en templates Angular:**
+- `{ }` sueltas en texto de elemento rompen el parser (`NG5002: Invalid ICU message`)
+- Usar texto plano (`JSON`, `·`) o `{{ '{' }}`
+
+**Auto-activación de tabs:**
+```typescript
+case 'DIAGNOSTICO_LISTO':   this.tabActivo.set('artefacto');   break;
+case 'COMPRENSION_LISTA':   this.tabActivo.set('comprension'); break;
+case 'COMPRENSION_ACTUALIZADA': this.tabActivo.set('comprension'); break;
+// También en cargarArtefactos() al reconstruir historial
+```
+
+---
+
 ## Implementation Plan Overview
 
 The project is organized into **7 sequential MVPs**, each corresponding to a major functional phase. Each MVP has an independent agent definition in `plan/agents/`.
