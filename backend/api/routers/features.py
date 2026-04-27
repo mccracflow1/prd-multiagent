@@ -5,6 +5,7 @@ Implementa la máquina de estados descrita en docs/dominio/maquina-estados.mmd.
 import uuid
 from datetime import datetime, timezone
 
+import httpx
 from fastapi import APIRouter, BackgroundTasks, HTTPException, status
 
 from ..dependencies import DbSession
@@ -23,6 +24,7 @@ from ...schemas.domain import (
     NFRRead,
     PlanDesarrolloRead,
 )
+from ...config import settings
 
 router = APIRouter(prefix="/features", tags=["Features"])
 
@@ -166,11 +168,33 @@ async def get_diagnostico(feature_id: uuid.UUID, db: DbSession):
     }
 
 
+@router.get("/{feature_id}/diagnostico/historial")
+async def get_diagnostico_historial(feature_id: uuid.UUID, db: DbSession):
+    """Retorna todas las versiones de SE_DIAG y SE_COMP ordenadas de más antigua a más nueva.
+
+    Usado por el frontend para reconstruir el hilo completo de la conversación al recargar.
+    """
+    diags = await artefacto_service.listar_versiones(db, feature_id=feature_id, tipo=TipoArtefacto.SE_DIAG)
+    comps = await artefacto_service.listar_versiones(db, feature_id=feature_id, tipo=TipoArtefacto.SE_COMP)
+    return {
+        "diagnosticos": [ArtefactoMemoriaRead.model_validate(d) for d in diags],
+        "comprensiones": [ArtefactoMemoriaRead.model_validate(c) for c in comps],
+    }
+
+
 @router.get("/{feature_id}/gi")
 async def get_gi_final(feature_id: uuid.UUID, db: DbSession):
     gi = await artefacto_service.get_ultimo_por_tipo(db, feature_id=feature_id, tipo=TipoArtefacto.GI_FINAL)
     if not gi:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "GI Final no encontrado")
+    return ArtefactoMemoriaRead.model_validate(gi)
+
+
+@router.get("/{feature_id}/gi-borrador")
+async def get_gi_borrador(feature_id: uuid.UUID, db: DbSession):
+    gi = await artefacto_service.get_ultimo_por_tipo(db, feature_id=feature_id, tipo=TipoArtefacto.GI_BORRADOR)
+    if not gi:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "GI Borrador no encontrado")
     return ArtefactoMemoriaRead.model_validate(gi)
 
 
@@ -192,3 +216,56 @@ async def get_resumen(feature_id: uuid.UUID, db: DbSession):
         nfrs=[NFRRead.model_validate(n) for n in nfrs],
         plan_desarrollo=PlanDesarrolloRead.model_validate(plan) if plan else None,
     )
+
+
+# ── RELANZAR GRAFO 0 ─────────────────────────────────────────────────────────
+
+async def _lanzar_grafo_0(feature_id: str, titulo: str, descripcion: str, proyecto_id: str, lt_id: str) -> None:
+    """Llama al endpoint POST /features/{id}/lanzar del Grafo 0 como BackgroundTask."""
+    url = f"{settings.GRAFO0_URL}/features/{feature_id}/lanzar"
+    payload = {
+        "titulo_idea": titulo,
+        "descripcion_idea": descripcion,
+        "proyecto_id": proyecto_id,
+        "lt_responsable_id": lt_id,
+    }
+    headers = {"X-Service-Token": settings.SERVICE_TOKEN}
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.post(url, json=payload, headers=headers)
+            resp.raise_for_status()
+    except Exception as exc:
+        import logging
+        logging.getLogger(__name__).error("relanzar_grafo_0.ERROR feature_id=%s error=%s", feature_id, exc)
+
+
+@router.post("/{feature_id}/relanzar-diagnostico", response_model=FeatureRead)
+async def relanzar_diagnostico(
+    feature_id: uuid.UUID,
+    background_tasks: BackgroundTasks,
+    db: DbSession,
+):
+    """Re-lanza el Grafo 0 para una feature en estado DIAGNOSTICANDO.
+
+    Útil tras un reset manual o cuando el grafo terminó sin avanzar de estado.
+    """
+    feature = await feature_service.get(db, feature_id)
+    if not feature:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Feature no encontrada")
+
+    if feature.estado_flujo_feature != EstadoFlujoFeature.DIAGNOSTICANDO:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            f"La feature debe estar en DIAGNOSTICANDO (estado actual: {feature.estado_flujo_feature})",
+        )
+
+    lt_id = str(feature.lt_responsable_id) if feature.lt_responsable_id else "00000000-0000-0000-0000-000000000000"
+    background_tasks.add_task(
+        _lanzar_grafo_0,
+        str(feature_id),
+        feature.titulo_idea,
+        feature.descripcion_idea,
+        str(feature.proyecto_id),
+        lt_id,
+    )
+    return feature
