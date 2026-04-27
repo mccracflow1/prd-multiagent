@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 import structlog
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
@@ -47,23 +48,40 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         logger.warning("grafo_0_diagnostico.mcp_cliente.fallo_inicializacion", error=str(exc))
 
     # 4. Checkpointer PostgreSQL — kept open for the entire lifetime of the service.
+    #    Usamos AsyncConnectionPool explícito con reconexión automática para sobrevivir
+    #    reinicios de PostgreSQL o terminaciones administrativas de conexiones (AdminShutdown).
     #    Si la DB no está disponible, el servicio arranca de todos modos (para tests).
     try:
+        from psycopg_pool import AsyncConnectionPool
         from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
         from grafo_0.grafo import compile_graph
         from grafo_0.servicios.lanzador import set_graph
 
-        async with AsyncPostgresSaver.from_conn_string(settings.database_url) as saver:
-            await saver.setup()
+        def _on_reconnect_failed(exc: BaseException) -> None:
+            logger.error("grafo_0_diagnostico.pool.reconexion_fallida", error=str(exc))
 
-            # Compilar el grafo con el checkpointer y registrar el singleton
-            graph = compile_graph(saver)
-            set_graph(graph)
+        pool = AsyncConnectionPool(
+            conninfo=settings.database_url,
+            min_size=2,
+            max_size=settings.db_pool_size,
+            reconnect_failed=_on_reconnect_failed,
+            open=False,
+        )
+        await pool.open()
 
-            logger.info("grafo_0_diagnostico.listo")
-            yield  # ← saver permanece abierto mientras la app sirve requests
-            logger.info("grafo_0_diagnostico.deteniendo")
+        saver = AsyncPostgresSaver(pool)
+        await saver.setup()
+
+        # Compilar el grafo con el checkpointer y registrar el singleton
+        graph = compile_graph(saver)
+        set_graph(graph)
+
+        logger.info("grafo_0_diagnostico.listo")
+        yield  # ← pool permanece abierto mientras la app sirve requests
+        logger.info("grafo_0_diagnostico.deteniendo")
+
+        await pool.close()
 
     except Exception as exc:
         logger.warning("grafo_0_diagnostico.checkpointer.fallo", error=str(exc))
@@ -82,6 +100,15 @@ def create_app() -> FastAPI:
         description="Servicio de diagnóstico y comprensión de ideas con WebSocket y LangGraph",
         version="1.0.0",
         lifespan=lifespan,
+    )
+
+    # --- CORS ---
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:4200"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
     )
 
     # --- Routers ---
