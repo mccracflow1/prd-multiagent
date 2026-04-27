@@ -39,6 +39,8 @@ services:
       SECRET_KEY: ${SECRET_KEY:-changeme-use-a-real-secret-in-production}
       SERVICE_TOKEN: ${SERVICE_TOKEN:-changeme-internal-service-token}
       CORS_ORIGINS: '["http://localhost:4200","http://localhost:3000"]'
+      GRAFO0_URL: http://grafo0:8002
+      GRAFO1_URL: http://grafo1:8003
     depends_on:
       postgres:
         condition: service_healthy
@@ -127,6 +129,45 @@ services:
     working_dir: /workspace
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8002/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ────────────────────────────────────────────────────────────────────────────
+  # Grafo 1 — Elicitación Funcional (puerto 8003)
+  # SSE: http://localhost:8003/features/{feature_id}/sse
+  # ────────────────────────────────────────────────────────────────────────────
+  grafo1:
+    build:
+      context: ./grafo_1_elicitacion
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8003:8003"
+    environment:
+      PYTHONUNBUFFERED: "1"
+      LOG_FORMAT: "console"
+      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}
+      AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT:-}
+      AZURE_OPENAI_DEPLOYMENT: ${AZURE_OPENAI_DEPLOYMENT:-gpt-4o}
+      OPENAI_API_VERSION: ${OPENAI_API_VERSION:-2024-12-01-preview}
+      MCP_SERVER_URL: http://mcp:8001
+      API_BACKEND_URL: http://api:8000
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-changeme-internal-service-token}
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/botsquad_grafo1
+    depends_on:
+      postgres:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+      mcp:
+        condition: service_healthy
+    command: python -m grafo_1
+    volumes:
+      - ./grafo_1_elicitacion:/workspace
+    working_dir: /workspace
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8003/health')\" || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
