@@ -63,18 +63,20 @@ sequenceDiagram
       API->>UI: SSE relay a endpoint features hitl stream
       UI->>PO: Muestra tanda de preguntas en pantalla S3
 
-      PO->>UI: Responde preguntas de la tanda
-      UI->>API: POST features hitl responder con interruptId y respuesta
+      PO->>UI: Responde preguntas de la tanda (texto narrativo libre)
+      UI->>API: POST features hitl responder con interruptId y respuesta (payload.respuesta)
+      API->>API: Enriquecer payload con preguntas_tanda, items_abiertos y tanda_id del interrupt activo
       API->>MCP: Tool TOOL_INTERRUPT - marcar InterruptHITL RESPONDIDO
       MCP->>PG: UPDATE InterruptHITL estado RESPONDIDO
-      API->>MCP: Tool TOOL_SESION - escribir RespuestaHumano
-      MCP->>PG: INSERT RespuestaHumano gobernado
       API->>BG: add_task reanudar_grafo_1 con thread_id e interruptId
-      BG->>ORQ: ainvoke Command resume con respuesta y config thread_id
-      ORQ->>MCP: Tool TOOL_INTERRUPT - marcar InterruptHITL PROCESADO
+      BG->>ORQ: ainvoke Command resume con respuesta enriquecida y config thread_id
+      ORQ->>ORQ: revisar_elicitacion recibe respuesta PO, setea respuesta_po en estado, routing → ejecutar_workers_paralelo
+      ORQ->>WK: Nueva ronda con respuesta_po inyectada en contexto de cada worker
+      WK-->>ORQ: Aportes ronda N+1 (evitan repetir preguntas ya respondidas por PO)
+      ORQ->>MCP: Tool TOOL_INTERRUPT - marcar InterruptHITL PROCESADO (desde nodo revisar_elicitacion)
       MCP->>PG: UPDATE InterruptHITL estado PROCESADO
-
-      Note over ORQ,CRIT: Nueva ronda con respuestas del PO incorporadas
+      ORQ->>MCP: Tool TOOL_SESION - escribir RespuestaHumano (desde nodo persistir_contexto, mapeando respuesta narrativa por pregunta)
+      MCP->>PG: INSERT RespuestaHumano gobernado
 
     else Todo cerrado - completitud alcanzada
 
