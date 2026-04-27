@@ -13,11 +13,19 @@ class SesionElicitacionService(CRUDBase[SesionElicitacion]):
     async def get_activa(
         self, db: AsyncSession, *, feature_id: uuid.UUID
     ) -> SesionElicitacion | None:
+        """Devuelve la sesión ACTIVA más reciente para la feature.
+
+        Usa ORDER BY + LIMIT 1 para tolerar el caso de múltiples sesiones ACTIVA
+        (puede ocurrir si el grafo es relanzado sin cerrar la sesión anterior).
+        """
         result = await db.execute(
-            select(SesionElicitacion).where(
+            select(SesionElicitacion)
+            .where(
                 SesionElicitacion.feature_id == feature_id,
                 SesionElicitacion.estado == EstadoSesion.ACTIVA,
             )
+            .order_by(SesionElicitacion.iniciada_en.desc())
+            .limit(1)
         )
         return result.scalar_one_or_none()
 
