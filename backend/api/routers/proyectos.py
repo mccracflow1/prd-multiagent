@@ -16,8 +16,13 @@ async def crear_proyecto(data: ProyectoCreate, db: DbSession):
 
 
 @router.get("/", response_model=list[ProyectoRead])
-async def listar_proyectos(db: DbSession, skip: int = 0, limit: int = 100):
-    return await proyecto_service.list(db, skip=skip, limit=limit)
+async def listar_proyectos(
+    db: DbSession,
+    propietario_id: uuid.UUID | None = None,
+    skip: int = 0,
+    limit: int = 100,
+):
+    return await proyecto_service.list(db, skip=skip, limit=limit, propietario_id=propietario_id)
 
 
 @router.get("/{proyecto_id}", response_model=ProyectoRead)
