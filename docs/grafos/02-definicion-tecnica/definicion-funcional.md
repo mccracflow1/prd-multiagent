@@ -61,12 +61,117 @@ Grafo 2 — Loop de Definición Técnica
 | **Pantallas del portal** | S5 · DEFINIENDO_REQ_TECNICOS (Frame `HIyB0`) — S6 · GI_FINAL_PENDIENTE (Frame `vT7t7`) — S7 · REQ_TECNICOS_APROBADOS (Frame `fwZNY`) |
 | **Agentes activos** | Orquestador + workers activados + Sub Crítico |
 | **Workers disponibles** | 9 (Sub Arquitecto, Sub Funcional, Sub LT, Sub Datos, Sub Integraciones, Sub Performance, Sub DevOps, Sub Riesgos, Sub Deuda) |
-| **Workers activados** | Subconjunto determinado por el Orquestador según el alcance técnico del GI Borrador (mínimo 2: Sub Arquitecto + Sub Funcional siempre activos) |
+| **Workers activados** | Subconjunto determinado por el Orquestador según el alcance técnico del GI Borrador y el **tipo de desarrollo** (Greenfield vs Brownfield) — mínimo 2: Sub Arquitecto + Sub Funcional siempre activos; en Brownfield Sub LT, Sub Datos, Sub Riesgos y Sub Deuda activos por defecto |
+| **Tipo de desarrollo** | `GREENFIELD` o `BROWNFIELD` — clasificado por el Orquestador al leer el GI Borrador; persiste en el plan de activación en MCP |
 | **`thread_id`** | `= featureId` |
 | **Lanzamiento** | `FastAPI BackgroundTasks` → `add_task(lanzar_grafo_2, thread_id=featureId)` |
 | **Reanudación tras HITL** | `LangGraph ainvoke(Command(resume=...))` con `config={thread_id: featureId}` |
 | **Persistencia de pausa** | PostgreSQL checkpointer |
 | **Tipos de interrupt HITL** | `TANDA_PREGUNTAS` (loop técnico) · `GI_REVISION` (revisión final del GI) |
+
+---
+
+## Clasificación del desarrollo: Greenfield vs Brownfield
+
+El Grafo 2 adapta su comportamiento según si la feature se construye sobre base de código nuevo (**Greenfield**) o sobre componentes ya en producción (**Brownfield**). Esta distinción afecta el plan de activación de workers, las fuentes de contexto que el Orquestador carga antes de la primera ronda y los criterios de completitud del Sub Crítico.
+
+### Definición operativa
+
+| Tipo | Criterio principal | Señales en el GI Borrador |
+|---|---|---|
+| **Greenfield** | La feature crea componentes, entidades y flujos nuevos sin dependencias técnicas sobre código ya desplegado | No hay referencias a tablas, servicios o APIs existentes; no hay cambios de esquema sobre entidades ya en producción; el Sub LT no tiene contexto previo relevante |
+| **Brownfield** | La feature modifica, extiende o integra con componentes ya en producción | Hay referencias explícitas a servicios, módulos, tablas o contratos existentes; el GI Borrador menciona cambios sobre comportamiento actual; el Sub LT identifica patrones establecidos aplicables |
+
+> **Determinación por el Orquestador:** al leer el GI Borrador en el paso inicial, el Orquestador clasifica la feature como Greenfield o Brownfield analizando: menciones de componentes existentes, cambios de esquema sobre entidades en producción, modificaciones de contratos API actuales y señales en la sección de impacto del GI Borrador (producida por Sub Impacto del Grafo 1). Si hay ambigüedad, el Orquestador declara `BROWNFIELD_PROBABLE` y activa los workers de Brownfield por precaución. La clasificación queda registrada en el plan de activación persistido en MCP (`CONTEXTO_SESION`).
+
+---
+
+### Impacto en el plan de activación
+
+En Brownfield, los defaults de activación de varios workers cambian respecto a Greenfield. El Orquestador aplica estas reglas **antes** de evaluar las condiciones individuales de cada worker:
+
+| Worker | Greenfield — default | Brownfield — default | Razón del cambio |
+|---|---|---|---|
+| **Sub Arquitecto** | Siempre activo | Siempre activo | Sin cambio; en Brownfield evalúa arquitectura existente antes de proponer |
+| **Sub Funcional** | Siempre activo | Siempre activo | Sin cambio; en Brownfield verifica que comportamiento actual no regresiona |
+| **Sub LT** | Condicional (ver tabla de activación) | **ACTIVO por defecto** | En Brownfield siempre hay patrones establecidos y restricciones vigentes relevantes |
+| **Sub Datos** | Solo si hay entidades nuevas o modificadas | **ACTIVO por defecto** si alguna entidad existente es mencionada | El esquema actual es contexto indispensable para definir migraciones seguras |
+| **Sub Integraciones** | Solo si hay APIs o eventos | **ACTIVO por defecto** si algún contrato existente es referenciado | Los consumidores actuales de contratos modificados deben ser evaluados explícitamente |
+| **Sub Performance** | Condicional | Condicional + recibe baselines reales si existen en MCP | Los NFRs pueden anclarse a métricas actuales en lugar de estimarse desde cero |
+| **Sub DevOps** | Condicional | **ACTIVO por defecto** si hay servicios existentes modificados | Brownfield implica impacto en infraestructura desplegada y estrategias de migración en caliente |
+| **Sub Riesgos** | Condicional | **ACTIVO por defecto** | Brownfield introduce superficie de regresión sobre comportamiento en producción |
+| **Sub Deuda** | Condicional | **ACTIVO por defecto** | Brownfield frecuentemente construye sobre componentes con deuda técnica acumulada |
+
+> **Regla general Brownfield:** cuando el Orquestador clasifica la feature como Brownfield, el umbral de activación es más bajo — ante la duda, el worker se activa. El costo de una perspectiva innecesaria es menor que el de un impacto no analizado sobre componentes en producción.
+
+---
+
+### Fuentes de contexto adicionales en Brownfield
+
+Antes de la primera ronda, el Orquestador Brownfield carga contexto técnico preexistente desde MCP además del GI Borrador:
+
+| Fuente MCP | Qué contiene | Para quién es crítico |
+|---|---|---|
+| `Tool Contexto { tipo: CONTEXTO_TECNICO_EXISTENTE, featureId }` | Arquitectura actual del sistema, componentes desplegados, decisiones técnicas históricas | Sub Arquitecto, Sub LT |
+| `Tool GI { tipoArtefacto: GI_FINAL, featureId: * }` | GIs Finales de features anteriores relacionadas — patrones establecidos, ADRs ya resueltos | Sub LT, Sub Arquitecto |
+| `Tool Contexto { tipo: SCHEMA_ACTUAL, featureId }` | Esquema de BD en producción: tablas, columnas, índices, relaciones, restricciones | Sub Datos |
+| `Tool Contexto { tipo: CONTRATOS_API_VIGENTES, featureId }` | Contratos API actuales que la feature podría modificar; consumidores conocidos | Sub Integraciones |
+| `Tool Contexto { tipo: METRICAS_BASELINE, featureId }` | Métricas de performance actuales (p95 real, TPS observado, uptime histórico) | Sub Performance, Sub Arquitecto (para NFRs) |
+
+> Si alguna de estas fuentes no existe en MCP (feature relacionada nueva, contexto no registrado previamente), el Orquestador lo señala como ítem abierto en la primera tanda de preguntas para que el LT provea el contexto manualmente o confirme que no aplica.
+
+---
+
+### Comportamiento diferencial por worker
+
+La siguiente tabla resume cómo cambia la producción de cada worker según el tipo de desarrollo. El detalle completo está en cada subsección de worker.
+
+| Worker | Greenfield | Brownfield |
+|---|---|---|
+| **Sub Arquitecto** | Propone arquitectura libre desde el GI Borrador | Evalúa arquitectura existente; el status quo es siempre una alternativa en cada ADR; NFRs se anclan a baselines reales si existen |
+| **Sub Funcional** | Verifica que la arquitectura propuesta cubre el GI Borrador | Además verifica que ningún flujo existente en producción regresiona |
+| **Sub LT** | Aplica solo si hay patrones establecidos relevantes | Activo por defecto; documenta decisiones históricas y bloquea repetición de alternativas ya descartadas |
+| **Sub Datos** | Define esquema nuevo; migraciones tipicamente aditivas | Parte del esquema actual; migraciones deben ser explícitamente no-destructivas o con ADR de breaking change; compatibilidad con datos existentes es criterio de bloqueo |
+| **Sub Integraciones** | Define contratos nuevos | Contratos existentes son inviolables salvo ADR de versionado; debe listar consumidores conocidos de cada contrato modificado |
+| **Sub Performance** | Estima carga proyectada; NFRs desde cero | Usa baselines reales de métricas actuales; define NFRs como delta sobre la línea base; detecta regresiones de performance |
+| **Sub DevOps** | Define infraestructura nueva | Evalúa impacto sobre infraestructura desplegada; migración en caliente vs. corte; estrategia de rollback más crítica |
+| **Sub Riesgos** | Analiza riesgos de la solución propuesta | Añade: riesgos de regresión en producción, riesgos de migración de datos, riesgos de compatibilidad de contratos |
+| **Sub Deuda** | Identifica deuda nueva introducida | Además evalúa si la feature construye sobre deuda preexistente que la hace más urgente |
+
+---
+
+### Impacto en ADRs — Greenfield vs Brownfield
+
+En **Greenfield**, el Sub Arquitecto produce ADRs con las alternativas técnicas que evaluó para la solución nueva.
+
+En **Brownfield**, todo ADR debe considerar adicionalmente:
+- **El status quo como alternativa explícita**: "no cambiar el componente existente" o "extender el componente existente con mínimas modificaciones" debe ser evaluado como una alternativa, con sus ventajas (menor riesgo de regresión, sin migración) y desventajas (deuda técnica, limitaciones funcionales).
+- **Alternativas ya descartadas por el equipo**: el Sub LT identifica y documenta en el ADR si alguna alternativa fue evaluada en el pasado con resultado negativo, evitando re-evaluar lo que ya tiene resolución histórica.
+- **Restricciones de compatibilidad**: si una alternativa implica breaking change en un contrato o esquema, debe declararse explícitamente con la estrategia de versionado o migración.
+
+---
+
+### Impacto en NFRs — Greenfield vs Brownfield
+
+En **Greenfield**, los NFRs del Sub Arquitecto son proyecciones basadas en la arquitectura propuesta y estimaciones de carga del negocio.
+
+En **Brownfield**, el Sub Arquitecto debe:
+- Leer las métricas baseline del sistema actual (vía `METRICAS_BASELINE` en MCP) antes de proponer valores NFR
+- Definir NFRs como **no-regresión mínima** respecto al baseline: el valor propuesto no puede ser peor que el actual bajo condiciones equivalentes
+- Si se espera mejora, declararlo como NFR de mejora: `{ metrica: "p95_endpoint_X", valor: 180, unidad: "ms", contexto: "mejora desde baseline_actual=320ms" }`
+- Si no hay baseline disponible en MCP, generar un ítem abierto en la primera tanda para que el LT provea o confirme el valor actual
+
+---
+
+### Criterio adicional del Sub Crítico para Brownfield
+
+Cuando el tipo de desarrollo es Brownfield, el Sub Crítico agrega un criterio de completitud adicional que bloquea el cierre del loop:
+
+| # | Criterio Brownfield | Propietario |
+|---|---|---|
+| 14 | Impacto sobre componentes existentes en producción documentado: cada componente modificado tiene estrategia de backward compatibility o ADR de breaking change con plan de versionado | Sub Arquitecto + Sub LT |
+
+Este criterio no aplica en Greenfield y queda marcado automáticamente como `N/A` cuando el Orquestador clasifica la feature como Greenfield puro.
 
 ---
 
@@ -143,6 +248,8 @@ Perspectiva: arquitectura técnica de la solución.
   - `SEGURIDAD`: umbrales específicos (ej: `tiempo_max_token_expiry = 3600s`, `intentos_max_login = 5`)
 - Identificar interfaces entre componentes y sus contratos de comunicación
 
+> **Comportamiento Brownfield:** antes de proponer componentes, el Sub Arquitecto lee el `CONTEXTO_TECNICO_EXISTENTE` y los GIs Finales de features anteriores desde MCP. Cada ADR incluye el **status quo** como alternativa evaluada. Los NFRs se anclan al `METRICAS_BASELINE` disponible — si existe, el valor propuesto debe ser igual o mejor que el baseline actual; si no existe, genera un ítem abierto para el LT.
+
 > **Invariante de NFRs:** todo NFR producido por el Sub Arquitecto **debe tener un valor numérico concreto** — no se aceptan valores como "alto", "rápido" o "suficiente". Si no puede determinarse el valor con certeza, debe declararse como supuesto con el valor asumido y la justificación.
 
 #### Sub Funcional
@@ -157,6 +264,8 @@ Perspectiva: integridad funcional durante la definición técnica.
 - Detectar brechas: casos de uso del GI Borrador que no tienen cobertura técnica en los componentes propuestos
 - Señalar si algún componente técnico propuesto introduce comportamiento que no estaba en el GI Borrador (expansión de alcance)
 
+> **Comportamiento Brownfield:** además de las acciones anteriores, el Sub Funcional verifica que ningún flujo ya existente en producción regresiona con la solución propuesta. Para ello lee el historial de casos de uso del GI Borrador junto con los GIs Finales de features en producción que compartan componentes.
+
 #### Sub Datos
 
 **Activación:** el GI Borrador define entidades de datos nuevas o modificadas, o la arquitectura propuesta implica cambios en el esquema de BD.
@@ -170,6 +279,8 @@ Perspectiva: modelo de datos técnico y persistencia.
 - Detectar incompatibilidades entre el esquema propuesto y los datos existentes
 - Evaluar estrategias de compatibilidad hacia atrás para cambios en entidades existentes
 
+> **Comportamiento Brownfield:** el Sub Datos **parte del esquema actual** (`SCHEMA_ACTUAL` en MCP) como base de trabajo — no describe el estado final del esquema sino el delta. Las migraciones deben ser explícitamente **aditivas** (nuevas columnas nullable, nuevas tablas) o, si son destructivas o transformacionales, deben ir acompañadas de un ADR de breaking change con plan de rollback y ventana de migración. La compatibilidad con datos existentes es criterio de bloqueo: ninguna migración puede dejar datos en estado inconsistente.
+
 #### Sub Integraciones
 
 **Activación:** la feature expone o consume APIs, emite o consume eventos/colas, o tiene dependencias de integración con sistemas externos.
@@ -181,6 +292,8 @@ Perspectiva: contratos de integración y compatibilidad.
 - Especificar los esquemas de mensajes de eventos o colas si la feature los usa o produce
 - Verificar retrocompatibilidad: si un contrato existente debe cambiar, definir la estrategia de versionado
 - Identificar integraciones con sistemas externos y sus protocolos de comunicación específicos
+
+> **Comportamiento Brownfield:** los contratos API y de mensajería existentes (`CONTRATOS_API_VIGENTES` en MCP) son **inviolables** salvo ADR explícito de versionado. Para cada contrato modificado, el Sub Integraciones debe listar los consumidores conocidos y la estrategia de compatibilidad: versión paralela, deprecation period, o breaking change coordinado. Ningún contrato existente puede cambiar sin estrategia documentada.
 
 #### Sub Performance
 
@@ -194,6 +307,8 @@ Perspectiva: rendimiento y escalabilidad.
 - Proponer estrategias de caché: qué se cachea, dónde (memoria, Redis, CDN), por cuánto tiempo, cuándo se invalida
 - Detectar queries o patrones de acceso a datos que podrían ser lentos bajo carga
 - Validar que los NFRs de latencia y throughput propuestos por el Sub Arquitecto son alcanzables con la arquitectura definida
+
+> **Comportamiento Brownfield:** el Sub Performance lee el `METRICAS_BASELINE` desde MCP (métricas reales actuales: p95 observado, TPS histórico, uptime). Los NFRs propuestos por el Sub Arquitecto se validan como **no-regresión**: si el NFR propuesto es peor que el baseline, se genera un ítem abierto. Si el baseline no existe en MCP, se genera un ítem abierto para que el LT provea los valores actuales antes de continuar.
 
 #### Sub DevOps
 
@@ -209,6 +324,8 @@ Perspectiva: despliegue, infraestructura y operaciones.
 - Definir el plan de rollback en caso de fallo del despliegue
 - Evaluar la escalabilidad: si la feature requiere autoescalado, qué métricas lo disparan
 
+> **Comportamiento Brownfield:** el Sub DevOps evalúa el impacto sobre la infraestructura **ya desplegada** — no solo la nueva. Debe definir si el despliegue es una **migración en caliente** (sin corte de servicio) o requiere ventana de mantenimiento, con justificación. La estrategia de rollback es más crítica: debe describir el estado del sistema tras un rollback incluyendo cómo revertir las migraciones de BD si las hay.
+
 #### Sub Riesgos
 
 **Activación:** la feature tiene superficies de ataque nuevas, maneja datos sensibles, introduce modos de fallo con impacto en otros servicios, o requiere definición de SLOs y observabilidad.
@@ -222,6 +339,8 @@ Perspectiva: riesgos técnicos, seguridad y observabilidad.
 - Especificar los requisitos de observabilidad: logs estructurados necesarios, métricas a instrumentar, trazas distribuidas, alertas
 - Definir los SLOs de observabilidad: qué señales indican que la feature está operando correctamente
 
+> **Comportamiento Brownfield:** además de los riesgos de la solución nueva, el Sub Riesgos analiza específicamente: riesgos de **regresión** en comportamiento existente, riesgos de **migración de datos** (pérdida, corrupción, inconsistencia temporal), y riesgos de **incompatibilidad de contratos** para consumidores actuales. Los modos de fallo de componentes existentes modificados deben describirse explícitamente.
+
 #### Sub Deuda
 
 **Activación:** la feature toma atajos de diseño conocidos, se construye sobre componentes con deuda técnica existente, o el Sub Arquitecto identifica compromisos deliberados en la solución propuesta.
@@ -234,6 +353,8 @@ Perspectiva: deuda técnica introducida y pendiente.
 - Señalar refactorizaciones pendientes en el código existente que la nueva feature hace más urgentes
 - Detectar si la feature se construye sobre componentes ya identificados como deuda técnica crítica
 - Proponer owners y plazos para los ítems de deuda introducidos (para cumplir el ítem DSR #4)
+
+> **Comportamiento Brownfield:** el Sub Deuda evalúa además si la feature **construye sobre componentes con deuda técnica preexistente** ya documentada en MCP. Si es así, la nueva feature puede hacer más urgente la resolución de esa deuda — el Sub Deuda escala la urgencia del ítem existente y lo vincula al alcance de esta feature.
 
 #### Sub LT
 
@@ -251,6 +372,8 @@ Perspectiva: conocimiento técnico acumulado del Líder Técnico — patrones es
 - Identificar **patrones ya implementados en el sistema** que la feature debería reutilizar en lugar de reinventar (evitar inconsistencias de diseño)
 - Detectar cuando un ADR propone algo que **contradice una decisión técnica de otro equipo** que también usa el sistema compartido
 - Descartar explícitamente si no hay contexto previo relevante: "No se identifican patrones establecidos ni restricciones organizacionales que condicionen las decisiones técnicas de esta feature. Justificación: [razón]."
+
+> **Comportamiento Brownfield:** el Sub LT es **ACTIVO por defecto** en Brownfield. Lee los GIs Finales de features anteriores relacionadas desde MCP para identificar patrones ya establecidos. Señala explícitamente las alternativas de cada ADR que **ya fueron evaluadas y descartadas** por el equipo, con la justificación histórica, evitando que el Sub Arquitecto re-proponga soluciones ya resueltas. Este worker es la memoria técnica del sistema en el contexto Brownfield.
 
 ---
 
@@ -283,6 +406,7 @@ Actor de control de calidad del loop. **No genera contenido técnico** — su ú
 | 11 | Patrones y estándares del equipo aplicados; restricciones organizacionales documentadas o explícitamente descartadas | Sub LT | `N/A` |
 | 12 | Sin TBDs sin responsable y sin plazo en ninguna sección del GI | — | — |
 | 13 | Sin preguntas del LT de rondas anteriores sin respuesta | — | — |
+| 14 | *(Solo Brownfield)* Impacto sobre componentes en producción documentado: cada componente modificado tiene estrategia de backward compatibility o ADR de breaking change con plan de versionado | Sub Arquitecto + Sub LT | `N/A` en Greenfield |
 
 ---
 
