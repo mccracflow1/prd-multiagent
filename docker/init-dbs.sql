@@ -1,0 +1,2 @@
+SELECT 'CREATE DATABASE botsquad_grafo0' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'botsquad_grafo0')\gexec
+SELECT 'CREATE DATABASE botsquad_grafo1' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'botsquad_grafo1')\gexec

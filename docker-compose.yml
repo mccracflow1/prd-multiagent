@@ -13,8 +13,6 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      # Crea botsquad_grafo0 en el primer arranque
-      - ./docker/init-dbs.sh:/docker-entrypoint-initdb.d/init-dbs.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d botsquad_studio"]
       interval: 5s
@@ -44,6 +42,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      postgres-init:
+        condition: service_completed_successfully
     command: >
       python -m uvicorn backend.api.app:create_app
       --factory
@@ -79,6 +79,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      postgres-init:
+        condition: service_completed_successfully
     command: >
       python -m backend.main_mcp
     volumes:
@@ -89,6 +91,25 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  # ────────────────────────────────────────────────────────────────────────────
+  # Init Postgres — asegura que botsquad_grafo0 y botsquad_grafo1 existan.
+  # Se ejecuta DESPUES de que postgres esté healthy.
+  # Funciona incluso si el volumen ya tiene datos (a diferencia de initdb.d).
+  # ────────────────────────────────────────────────────────────────────────────
+  postgres-init:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - ./docker/init-dbs.sql:/init.sql:ro
+    entrypoint: ["sh", "-c"]
+    command: ["sh", "-c", "until pg_isready -h postgres -p 5432 -U postgres; do sleep 1; done && psql -v ON_ERROR_STOP=1 -h postgres -p 5432 -U postgres -d postgres -f /init.sql"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
 
   # ────────────────────────────────────────────────────────────────────────────
   # Grafo 0 — Diagnóstico y Comprensión (puerto 8002)
@@ -119,6 +140,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      postgres-init:
+        condition: service_completed_successfully
       api:
         condition: service_healthy
       mcp:
@@ -158,6 +181,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      postgres-init:
+        condition: service_completed_successfully
       api:
         condition: service_healthy
       mcp:

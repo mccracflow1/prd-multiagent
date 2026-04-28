@@ -113,8 +113,9 @@ class FeatureEstadoUpdate(BaseModel):
 
 
 class FeatureEstadoInternoUpdate(BaseModel):
-    """Cuerpo para POST /internal/features/{fid}/estado (señal de grafos)."""
+    """Cuerpo para POST/PATCH /internal/features/{fid}/estado (señal de grafos)."""
     estado_flujo_feature: EstadoFlujoFeature
+    gi_artefacto_id: uuid.UUID | None = None
 
 
 class FeatureIdeaUpdate(BaseModel):

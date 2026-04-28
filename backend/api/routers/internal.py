@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 ESTADOS_INTERNOS_PERMITIDOS = {
     EstadoFlujoFeature.ELICITANDO,
     EstadoFlujoFeature.GI_FINAL_PENDIENTE,
+    EstadoFlujoFeature.ELICITACION_COMPLETADA,
 }
 
 router = APIRouter(prefix="/internal", tags=["Internal (service token only)"])
@@ -114,3 +115,41 @@ async def actualizar_idea_interna(
         obj_in=data,
     )
     return feature  # type: ignore[return-value]
+
+
+@router.patch(
+    "/features/{feature_id}/estado",
+    response_model=FeatureRead,
+    dependencies=[Depends(verify_service_token)],
+)
+async def senal_interna_estado_patch(
+    feature_id: uuid.UUID,
+    data: FeatureEstadoInternoUpdate,
+    background_tasks: BackgroundTasks,
+    db: DbSession,
+):
+    """PATCH — usado por Grafo 1 para señalar ELICITACION_COMPLETADA."""
+    nuevo_estado = data.estado_flujo_feature
+
+    if nuevo_estado not in ESTADOS_INTERNOS_PERMITIDOS:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            f"Estado {nuevo_estado} no permitido por señal interna. "
+            f"Permitidos: {[s.value for s in ESTADOS_INTERNOS_PERMITIDOS]}",
+        )
+
+    feature = await feature_service.get(db, feature_id)
+    if not feature:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Feature no encontrada")
+
+    try:
+        extra: dict | None = None
+        if data.gi_artefacto_id:
+            extra = {"gi_artefacto_id": data.gi_artefacto_id}
+        feature = await feature_service.transicionar(
+            db, id=feature_id, nuevo_estado=nuevo_estado, extra=extra
+        )
+    except ValueError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e))
+
+    return feature

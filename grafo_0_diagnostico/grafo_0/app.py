@@ -53,6 +53,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     #    Si la DB no está disponible, el servicio arranca de todos modos (para tests).
     try:
         from psycopg_pool import AsyncConnectionPool
+        from psycopg.rows import dict_row
         from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
         from grafo_0.grafo import compile_graph
@@ -70,8 +71,90 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         )
         await pool.open()
 
+        # Run migrations with CONCURRENTLY indexes using autocommit=True.
+        # CREATE INDEX CONCURRENTLY cannot run inside a transaction.
+        async with pool.connection() as conn:
+            await conn.set_autocommit(True)
+            conn.row_factory = dict_row
+            async with conn.cursor() as cur:
+                # Migration 0: checkpoint_migrations table
+                await cur.execute(
+                    "CREATE TABLE IF NOT EXISTS checkpoint_migrations (v INTEGER PRIMARY KEY)"
+                )
+                # Check current version
+                await cur.execute(
+                    "SELECT v FROM checkpoint_migrations ORDER BY v DESC LIMIT 1"
+                )
+                row = await cur.fetchone()
+                version = row["v"] if row else -1
+
+                # Migrations 1-4: tables (no CONCURRENTLY)
+                table_migrations = [
+                    ("checkpoints", """CREATE TABLE IF NOT EXISTS checkpoints (
+                        thread_id TEXT NOT NULL, checkpoint_ns TEXT NOT NULL DEFAULT '',
+                        checkpoint_id TEXT NOT NULL, parent_checkpoint_id TEXT, type TEXT,
+                        checkpoint JSONB NOT NULL, metadata JSONB NOT NULL DEFAULT '{}',
+                        PRIMARY KEY (thread_id, checkpoint_ns, checkpoint_id)
+                    )"""),
+                    ("checkpoint_blobs", """CREATE TABLE IF NOT EXISTS checkpoint_blobs (
+                        thread_id TEXT NOT NULL, checkpoint_ns TEXT NOT NULL DEFAULT '',
+                        channel TEXT NOT NULL, version TEXT NOT NULL, type TEXT NOT NULL,
+                        blob BYTEA, PRIMARY KEY (thread_id, checkpoint_ns, channel, version)
+                    )"""),
+                    ("checkpoint_writes", """CREATE TABLE IF NOT EXISTS checkpoint_writes (
+                        thread_id TEXT NOT NULL, checkpoint_ns TEXT NOT NULL DEFAULT '',
+                        checkpoint_id TEXT NOT NULL, task_id TEXT NOT NULL, idx INTEGER NOT NULL,
+                        channel TEXT NOT NULL, type TEXT, blob BYTEA NOT NULL,
+                        PRIMARY KEY (thread_id, checkpoint_ns, checkpoint_id, task_id, idx)
+                    )"""),
+                ]
+                for i, (name, sql) in enumerate(table_migrations, start=1):
+                    if version < i:
+                        await cur.execute(sql)
+                        await cur.execute(
+                            "INSERT INTO checkpoint_migrations (v) VALUES (%s) ON CONFLICT DO NOTHING",
+                            (i,),
+                        )
+
+                # Migration 5: empty
+                if version < 5:
+                    await cur.execute("SELECT 1")
+                    await cur.execute(
+                        "INSERT INTO checkpoint_migrations (v) VALUES (%s) ON CONFLICT DO NOTHING",
+                        (5,),
+                    )
+
+                # Migrations 6-8: CREATE INDEX CONCURRENTLY (requires autocommit)
+                # These MUST run with autocommit=True which we set on the connection above
+                index_migrations = [
+                    (6, "CREATE INDEX CONCURRENTLY IF NOT EXISTS checkpoints_thread_id_idx ON checkpoints(thread_id)"),
+                    (7, "CREATE INDEX CONCURRENTLY IF NOT EXISTS checkpoint_blobs_thread_id_idx ON checkpoint_blobs(thread_id)"),
+                    (8, "CREATE INDEX CONCURRENTLY IF NOT EXISTS checkpoint_writes_thread_id_idx ON checkpoint_writes(thread_id)"),
+                ]
+                for v, sql in index_migrations:
+                    if version < v:
+                        try:
+                            await cur.execute(sql)
+                            await cur.execute(
+                                "INSERT INTO checkpoint_migrations (v) VALUES (%s) ON CONFLICT DO NOTHING",
+                                (v,),
+                            )
+                        except Exception as idx_err:
+                            # Index might already exist with different name, ignore
+                            if "already exists" not in str(idx_err):
+                                raise
+
+                # Migration 9: ALTER TABLE
+                if version < 9:
+                    await cur.execute(
+                        "ALTER TABLE checkpoint_writes ADD COLUMN IF NOT EXISTS task_path TEXT NOT NULL DEFAULT ''"
+                    )
+                    await cur.execute(
+                        "INSERT INTO checkpoint_migrations (v) VALUES (%s) ON CONFLICT DO NOTHING",
+                        (9,),
+                    )
+
         saver = AsyncPostgresSaver(pool)
-        await saver.setup()
 
         # Compilar el grafo con el checkpointer y registrar el singleton
         graph = compile_graph(saver)
