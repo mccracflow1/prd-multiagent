@@ -9,6 +9,11 @@
       }
     </div>
     <div class="nav-right">
+      <button
+        class="btn-theme"
+        (click)="themeSvc.toggle()"
+        [title]="themeSvc.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+      >{{ themeSvc.isDark() ? '&#9788;' : '&#9790;' }}</button>
       <span class="rol-pill">PO</span>
       <span class="nav-user">María García</span>
     </div>
@@ -18,7 +23,7 @@
   <div class="bc">
     @for (step of steps; track step.estado; let i = $index) {
       @if (i < currentStepIndex()) {
-        <span class="bc-done">✓ {{ step.label }}  ——  </span>
+        <span class="bc-done" (click)="irAStep(step)">✓ {{ step.label }}  ——  </span>
       } @else if (i === currentStepIndex()) {
         <span class="bc-active">
           <span class="bc-dot"></span>{{ step.label }}
@@ -28,6 +33,17 @@
       }
     }
   </div>
+
+  <!-- ── BANNER MODO HISTORIAL ───────────────────────────────────────────────── -->
+  @if (modoHistorial()) {
+    <div class="historial-banner">
+      <span class="historial-badge">MODO HISTORIAL</span>
+      <span class="historial-label">Vista de lectura — estado actual:
+        <strong>{{ feature()?.estado_flujo_feature }}</strong>
+      </span>
+      <button class="historial-volver" (click)="volverAlEstadoActual()">Estado actual →</button>
+    </div>
+  }
 
   <!-- ── BODY ──────────────────────────────────────────────────────────────── -->
   @if (cargando()) {
@@ -191,7 +207,16 @@
         </div>
 
         <!-- ── ZONA INFERIOR — cambia entre S3 (input) y S4 (action zone) ── -->
-        @if (sesionCerrada()) {
+        @if (modoHistorial()) {
+          <!-- Modo historial: zona de lectura sin acciones -->
+          <div class="input-area">
+            <div class="input-row">
+              <span class="historial-info-inline">Vista de solo lectura — sesión histórica</span>
+              <button class="historial-volver" (click)="volverAlEstadoActual()">Estado actual →</button>
+              <button class="btn-gray-sm" (click)="volver()">← Dashboard</button>
+            </div>
+          </div>
+        } @else if (sesionCerrada()) {
 
           <!-- S4: Action Zone + Checklist -->
           <div class="action-zone">
@@ -253,9 +278,6 @@
                 </div>
                 <button class="btn-gray-sm" (click)="volver()">← Dashboard</button>
               </div>
-            }
-            @if (errorMsg()) {
-              <div class="error-msg">{{ errorMsg() }}</div>
             }
           </div>
 

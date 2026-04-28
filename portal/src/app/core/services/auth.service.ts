@@ -5,14 +5,14 @@ import { Usuario } from '../models/domain';
 const USUARIOS_FIJOS: Usuario[] = [
   {
     id: 'd0e1f4db-3d1c-4d48-a15d-511095073b92',
-    nombre: 'Maria Garcia',
-    email: 'maria.garcia@botsquad.io',
+    nombre: 'María García',
+    email: 'maria@botsquad.com',
     rol: 'PO',
   },
   {
     id: '28101c20-6916-4e89-ada2-4504cf1c2564',
     nombre: 'Carlos Mendiola',
-    email: 'carlos.mendiola@botsquad.io',
+    email: 'carlos@botsquad.com',
     rol: 'LT',
   },
 ];

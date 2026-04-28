@@ -1,9 +1,11 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { ProyectoService } from '../../core/services/proyecto.service';
 import { FeatureService } from '../../core/services/feature.service';
 import { AuthService } from '../../core/services/auth.service';
+import { ToastService } from '../../core/services/toast.service';
+import { ThemeService } from '../../core/services/theme.service';
 import { Proyecto, Feature, EstadoFlujoFeature } from '../../core/models/domain';
 
 @Component({
@@ -14,6 +16,8 @@ import { Proyecto, Feature, EstadoFlujoFeature } from '../../core/models/domain'
   styleUrl: './dashboard.component.css',
 })
 export class DashboardComponent implements OnInit {
+  readonly themeSvc = inject(ThemeService);
+
   proyectos = signal<Proyecto[]>([]);
   features = signal<Feature[]>([]);
   proyectoSeleccionado = signal<Proyecto | null>(null);
@@ -31,7 +35,8 @@ export class DashboardComponent implements OnInit {
     private proyectoSvc: ProyectoService,
     private featureSvc: FeatureService,
     private router: Router,
-    private auth: AuthService
+    private auth: AuthService,
+    private toast: ToastService
   ) {}
 
   ngOnInit(): void {
@@ -41,7 +46,10 @@ export class DashboardComponent implements OnInit {
         if (data.length > 0) this.seleccionarProyecto(data[0]);
         this.cargandoProyectos.set(false);
       },
-      error: () => this.cargandoProyectos.set(false),
+      error: (e) => {
+        this.toast.fromHttpError(e, 'Error al cargar proyectos');
+        this.cargandoProyectos.set(false);
+      },
     });
   }
 
@@ -53,7 +61,10 @@ export class DashboardComponent implements OnInit {
         this.features.set(data);
         this.cargandoFeatures.set(false);
       },
-      error: () => this.cargandoFeatures.set(false),
+      error: (e) => {
+        this.toast.fromHttpError(e, 'Error al cargar features');
+        this.cargandoFeatures.set(false);
+      },
     });
   }
 
@@ -73,6 +84,10 @@ export class DashboardComponent implements OnInit {
           this.nuevoProyectoNombre.set('');
           this.nuevoProyectoDesc.set('');
           this.seleccionarProyecto(p);
+          this.toast.success('Proyecto creado', p.nombre);
+        },
+        error: (e) => {
+          this.toast.error('Error al crear proyecto', e?.error?.detail ?? e?.message);
         },
       });
   }
@@ -84,16 +99,26 @@ export class DashboardComponent implements OnInit {
   }
 
   irAFeature(f: Feature): void {
-    if (f.estado_flujo_feature === 'DIAGNOSTICANDO') {
-      this.router.navigate(['/diagnostico', f.id]);
-    } else if (
-      f.estado_flujo_feature === 'ELICITANDO' ||
-      f.estado_flujo_feature === 'ELICITACION_COMPLETADA' ||
-      f.estado_flujo_feature === 'GI_BORRADOR'
-    ) {
-      this.router.navigate(['/elicitando', f.id]);
-    } else {
-      this.router.navigate(['/feature', f.id]);
+    switch (f.estado_flujo_feature) {
+      case 'BORRADOR':
+        // Sin pantalla propia — mostrar aviso; el usuario debe usar "Iniciar Diagnóstico"
+        this.toast.info('Feature en Borrador', 'Esta feature todavía no inició el diagnóstico.');
+        break;
+      case 'DIAGNOSTICANDO':
+        this.router.navigate(['/diagnostico', f.id]);
+        break;
+      case 'ELICITANDO':
+      case 'ELICITACION_COMPLETADA':
+      case 'GI_BORRADOR':
+        this.router.navigate(['/elicitando', f.id]);
+        break;
+      default:
+        // Estados futuros aún sin pantalla implementada
+        this.toast.info(
+          'Pantalla no disponible',
+          `La pantalla para "${this.estadoLabel(f.estado_flujo_feature)}" aún no está implementada.`
+        );
+        break;
     }
   }
 

@@ -1,4 +1,4 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -6,6 +6,8 @@ import { ProyectoService } from '../../core/services/proyecto.service';
 import { FeatureService } from '../../core/services/feature.service';
 import { HitlService } from '../../core/services/hitl.service';
 import { UsuarioService } from '../../core/services/usuario.service';
+import { ToastService } from '../../core/services/toast.service';
+import { ThemeService } from '../../core/services/theme.service';
 import { Proyecto, Usuario } from '../../core/models/domain';
 import { STEPS } from '../../core/models/domain';
 
@@ -17,6 +19,7 @@ import { STEPS } from '../../core/models/domain';
   styleUrl: './feature-create.component.css',
 })
 export class FeatureCreateComponent implements OnInit {
+  readonly themeSvc = inject(ThemeService);
   steps = STEPS;
   proyectos = signal<Proyecto[]>([]);
   usuarios = signal<Usuario[]>([]);
@@ -28,13 +31,13 @@ export class FeatureCreateComponent implements OnInit {
   ltId = signal('');
 
   guardando = signal(false);
-  error = signal('');
 
   constructor(
     private proyectoSvc: ProyectoService,
     private featureSvc: FeatureService,
     private hitlSvc: HitlService,
     private usuarioSvc: UsuarioService,
+    private toast: ToastService,
     private route: ActivatedRoute,
     private router: Router
   ) {}
@@ -69,9 +72,12 @@ export class FeatureCreateComponent implements OnInit {
         lt_responsable_id: this.ltId(),
       })
       .subscribe({
-        next: () => this.router.navigate(['/']),
+        next: () => {
+          this.toast.success('Feature guardada como borrador');
+          this.router.navigate(['/']);
+        },
         error: (e) => {
-          this.error.set(e?.error?.detail ?? 'Error al guardar');
+          this.toast.fromHttpError(e, 'Error al guardar');
           this.guardando.set(false);
         },
       });
@@ -110,24 +116,23 @@ export class FeatureCreateComponent implements OnInit {
                 });
             },
             error: (e) => {
-              this.error.set(e?.error?.detail ?? 'Error al transicionar estado');
+              this.toast.fromHttpError(e, 'Error al transicionar estado');
               this.guardando.set(false);
             },
           });
         },
         error: (e) => {
-          this.error.set(e?.error?.detail ?? 'Error al crear feature');
+          this.toast.fromHttpError(e, 'Error al crear feature');
           this.guardando.set(false);
         },
       });
   }
 
   private validar(): boolean {
-    if (!this.nombre().trim()) { this.error.set('El nombre es requerido'); return false; }
-    if (!this.descripcion().trim()) { this.error.set('La descripción es requerida'); return false; }
-    if (!this.proyectoId()) { this.error.set('Selecciona un proyecto'); return false; }
-    if (!this.ltId()) { this.error.set('Selecciona un LT Responsable'); return false; }
-    this.error.set('');
+    if (!this.nombre().trim()) { this.toast.error('Validación', 'El nombre es requerido'); return false; }
+    if (!this.descripcion().trim()) { this.toast.error('Validación', 'La descripción es requerida'); return false; }
+    if (!this.proyectoId()) { this.toast.error('Validación', 'Selecciona un proyecto'); return false; }
+    if (!this.ltId()) { this.toast.error('Validación', 'Selecciona un LT Responsable'); return false; }
     return true;
   }
 }

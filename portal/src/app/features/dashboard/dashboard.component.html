@@ -4,6 +4,11 @@
     <span class="logo">botsquad·studio</span>
     <span class="nav-title">Dashboard</span>
     <div class="nav-right">
+      <button
+        class="btn-theme"
+        (click)="themeSvc.toggle()"
+        [title]="themeSvc.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+      >{{ themeSvc.isDark() ? '&#9788;' : '&#9790;' }}</button>
       <span class="badge-user">
         <span class="badge-dot"></span>
         PO · María García

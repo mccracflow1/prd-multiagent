@@ -1,5 +1,5 @@
 import {
-  Component, OnInit, OnDestroy, signal, computed, ViewChild, ElementRef, effect,
+  Component, OnInit, OnDestroy, signal, computed, ViewChild, ElementRef, effect, inject,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -8,8 +8,10 @@ import { Subscription } from 'rxjs';
 import { FeatureService } from '../../core/services/feature.service';
 import { HitlService } from '../../core/services/hitl.service';
 import { WebSocketService } from '../../core/services/websocket.service';
+import { ToastService } from '../../core/services/toast.service';
+import { ThemeService } from '../../core/services/theme.service';
 import { environment } from '../../../environments/environment';
-import { Feature, InterruptHITL, GiBorrador, STEPS } from '../../core/models/domain';
+import { Feature, InterruptHITL, GiBorrador, STEPS, StepInfo } from '../../core/models/domain';
 
 // ── Interfaces de chat ────────────────────────────────────────────────────────
 
@@ -86,6 +88,7 @@ function chipClasePor(subagente: string): string {
   styleUrl: './elicitando.component.css',
 })
 export class ElicitandoComponent implements OnInit, OnDestroy {
+  readonly themeSvc = inject(ThemeService);
   steps = STEPS;
 
   @ViewChild('chatEl') chatEl!: ElementRef<HTMLDivElement>;
@@ -99,7 +102,6 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
   mensajes    = signal<MensajeChat[]>([]);
   cargando    = signal(true);
   respondiendo = signal(false);
-  errorMsg    = signal('');
 
   // Input de respuesta a tanda
   respuestaTexto = signal('');
@@ -119,6 +121,9 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
   totalRondas   = signal(0);
   totalPreguntas = signal(0);
 
+  // Modo historial — true cuando se navega desde el stepper de un estado posterior
+  modoHistorial = signal(false);
+
   readonly checklistLabels = [
     'He revisado la Descripción General completa',
     'He revisado todos los Criterios de Aceptación',
@@ -129,6 +134,7 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
 
   private featureId = '';
   private wsSub?: Subscription;
+  private queryParamSub?: Subscription;
 
   constructor(
     private route: ActivatedRoute,
@@ -136,6 +142,7 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
     private featureSvc: FeatureService,
     private hitlSvc: HitlService,
     private wsSvc: WebSocketService,
+    private toast: ToastService,
   ) {
     effect(() => {
       this.mensajes();
@@ -149,12 +156,28 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.featureId = this.route.snapshot.paramMap.get('id') ?? '';
+    // Suscripción reactiva a query params — necesaria porque Angular reutiliza la
+    // instancia del componente en navegación mismo-componente (irAStep / volverAlEstadoActual)
+    // y ngOnInit no vuelve a ejecutarse.
+    this.queryParamSub = this.route.queryParamMap.subscribe(params => {
+      const historial = params.get('historial') === 'true';
+      const wasHistorial = this.modoHistorial();
+      this.modoHistorial.set(historial);
+      // Al salir del modo historial con feature ya cargada, reconectar WS si aplica
+      if (wasHistorial && !historial && this.feature()) {
+        const estado = this.feature()!.estado_flujo_feature;
+        if (estado === 'ELICITANDO') {
+          this.conectarWS();
+        }
+        // ELICITACION_COMPLETADA / GI_BORRADOR: sesionCerrada ya es true, no necesita WS
+      }
+    });
     this.cargarFeature();
-    this.conectarWS();
   }
 
   ngOnDestroy(): void {
     this.wsSub?.unsubscribe();
+    this.queryParamSub?.unsubscribe();
     this.wsSvc.disconnect();
   }
 
@@ -164,20 +187,87 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
     this.featureSvc.obtener(this.featureId).subscribe({
       next: (f) => {
         this.feature.set(f);
+        const estado = f.estado_flujo_feature;
+        const estadoIndex = STEPS.find(s => s.estado === estado)?.index ?? -1;
+        const estadosValidos = ['ELICITANDO', 'ELICITACION_COMPLETADA', 'GI_BORRADOR'];
+
+        // Modo historial: la feature debe haber pasado por ELICITANDO (index ≥ 2)
+        // Modo normal: debe estar en uno de los estados válidos
+        const esValido = this.modoHistorial()
+          ? estadoIndex >= 2
+          : estadosValidos.includes(estado);
+
+        if (!esValido) {
+          this.cargando.set(false);
+          if (this.modoHistorial()) {
+            this.toast.error('No disponible', 'Esta feature no pasó por el estado de Elicitación.');
+            this.router.navigate(['/']);
+          } else {
+            this.redirigirPorEstado(estado);
+          }
+          return;
+        }
+
         this.cargando.set(false);
         if (f.gi_artefacto_id) this.giArtefactoId.set(f.gi_artefacto_id);
-        if (f.estado_flujo_feature === 'ELICITACION_COMPLETADA' ||
-            f.estado_flujo_feature === 'GI_BORRADOR') {
+        if (estado === 'ELICITACION_COMPLETADA' || estado === 'GI_BORRADOR') {
           this.sesionCerrada.set(true);
         }
         this.cargarHistorial();
         this.cargarGiBorrador();
+        if (!this.modoHistorial()) {
+          // Solo conectar WS en modo activo
+          this.conectarWS();
+        }
       },
-      error: () => {
+      error: (e) => {
+        this.toast.fromHttpError(e, 'Error al cargar feature');
         this.cargando.set(false);
-        this.errorMsg.set('Feature no encontrada');
       },
     });
+  }
+
+  /** Redirige al componente correcto según el estado actual de la feature */
+  private redirigirPorEstado(estado: string): void {
+    if (estado === 'DIAGNOSTICANDO') {
+      this.toast.info('Estado actualizado', 'La feature está en diagnóstico.');
+      this.router.navigate(['/diagnostico', this.featureId]);
+    } else {
+      // BORRADOR u otros estados — volver al dashboard
+      this.toast.info('Estado no coincide', `Esta feature está en estado "${estado}". Redirigiendo al dashboard.`);
+      this.router.navigate(['/']);
+    }
+  }
+
+  /** Navega a un paso anterior desde el stepper (modo historial) */
+  irAStep(step: StepInfo): void {
+    const currentIndex = this.currentStepIndex();
+    if (step.index >= currentIndex) return; // Solo pasos ya completados (bc-done)
+
+    if (step.estado === 'DIAGNOSTICANDO') {
+      // Diferente componente — navegación normal
+      this.router.navigate(['/diagnostico', this.featureId], { queryParams: { historial: 'true' } });
+    } else if (['ELICITANDO', 'ELICITACION_COMPLETADA', 'GI_BORRADOR'].includes(step.estado)) {
+      // Mismo componente — navegación relativa para que queryParamMap emita
+      this.router.navigate([], { relativeTo: this.route, queryParams: { historial: 'true' } });
+    }
+    // BORRADOR sin pantalla de vista previa — no navegar
+  }
+
+  /** Vuelve a la pantalla del estado actual (sale del modo historial) */
+  volverAlEstadoActual(): void {
+    const f = this.feature();
+    if (!f) { this.router.navigate(['/']); return; }
+    const estado = f.estado_flujo_feature;
+    if (estado === 'DIAGNOSTICANDO') {
+      // Diferente componente
+      this.router.navigate(['/diagnostico', this.featureId]);
+    } else if (['ELICITANDO', 'ELICITACION_COMPLETADA', 'GI_BORRADOR'].includes(estado)) {
+      // Mismo componente — quitar query param reactivamente
+      this.router.navigate([], { relativeTo: this.route, queryParams: {} });
+    } else {
+      this.router.navigate(['/']);
+    }
   }
 
   /** Hidrata el historial de mensajes desde el MCP al cargar la página */
@@ -294,8 +384,8 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
         // Cargar interrupt activo DESPUÉS de hidratar historial
         this.cargarInterruptActivo();
       },
-      error: () => {
-        // Fallback: sin historial, solo cargar interrupt activo
+      error: (e) => {
+        if (e) this.toast.fromHttpError(e, 'Error al cargar historial');
         this.cargarInterruptActivo();
       },
     });
@@ -414,7 +504,9 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
           // Cargar el interrupt para que confirmarCierre() lo use
           this.hitlSvc.getInterruptActivoGrafo1(this.featureId).subscribe({
             next: (i) => { if (i) this.interrupt.set(i); },
-            error: () => {},
+      error: (e) => {
+        this.toast.fromHttpError(e, 'Error al cargar GI borrador');
+      },
           });
         }
         const rondas = Number(payload['rondas_completadas'] ?? 0);
@@ -615,10 +707,10 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
         this.respuestaTexto.set('');
         this.respondiendo.set(false);
       },
-      error: (e) => {
-        this.errorMsg.set(e?.error?.detail ?? 'Error al responder');
-        this.respondiendo.set(false);
-      },
+        error: (e) => {
+          this.toast.error('Error al responder tanda', e?.error?.detail ?? e?.message);
+          this.respondiendo.set(false);
+        },
     });
   }
 
@@ -637,7 +729,7 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
       }).subscribe({
         next: () => this.postConfirmarCierre(),
         error: (e) => {
-          this.errorMsg.set(e?.error?.detail ?? 'Error al confirmar cierre');
+          this.toast.error('Error al confirmar cierre', e?.error?.detail ?? e?.message);
           this.respondiendo.set(false);
         },
       });
@@ -653,7 +745,7 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
           this.postConfirmarCierre();
         },
         error: (e) => {
-          this.errorMsg.set(e?.error?.detail ?? 'Error al transicionar estado');
+          this.toast.error('Error al transicionar estado', e?.error?.detail ?? e?.message);
           this.respondiendo.set(false);
         },
       });

@@ -6,6 +6,11 @@
       <span class="nav-title">Nueva Feature</span>
     </div>
     <div class="nav-right">
+      <button
+        class="btn-theme"
+        (click)="themeSvc.toggle()"
+        [title]="themeSvc.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+      >{{ themeSvc.isDark() ? '&#9788;' : '&#9790;' }}</button>
       <span class="badge-user"><span class="badge-dot"></span>PO · María García</span>
     </div>
   </nav>
@@ -88,11 +93,6 @@
           y generará la primera comprensión.
         </span>
       </div>
-
-      <!-- Error -->
-      @if (error()) {
-        <div class="error-msg">{{ error() }}</div>
-      }
 
       <!-- Botones -->
       <div class="btns">

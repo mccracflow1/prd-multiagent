@@ -1,3 +1,213 @@
+/* ── CSS Custom Properties — Light/Dark theme ────────────────────────────── */
+:root {
+  /* Backgrounds */
+  --bg-app:     #0f172a;   /* shell principal */
+  --bg-deep:    #080f1d;   /* panel izquierdo, sidebar */
+  --bg-surface: #0a1525;   /* lhdr, rhdr, input-area, artefacto-row */
+  --bg-card:    #0f172a;   /* idea-card, feature-card */
+  --bg-input:   #1e293b;   /* inputs, textareas */
+  --bg-bc:      #0c1220;   /* breadcrumb/stepper */
+  --bg-right:   #060d1a;   /* panel derecho */
+
+  /* Borders */
+  --bdr:        #334155;   /* borde principal */
+  --bdr-sub:    #1e293b;   /* borde sutil */
+
+  /* Text */
+  --tx-hi:      #f1f5f9;   /* alto énfasis */
+  --tx-body:    #e2e8f0;   /* texto shell/body */
+  --tx-chat:    #c8d4e3;   /* texto en chat/cards */
+  --tx-2nd:     #94a3b8;   /* texto secundario */
+  --tx-muted:   #64748b;   /* texto silenciado */
+  --tx-faint:   #475569;   /* texto casi invisible */
+
+  /* Semantic card backgrounds (CI cards) */
+  --ci-blue:       #0a1f3d;
+  --ci-indigo:     #0f0c2e;
+  --ci-green:      #052e16;
+  --ci-slate:      #0a1525;
+  --ci-amber:      #1c1004;
+  --ci-red:        #1c0505;
+  --ci-item-amber: #0f0800;
+  --ci-item-red:   #0f0202;
+
+  /* Semantic text on colored cards */
+  --ci-red-txt:  #fca5a5;
+  --ci-warn-txt: #fbbf24;
+  --ci-raw-txt:  #86efac;
+  --ci-dep-bg:   #060d1a;
+
+  /* Buttons */
+  --btn-sec-bg:  #1e293b;
+  --btn-sec-txt: #94a3b8;
+  --btn-sec-hvr: #334155;
+
+  /* Modal */
+  --modal-bg:  #1e293b;
+  --modal-txt: #f1f5f9;
+
+  /* Scrollbar */
+  --sb-track: #0f172a;
+  --sb-thumb: #1e293b;
+  --sb-hvr:   #334155;
+
+  /* Semantic heading text (on colored sections) */
+  --sem-green:  #86efac;
+  --sem-amber:  #fde68a;
+  --sem-red:    #fca5a5;
+  --sem-blue:   #93c5fd;
+  --sem-indigo: #a5b4fc;
+
+  /* Tag / chip colors */
+  --tag-blue-bg:    #1e3a5f;
+  --tag-blue-txt:   #93c5fd;
+  --tag-green-bg:   #052e16;
+  --tag-green-txt:  #4ade80;
+  --tag-amber-bg:   #1c1004;
+  --tag-amber-txt:  #fbbf24;
+  --tag-red-bg:     #1c0505;
+  --tag-red-txt:    #fca5a5;
+  --tag-indigo-bg:  #1e1b4b;
+  --tag-indigo-txt: #a5b4fc;
+  --tag-purple-bg:  #4c1d95;
+  --tag-purple-txt: #c4b5fd;
+  --tag-orange-bg:  #1c1917;
+  --tag-orange-txt: #fb923c;
+
+  /* Chat bubble — PO */
+  --bubble-po-bg: #1e3a5f;
+
+  /* Nav */
+  --nav-bg:        #1e293b;
+  --nav-user-clr:  #e2e8f0;
+  --nav-pill-bg:   #0f172a;
+  --nav-pill-bdr:  #334155;
+  --nav-bdr-b:     transparent;
+  /* Badge user (nav) */
+  --nav-badge-bg:   #1e40af;
+  --nav-badge-txt:  #bfdbfe;
+  --nav-badge-dot:  #93c5fd;
+  --nav-badge-glow: #3b82f6;
+
+  /* Historial banner */
+  --hist-bg:           #1e1b4b;
+  --hist-bdr:          #3730a3;
+  --hist-badge-bg:     #4338ca;
+  --hist-badge-txt:    #c7d2fe;
+  --hist-label:        #a5b4fc;
+  --hist-label-strong: #e0e7ff;
+  --hist-btn-bdr:      #4338ca;
+  --hist-btn-txt:      #818cf8;
+  --hist-btn-hvr-bg:   #3730a3;
+  --hist-btn-hvr-txt:  #c7d2fe;
+}
+
+/* ── Modo claro — paleta refinada ─────────────────────────────────────────── */
+body.light {
+  /* Backgrounds — jerarquía clara */
+  --bg-app:     #f5f7fc;   /* shell principal — azul muy suave */
+  --bg-deep:    #edf1f9;   /* paneles laterales */
+  --bg-surface: #ffffff;   /* headers, input-area — blanco puro */
+  --bg-card:    #ffffff;
+  --bg-input:   #ffffff;
+  --bg-bc:      #e6ecf8;   /* stepper */
+  --bg-right:   #f5f7fc;
+
+  /* Borders */
+  --bdr:        #d8e0f0;
+  --bdr-sub:    #edf1f9;
+
+  /* Text */
+  --tx-hi:      #0d1321;
+  --tx-body:    #1a2640;
+  --tx-chat:    #2c3e57;
+  --tx-2nd:     #4b637a;
+  --tx-muted:   #7a95ad;
+  --tx-faint:   #a8bccc;
+
+  /* Semantic CI backgrounds */
+  --ci-blue:       #eef5ff;
+  --ci-indigo:     #eef1ff;
+  --ci-green:      #edfff4;
+  --ci-slate:      #f5f7fc;
+  --ci-amber:      #fff9ec;
+  --ci-red:        #fff1f1;
+  --ci-item-amber: #fef3c7;
+  --ci-item-red:   #fee2e2;
+
+  /* Semantic text on colored cards */
+  --ci-red-txt:  #b91c1c;
+  --ci-warn-txt: #b45309;
+  --ci-raw-txt:  #15803d;
+  --ci-dep-bg:   #f5f7fc;
+
+  /* Buttons */
+  --btn-sec-bg:  #edf1f9;
+  --btn-sec-txt: #4b637a;
+  --btn-sec-hvr: #d8e0f0;
+
+  /* Modal */
+  --modal-bg:  #ffffff;
+  --modal-txt: #0d1321;
+
+  /* Scrollbar */
+  --sb-track: #f5f7fc;
+  --sb-thumb: #d8e0f0;
+  --sb-hvr:   #b0bfcf;
+
+  /* Semantic heading text */
+  --sem-green:  #15803d;
+  --sem-amber:  #b45309;
+  --sem-red:    #b91c1c;
+  --sem-blue:   #1d4ed8;
+  --sem-indigo: #4338ca;
+
+  /* Tag / chip colors */
+  --tag-blue-bg:    #eef5ff;
+  --tag-blue-txt:   #1d4ed8;
+  --tag-green-bg:   #edfff4;
+  --tag-green-txt:  #15803d;
+  --tag-amber-bg:   #fff9ec;
+  --tag-amber-txt:  #b45309;
+  --tag-red-bg:     #fff1f1;
+  --tag-red-txt:    #b91c1c;
+  --tag-indigo-bg:  #eef1ff;
+  --tag-indigo-txt: #4338ca;
+  --tag-purple-bg:  #f0ebff;
+  --tag-purple-txt: #7c3aed;
+  --tag-orange-bg:  #fff7ed;
+  --tag-orange-txt: #c2410c;
+
+  /* Chat bubble — PO: violeta (cohesión con brand) */
+  --bubble-po-bg: #f0ebff;
+
+  /* Nav — blanco puro con hairline separator */
+  --nav-bg:        #ffffff;
+  --nav-user-clr:  #1a2640;
+  --nav-pill-bg:   #edf1f9;
+  --nav-pill-bdr:  #d8e0f0;
+  --nav-bdr-b:     #e6ecf8;
+
+  /* Badge user — violeta (brand) */
+  --nav-badge-bg:   #f0ebff;
+  --nav-badge-txt:  #6d28d9;
+  --nav-badge-dot:  #7c3aed;
+  --nav-badge-glow: rgba(124,58,237,0.12);
+
+  /* Historial banner — violeta (cohesión con brand) */
+  --hist-bg:           #f0ebff;
+  --hist-bdr:          #ddd6fe;
+  --hist-badge-bg:     #ede9fe;
+  --hist-badge-txt:    #6d28d9;
+  --hist-label:        #7c3aed;
+  --hist-label-strong: #4c1d95;
+  --hist-btn-bdr:      #c4b5fd;
+  --hist-btn-txt:      #7c3aed;
+  --hist-btn-hvr-bg:   #ede9fe;
+  --hist-btn-hvr-txt:  #4c1d95;
+}
+
+/* ── Reset ────────────────────────────────────────────────────────────────── */
 *, *::before, *::after {
   box-sizing: border-box;
 }
@@ -6,9 +216,10 @@ html, body {
   margin: 0;
   padding: 0;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  background: #0f172a;
-  color: #e2e8f0;
+  background: var(--bg-app);
+  color: var(--tx-body);
   -webkit-font-smoothing: antialiased;
+  transition: background 0.25s ease, color 0.25s ease;
 }
 
 a {
@@ -20,17 +231,32 @@ button {
   cursor: pointer;
 }
 
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--sb-track); }
+::-webkit-scrollbar-thumb { background: var(--sb-thumb); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--sb-hvr); }
+
+/* ── Botón toggle de tema ─────────────────────────────────────────────────── */
+.btn-theme {
+  background: transparent;
+  border: 1px solid var(--nav-pill-bdr);
+  border-radius: 6px;
+  color: var(--tx-2nd);
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  flex-shrink: 0;
+  line-height: 1;
+  padding: 0;
+  font-family: inherit;
 }
-::-webkit-scrollbar-track {
-  background: #0f172a;
-}
-::-webkit-scrollbar-thumb {
-  background: #1e293b;
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+.btn-theme:hover {
+  background: var(--nav-pill-bg);
+  color: var(--nav-user-clr);
+  border-color: var(--tx-muted);
 }

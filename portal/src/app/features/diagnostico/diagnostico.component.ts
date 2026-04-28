@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, signal, computed, ViewChild, ElementRef, effect } from '@angular/core';
+import { Component, OnInit, OnDestroy, signal, computed, ViewChild, ElementRef, effect, inject } from '@angular/core';
 import { CommonModule, JsonPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -6,12 +6,15 @@ import { Subscription } from 'rxjs';
 import { FeatureService } from '../../core/services/feature.service';
 import { HitlService } from '../../core/services/hitl.service';
 import { WebSocketService, WS_RECONECTADO } from '../../core/services/websocket.service';
+import { ToastService } from '../../core/services/toast.service';
+import { ThemeService } from '../../core/services/theme.service';
 import { environment } from '../../../environments/environment';
 import {
   Feature,
   InterruptHITL,
   ArtefactoMemoria,
   STEPS,
+  StepInfo,
 } from '../../core/models/domain';
 
 // ── Interfaces de chat ────────────────────────────────────────────────────────
@@ -101,6 +104,7 @@ function parseComprension(payload: Record<string, unknown>): Fase1Card {
   styleUrl: './diagnostico.component.css',
 })
 export class DiagnosticoComponent implements OnInit, OnDestroy {
+  readonly themeSvc = inject(ThemeService);
   steps = STEPS;
 
   @ViewChild('chatEl') chatEl!: ElementRef<HTMLDivElement>;
@@ -117,7 +121,6 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
   // Corrección inline en el inputBox del pen
   correccionTexto = signal('');
   modoCorreccion = signal(false);   // true → muestra textarea expandida
-  errorMsg = signal('');
 
   // Panel derecho: tabs
   tabActivo = signal<'idea' | 'artefacto' | 'comprension'>('idea');
@@ -125,15 +128,20 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
   // Fase del grafo (para phaseIndicator)
   faseActiva = signal<'fase0' | 'fase1'>('fase0');
 
+  // Modo historial — true cuando se navega desde el stepper de un estado posterior
+  modoHistorial = signal(false);
+
   private featureId = '';
   private wsSub?: Subscription;
+  private queryParamSub?: Subscription;
 
   constructor(
     private route: ActivatedRoute,
     private router: Router,
     private featureSvc: FeatureService,
     private hitlSvc: HitlService,
-    private wsSvc: WebSocketService
+    private wsSvc: WebSocketService,
+    private toast: ToastService
   ) {
     // Auto-scroll al fondo cada vez que llegan mensajes nuevos
     effect(() => {
@@ -148,12 +156,24 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.featureId = this.route.snapshot.paramMap.get('id') ?? '';
+    // Suscripción reactiva — Angular reutiliza la instancia en navegación mismo-componente
+    this.queryParamSub = this.route.queryParamMap.subscribe(params => {
+      const historial = params.get('historial') === 'true';
+      const wasHistorial = this.modoHistorial();
+      this.modoHistorial.set(historial);
+      if (wasHistorial && !historial && this.feature()) {
+        const estado = this.feature()!.estado_flujo_feature;
+        if (estado === 'DIAGNOSTICANDO') {
+          this.conectarWS();
+        }
+      }
+    });
     this.cargarFeature();
-    this.conectarWS();
   }
 
   ngOnDestroy(): void {
     this.wsSub?.unsubscribe();
+    this.queryParamSub?.unsubscribe();
     this.wsSvc.disconnect();
   }
 
@@ -163,15 +183,52 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
     this.featureSvc.obtener(this.featureId).subscribe({
       next: (f) => {
         this.feature.set(f);
+        const estado = f.estado_flujo_feature;
+        const estadoIndex = STEPS.find(s => s.estado === estado)?.index ?? -1;
+
+        // Modo historial: la feature debe haber pasado por DIAGNOSTICANDO (index ≥ 1)
+        // Modo normal: debe ser exactamente DIAGNOSTICANDO
+        const esValido = this.modoHistorial()
+          ? estadoIndex >= 1
+          : estado === 'DIAGNOSTICANDO';
+
+        if (!esValido) {
+          this.cargando.set(false);
+          if (this.modoHistorial()) {
+            this.toast.error('No disponible', 'Esta feature no pasó por el estado de Diagnóstico.');
+            this.router.navigate(['/']);
+          } else {
+            this.redirigirPorEstado(estado);
+          }
+          return;
+        }
+
         this.cargando.set(false);
         this.cargarArtefactos();
-        this.cargarInterruptActivo();
+        if (!this.modoHistorial()) {
+          // Solo conectar WS e interrupt en modo activo
+          this.cargarInterruptActivo();
+          this.conectarWS();
+        }
       },
-      error: () => {
+      error: (e) => {
+        this.toast.fromHttpError(e, 'Error al cargar feature');
         this.cargando.set(false);
-        this.errorMsg.set('Feature no encontrada');
       },
     });
+  }
+
+  /** Redirige al componente correcto según el estado actual de la feature */
+  private redirigirPorEstado(estado: string): void {
+    const estadosElicitando = ['ELICITANDO', 'ELICITACION_COMPLETADA', 'GI_BORRADOR'];
+    if (estadosElicitando.includes(estado)) {
+      this.toast.info('Estado actualizado', 'La feature avanzó a la etapa de elicitación.');
+      this.router.navigate(['/elicitando', this.featureId]);
+    } else {
+      // BORRADOR u otros estados futuros — volver al dashboard
+      this.toast.info('Estado no coincide', `Esta feature está en estado "${estado}". Redirigiendo al dashboard.`);
+      this.router.navigate(['/']);
+    }
   }
 
   private cargarInterruptActivo(): void {
@@ -181,7 +238,9 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
           this.recibirInterrupt(interrupt);
         }
       },
-      error: () => {},
+      error: (e) => {
+        if (e) this.toast.fromHttpError(e, 'Error al cargar interrupt');
+      },
     });
   }
 
@@ -226,11 +285,6 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
                 texto: `Corrección: "${corrSiguiente}"`,
                 timestamp: new Date(diagnosticos[i + 1].creado_en ?? Date.now()),
               });
-              msgs.push({
-                tipo: 'sistema',
-                texto: '✓ Corrección aplicada. Diagnóstico actualizado.',
-                timestamp: new Date(diagnosticos[i + 1].creado_en ?? Date.now()),
-              });
             }
           }
         });
@@ -268,11 +322,6 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
               msgs.push({
                 tipo: 'po',
                 texto: `Corrección: "${corrSiguiente}"`,
-                timestamp: new Date(comprensiones[i + 1].creado_en ?? Date.now()),
-              });
-              msgs.push({
-                tipo: 'sistema',
-                texto: '✓ Corrección aplicada. Comprensión actualizada.',
                 timestamp: new Date(comprensiones[i + 1].creado_en ?? Date.now()),
               });
             }
@@ -341,11 +390,9 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
         const interruptId = payload['interrupt_id'] as string | undefined;
         if (!seDiag) break;
         this.diagnostico.set({ contenido: seDiag } as any);
+        this.toast.success('Corrección aplicada', 'Diagnóstico actualizado.');
         this.mensajes.update((l) => [
           ...l,
-          { tipo: 'sistema',
-            texto: '✓ Corrección aplicada. Diagnóstico actualizado.',
-            timestamp: new Date() },
           { tipo: 'agente', subagente: 'Orquestador — Grafo 0',
             diagCard: parseDiagnostico(seDiag),
             timestamp: new Date() },
@@ -381,11 +428,9 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
         this.comprension.set({ contenido: seComp } as any);
         this.faseActiva.set('fase1');
         this.tabActivo.set('comprension');
+        this.toast.success('Corrección aplicada', 'Comprensión actualizada.');
         this.mensajes.update((l) => [
           ...l,
-          { tipo: 'sistema',
-            texto: '✓ Corrección aplicada. Comprensión actualizada.',
-            timestamp: new Date() },
           { tipo: 'agente', subagente: 'Orquestador — Grafo 0',
             fase1Card: parseComprension(seComp),
             timestamp: new Date() },
@@ -406,11 +451,7 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
       // ── Grafo completado — la comprensión fue aprobada ────────────────────
       case 'GRAFO_COMPLETADO': {
         this.interrupt.set(null);
-        this.mensajes.update((l) => [...l, {
-          tipo: 'sistema',
-          texto: '✓ Comprensión aprobada. La feature avanza a ELICITANDO — iniciando sesión de elicitación...',
-          timestamp: new Date(),
-        }]);
+        this.toast.success('Comprensión aprobada', 'La feature avanza a ELICITANDO — iniciando sesión de elicitación...');
         // Recargar la feature y navegar a S3
         this.featureSvc.obtener(this.featureId).subscribe((f) => {
           this.feature.set(f);
@@ -427,22 +468,14 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
       // ── Contenido inválido ─────────────────────────────────────────────────
       case 'CONTENIDO_INVALIDO': {
         const motivo = payload['motivo'] as string | undefined;
-        this.mensajes.update((l) => [...l, {
-          tipo: 'sistema',
-          texto: `⚠ Contenido inválido: ${motivo ?? 'sin detalle'}. Reintentando...`,
-          timestamp: new Date(),
-        }]);
+        this.toast.info('Contenido inválido', `${motivo ?? 'sin detalle'} — reintentando...`);
         break;
       }
 
       // ── Error del grafo ────────────────────────────────────────────────────
       case 'GRAFO_ERROR': {
         const error = payload['error'] as string | undefined;
-        this.mensajes.update((l) => [...l, {
-          tipo: 'sistema',
-          texto: `✗ Error en el agente: ${error ?? 'sin detalle'}`,
-          timestamp: new Date(),
-        }]);
+        this.toast.error('Error en el agente', error ?? 'sin detalle');
         break;
       }
     }
@@ -456,7 +489,9 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
           this.recibirInterrupt(interrupt);
         }
       },
-      error: () => {},
+      error: (e) => {
+        if (e) this.toast.fromHttpError(e, 'Error al cargar interrupt');
+      },
     });
   }
 
@@ -537,7 +572,7 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
           this.interrupt.set(null);
           this.respondiendo.set(false);
         },
-        error: (e) => { this.errorMsg.set(e?.error?.detail ?? 'Error al responder'); this.respondiendo.set(false); },
+        error: (e) => { this.toast.fromHttpError(e, 'Error al confirmar'); this.respondiendo.set(false); },
       });
   }
 
@@ -582,22 +617,54 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
         this.correccionTexto.set('');
         this.respondiendo.set(false);
       },
-      error: (e) => { this.errorMsg.set(e?.error?.detail ?? 'Error al corregir'); this.respondiendo.set(false); },
+      error: (e) => { this.toast.fromHttpError(e, 'Error al enviar corrección'); this.respondiendo.set(false); },
     });
   }
 
+  /** Navega a un paso anterior desde el stepper (modo historial) */
+  irAStep(step: StepInfo): void {
+    const currentIndex = this.currentStepIndex();
+    if (step.index >= currentIndex) return; // Solo pasos ya completados (bc-done)
+
+    if (step.estado === 'DIAGNOSTICANDO') {
+      // Mismo componente — navegación relativa para que queryParamMap emita
+      this.router.navigate([], { relativeTo: this.route, queryParams: { historial: 'true' } });
+    } else if (['ELICITANDO', 'ELICITACION_COMPLETADA', 'GI_BORRADOR'].includes(step.estado)) {
+      // Diferente componente — navegación normal
+      this.router.navigate(['/elicitando', this.featureId], { queryParams: { historial: 'true' } });
+    }
+    // BORRADOR no tiene pantalla de vista previa — no navegar
+  }
+
+  /** Vuelve a la pantalla del estado actual (sale del modo historial) */
+  volverAlEstadoActual(): void {
+    const f = this.feature();
+    if (!f) { this.router.navigate(['/']); return; }
+    const estado = f.estado_flujo_feature;
+    if (estado === 'DIAGNOSTICANDO') {
+      // Mismo componente — quitar query param reactivamente
+      this.router.navigate([], { relativeTo: this.route, queryParams: {} });
+    } else if (['ELICITANDO', 'ELICITACION_COMPLETADA', 'GI_BORRADOR'].includes(estado)) {
+      // Diferente componente
+      this.router.navigate(['/elicitando', this.featureId]);
+    } else {
+      this.router.navigate(['/']);
+    }
+  }
+
   abandonar(): void {
-    const interrupt = this.interrupt();
-    if (!interrupt) return;
+    if (!this.interrupt()) return;
     if (!confirm('¿Abandonar la sesión de diagnóstico?')) return;
-    this.hitlSvc.responder(this.featureId, { interrupt_id: interrupt.id, tipo: 'ABANDONO', payload: {} })
-      .subscribe({ next: () => this.router.navigate(['/']) });
+    this.hitlSvc.responder(this.featureId, { interrupt_id: this.interrupt()!.id, tipo: 'ABANDONO', payload: {} })
+      .subscribe({
+        next: () => this.router.navigate(['/']),
+        error: (e) => this.toast.fromHttpError(e, 'Error al abandonar'),
+      });
   }
 
   volver(): void { this.router.navigate(['/']); }
 
   relanzarGrafo(): void {
-    this.errorMsg.set('');
     this.featureSvc.relanzarDiagnostico(this.featureId).subscribe({
       next: () => {
         // Limpiar mensajes y artefactos locales para mostrar estado "procesando"
@@ -605,15 +672,11 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
         this.diagnostico.set(null);
         this.comprension.set(null);
         this.interrupt.set(null);
-        this.mensajes.update((l) => [...l, {
-          tipo: 'sistema',
-          texto: 'Diagnóstico relanzado. El agente está procesando...',
-          timestamp: new Date(),
-        }]);
+        this.toast.info('Diagnóstico relanzado', 'El agente está procesando...');
       },
-      error: (err) => {
-        this.errorMsg.set(`Error al relanzar: ${err?.error?.detail ?? err.message}`);
-      },
+        error: (e) => {
+          this.toast.fromHttpError(e, 'Error al relanzar diagnóstico');
+        },
     });
   }
 
