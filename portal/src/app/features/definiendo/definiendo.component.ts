@@ -136,7 +136,7 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
   giTab = signal<'resumen' | 'casos' | 'reglas' | 'datos' | 'calidad' | 'ux' | 'dependencias' | 'transicion'>('resumen');
 
   // Sub-tabs del panel GI Final (alias usado en el template)
-  giFinalTabActivo = signal<'resumen' | 'nfrs' | 'adrs' | 'componentes' | 'integraciones' | 'riesgos' | 'devops' | 'migraciones' | 'deuda'>('resumen');
+  giFinalTabActivo = signal<'resumen' | 'nfrs' | 'adrs' | 'componentes' | 'integraciones' | 'riesgos' | 'devops' | 'migraciones' | 'cambiosEsquema' | 'deuda'>('resumen');
 
   // Contenido del GI Borrador aplanado y listo para el template.
   // getGiBorrador() ya fusiona GI_BORRADOR + CONTEXTO_SESION — el resultado
@@ -164,10 +164,11 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
     devops: any | null;
     riesgos: any[];
     migraciones: any[];
+    cambiosEsquema: any[];
     deuda: any | null;
   } => {
     const gi = this.giFinal();
-    if (!gi) return { resumen: null, nfrs: [], adrs: [], componentes: [], integraciones: [], devops: null, riesgos: [], migraciones: [], deuda: null };
+    if (!gi) return { resumen: null, nfrs: [], adrs: [], componentes: [], integraciones: [], devops: null, riesgos: [], migraciones: [], cambiosEsquema: [], deuda: null };
     const src = (gi['contenido'] as Record<string, any> | null) ?? gi;
     return {
       resumen:      (src['descripcionFuncional'] as string | null) ?? null,
@@ -178,6 +179,7 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
       devops:       src['devops'] ?? null,
       riesgos:      Array.isArray(src['riesgos'])             ? src['riesgos']             : [],
       migraciones:  Array.isArray(src['migraciones'])         ? src['migraciones']         : [],
+      cambiosEsquema: Array.isArray(src['cambiosEsquema'])    ? src['cambiosEsquema']      : [],
       deuda:        src['deudaTecnica'] ?? null,
     };
   });

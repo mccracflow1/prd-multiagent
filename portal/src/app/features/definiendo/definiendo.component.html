@@ -650,6 +650,12 @@
             <button class="gi-stab" [class.gi-stab-active]="giFinalTabActivo() === 'adrs'" (click)="giFinalTabActivo.set('adrs')">ADRs <span class="gi-stab-cnt">{{ giFinalTabs().adrs.length }}</span></button>
             <button class="gi-stab" [class.gi-stab-active]="giFinalTabActivo() === 'componentes'" (click)="giFinalTabActivo.set('componentes')">Componentes <span class="gi-stab-cnt">{{ giFinalTabs().componentes.length }}</span></button>
             <button class="gi-stab" [class.gi-stab-active]="giFinalTabActivo() === 'riesgos'" (click)="giFinalTabActivo.set('riesgos')">Riesgos <span class="gi-stab-cnt">{{ giFinalTabs().riesgos.length }}</span></button>
+            @if (giFinalTabs().integraciones.length) {
+              <button class="gi-stab" [class.gi-stab-active]="giFinalTabActivo() === 'integraciones'" (click)="giFinalTabActivo.set('integraciones')">Integraciones <span class="gi-stab-cnt">{{ giFinalTabs().integraciones.length }}</span></button>
+            }
+            @if (giFinalTabs().migraciones.length || giFinalTabs().cambiosEsquema.length) {
+              <button class="gi-stab" [class.gi-stab-active]="giFinalTabActivo() === 'migraciones'" (click)="giFinalTabActivo.set('migraciones')">Datos <span class="gi-stab-cnt">{{ giFinalTabs().migraciones.length + giFinalTabs().cambiosEsquema.length }}</span></button>
+            }
             <button class="gi-stab" [class.gi-stab-active]="giFinalTabActivo() === 'devops'" (click)="giFinalTabActivo.set('devops')">DevOps</button>
             <button class="gi-stab" [class.gi-stab-active]="giFinalTabActivo() === 'deuda'" (click)="giFinalTabActivo.set('deuda')">Deuda <span class="gi-stab-cnt">{{ deudaCount() }}</span></button>
           </div>
@@ -761,7 +767,7 @@
               @if (giFinalTabs().deuda) {
                 @if (giFinalTabs().deuda['tbds']?.length) {
                   <div class="ci-card ci-card-amber"><span class="ci-icon">⏳</span><div class="ci-body"><span class="ci-label">TBDs</span>
-                    @for (t of giFinalTabs().deuda['tbds']; track $index) { <div class="ci-item ci-item-amber"><p class="ci-item-desc">{{ t }}</p></div> }
+                    @for (t of giFinalTabs().deuda['tbds']; track $index) { <div class="ci-item ci-item-amber"><p class="ci-item-desc">{{ isString(t) ? t : $any(t)['descripcion'] ?? t }}</p></div> }
                   </div></div>
                 }
                 @if (giFinalTabs().deuda['atajos']?.length) {
@@ -769,11 +775,75 @@
                     @for (a of giFinalTabs().deuda['atajos']; track $index) { <div class="ci-item ci-item-red"><p class="ci-item-desc">{{ isString(a) ? a : $any(a)['descripcion'] ?? a }}</p></div> }
                   </div></div>
                 }
-                @if (!giFinalTabs().deuda['tbds']?.length && !giFinalTabs().deuda['atajos']?.length) {
+                @if (giFinalTabs().deuda['refactorizaciones']?.length) {
+                  <div class="ci-card ci-card-slate"><span class="ci-icon">⟳</span><div class="ci-body"><span class="ci-label">Refactorizaciones Pendientes</span>
+                    @for (r of giFinalTabs().deuda['refactorizaciones']; track $index) {
+                      <div class="ci-item ci-item-slate">
+                        @if (r['componente']) { <span class="ci-item-tag">{{ r['componente'] }}</span> }
+                        <p class="ci-item-desc">{{ isString(r) ? r : r['descripcion'] }}</p>
+                        @if (r['urgencia']) { <span class="ci-tag ci-tag-amber">{{ r['urgencia'] }}</span> }
+                      </div>
+                    }
+                  </div></div>
+                }
+                @if (!giFinalTabs().deuda['tbds']?.length && !giFinalTabs().deuda['atajos']?.length && !giFinalTabs().deuda['refactorizaciones']?.length) {
                   <div class="ci-card ci-card-green"><span class="ci-icon">◉</span><div class="ci-body"><span class="ci-label">Deuda Tecnica</span><p class="ci-value ci-value-muted">Sin deuda tecnica identificada</p></div></div>
                 }
               } @else {
                 <div class="ci-card ci-card-green"><span class="ci-icon">◉</span><div class="ci-body"><span class="ci-label">Deuda Tecnica</span><p class="ci-value ci-value-muted">Sin deuda tecnica identificada</p></div></div>
+              }
+            }
+
+            <!-- ── Integraciones ───────────────────────────────────────────── -->
+            @if (giFinalTabActivo() === 'integraciones') {
+              @if (giFinalTabs().integraciones.length) {
+                @for (i of giFinalTabs().integraciones; track $index) {
+                  <div class="ci-card ci-card-indigo"><span class="ci-icon">⇄</span><div class="ci-body">
+                    <span class="ci-label">{{ i['nombre'] }}
+                      @if (i['tipo']) { <span class="ci-tag ci-tag-blue">{{ i['tipo'] }}</span> }
+                      @if (i['cambio']) { <span class="ci-tag ci-tag-slate">{{ i['cambio'] }}</span> }
+                      @if (i['compatibilidadHaciaAtras'] === true) { <span class="ci-tag ci-tag-green">BACKWARD COMPAT</span> }
+                      @if (i['compatibilidadHaciaAtras'] === false) { <span class="ci-tag ci-tag-red">BREAKING</span> }
+                    </span>
+                    <p class="ci-value">{{ i['descripcion'] }}</p>
+                    @if (i['contrato']) { <p class="ci-value ci-value-muted" style="font-size:11px">Contrato: {{ i['contrato'] }}</p> }
+                  </div></div>
+                }
+              } @else {
+                <div class="ci-card ci-card-green"><span class="ci-icon">◉</span><div class="ci-body"><span class="ci-label">Integraciones</span><p class="ci-value ci-value-muted">Sin integraciones definidas</p></div></div>
+              }
+            }
+
+            <!-- ── Datos (Migraciones + Cambios Esquema) ──────────────────── -->
+            @if (giFinalTabActivo() === 'migraciones') {
+              @if (giFinalTabs().cambiosEsquema.length) {
+                <div class="gi-group-hdr"><span class="gi-group-lbl">Cambios de Esquema</span><span class="gi-group-cnt">{{ giFinalTabs().cambiosEsquema.length }}</span></div>
+                @for (ce of giFinalTabs().cambiosEsquema; track $index) {
+                  <div class="ci-card ci-card-blue"><span class="ci-icon">⬡</span><div class="ci-body">
+                    <span class="ci-label">{{ ce['entidad'] }}
+                      @if (ce['tipo']) { <span class="ci-tag ci-tag-blue">{{ ce['tipo'] }}</span> }
+                    </span>
+                    <p class="ci-value">{{ ce['descripcion'] }}</p>
+                    @if (ce['camposAfectados']?.length) {
+                      <div class="ux-estados">
+                        @for (campo of ce['camposAfectados']; track $index) { <span class="ux-estado-pill">{{ campo }}</span> }
+                      </div>
+                    }
+                  </div></div>
+                }
+              }
+              @if (giFinalTabs().migraciones.length) {
+                <div class="gi-group-hdr gi-group-sep"><span class="gi-group-lbl">Migraciones</span><span class="gi-group-cnt">{{ giFinalTabs().migraciones.length }}</span></div>
+                @for (m of giFinalTabs().migraciones; track $index) {
+                  <div class="ci-card ci-card-slate"><span class="ci-icon">⇀</span><div class="ci-body">
+                    <p class="ci-value">{{ m['descripcion'] }}</p>
+                    @if (m['estrategia']) { <p class="ci-value ci-value-muted" style="font-size:11px">Estrategia: {{ m['estrategia'] }}</p> }
+                    @if (m['riesgo']) { <span class="ci-tag ci-tag-amber">{{ m['riesgo'] }}</span> }
+                  </div></div>
+                }
+              }
+              @if (!giFinalTabs().cambiosEsquema.length && !giFinalTabs().migraciones.length) {
+                <div class="ci-card ci-card-green"><span class="ci-icon">◉</span><div class="ci-body"><span class="ci-label">Datos</span><p class="ci-value ci-value-muted">Sin cambios de esquema o migraciones</p></div></div>
               }
             }
           </div>
