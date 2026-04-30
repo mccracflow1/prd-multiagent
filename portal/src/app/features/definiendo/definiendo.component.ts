@@ -133,7 +133,7 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
   giFinalTab = signal<'resumen' | 'nfrs' | 'adrs' | 'componentes' | 'riesgos' | 'devops' | 'deuda'>('resumen');
 
   // Sub-tabs del panel GI Borrador
-  giTab = signal<'resumen' | 'casos' | 'reglas' | 'datos' | 'calidad' | 'ux'>('resumen');
+  giTab = signal<'resumen' | 'casos' | 'reglas' | 'datos' | 'calidad' | 'ux' | 'dependencias' | 'transicion'>('resumen');
 
   // Sub-tabs del panel GI Final (alias usado en el template)
   giFinalTabActivo = signal<'resumen' | 'nfrs' | 'adrs' | 'componentes' | 'integraciones' | 'riesgos' | 'devops' | 'migraciones' | 'deuda'>('resumen');

@@ -272,6 +272,7 @@
 /* CI tag variants */
 .ci-tag-red   { background: var(--ci-red);   color: #fca5a5; }
 .ci-tag-green { background: var(--tag-green-bg); color: var(--tag-green-txt); }
+.ci-tag-slate { background: rgba(100,116,139,.2); color: #94a3b8; }
 
 /* CI item variants */
 .ci-item-red    { background: var(--ci-red);    border-left: 2px solid #ef4444; padding-left: 10px; }
