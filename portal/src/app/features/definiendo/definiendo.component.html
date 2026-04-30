@@ -495,11 +495,24 @@
                   <div class="gi-group-hdr"><span class="gi-group-lbl">Dependencias entre Requisitos</span><span class="gi-group-cnt">{{ c['dependenciasEntreRequisitos'].length }}</span></div>
                   @for (d of c['dependenciasEntreRequisitos']; track $index) {
                     <div class="ci-card ci-card-slate"><span class="ci-icon">⇢</span><div class="ci-body">
-                      <span class="ci-label">{{ d['requisitoOrigen'] }} → {{ d['requisitoDependiente'] }}
+                      <span class="ci-label">
+                        <span class="ci-tag ci-tag-slate">{{ d['requisitoOrigen'] }}</span>
+                        → <span class="ci-tag ci-tag-slate">{{ d['requisitoDependiente'] }}</span>
                         @if (d['naturaleza']) { <span class="ci-tag ci-tag-blue">{{ d['naturaleza'] }}</span> }
                         @if (d['bloqueaDesarrollo']) { <span class="ci-tag" style="background:rgba(239,68,68,.15);color:#fca5a5">BLOQUEA</span> }
                       </span>
-                      @if (d['descripcion']) { <p class="ci-value">{{ d['descripcion'] }}</p> }
+                      @if (reqLookup()[d['requisitoOrigen']]) {
+                        <div class="dep-row">
+                          <span class="dep-id">{{ d['requisitoOrigen'] }}</span>
+                          <p class="dep-text">{{ reqLookup()[d['requisitoOrigen']] }}</p>
+                        </div>
+                      }
+                      @if (reqLookup()[d['requisitoDependiente']]) {
+                        <div class="dep-row dep-row-target">
+                          <span class="dep-id">{{ d['requisitoDependiente'] }}</span>
+                          <p class="dep-text">{{ reqLookup()[d['requisitoDependiente']] }}</p>
+                        </div>
+                      }
                     </div></div>
                   }
                 }

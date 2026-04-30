@@ -184,6 +184,20 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
     };
   });
 
+  /** Mapa ID → descripción corta para cruzar dependenciasEntreRequisitos */
+  reqLookup = computed((): Record<string, string> => {
+    const gi = this.giContenido();
+    if (!gi) return {};
+    const map: Record<string, string> = {};
+    const add = (arr: any[], idKey: string, textKey: string) =>
+      (arr || []).forEach((r: any) => { if (r[idKey]) map[r[idKey]] = r[textKey] || ''; });
+    add(gi['reglasNegocio'],                 'id', 'descripcion');
+    add(gi['casosDeUso'],                    'id', 'titulo');
+    add(gi['criteriosAceptacion'],           'id', 'descripcion');
+    add(gi['criteriosAceptacionPreliminares'],'id', 'descripcion');
+    return map;
+  });
+
   currentStepIndex = computed(() => {
     const estado = this.feature()?.estado_flujo_feature;
     return STEPS.find((s) => s.estado === estado)?.index ?? 5;
