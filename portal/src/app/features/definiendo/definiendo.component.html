@@ -22,7 +22,7 @@
   <div class="bc">
     @for (step of steps; track step.estado; let i = $index) {
       @if (i < currentStepIndex()) {
-        <span class="bc-done">✓ {{ step.label }}  ——  </span>
+        <span class="bc-done" (click)="irAStep(step)">✓ {{ step.label }}  ——  </span>
       } @else if (i === currentStepIndex()) {
         <span class="bc-active"><span class="bc-dot"></span>{{ step.label }}</span>
       } @else {

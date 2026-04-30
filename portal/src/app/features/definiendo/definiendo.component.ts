@@ -11,7 +11,7 @@ import { WebSocketService } from '../../core/services/websocket.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { environment } from '../../../environments/environment';
-import { Feature, InterruptHITL, STEPS } from '../../core/models/domain';
+import { Feature, InterruptHITL, STEPS, StepInfo } from '../../core/models/domain';
 
 // ── Interfaces ────────────────────────────────────────────────────────────────
 
@@ -713,6 +713,16 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
   }
 
   volver(): void { this.router.navigate(['/']); }
+
+  irAStep(step: StepInfo): void {
+    if (step.index >= this.currentStepIndex()) return; // solo pasos ya completados
+    if (step.estado === 'BORRADOR') return;            // sin pantalla propia
+    if (step.estado === 'DIAGNOSTICANDO') {
+      this.router.navigate(['/diagnostico', this.featureId], { queryParams: { historial: 'true' } });
+    } else if (['ELICITANDO', 'ELICITACION_COMPLETADA', 'GI_BORRADOR'].includes(step.estado)) {
+      this.router.navigate(['/elicitando', this.featureId], { queryParams: { historial: 'true' } });
+    }
+  }
 
   // ── Helpers de template ────────────────────────────────────────────────────
 
