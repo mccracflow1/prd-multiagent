@@ -717,10 +717,31 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
   /** Confirmar cierre de elicitación — S4 */
   confirmarCierre(): void {
     if (!this.todosCheckeados()) return;
+    const estadoActual = this.feature()?.estado_flujo_feature;
+
+    // Si ya está en GI_BORRADOR (o posterior), no hay nada que hacer
+    if (!estadoActual || estadoActual === 'GI_BORRADOR') return;
+
     this.respondiendo.set(true);
     const interrupt = this.interrupt();
 
-    if (interrupt?.estado === 'ESPERANDO_RESPUESTA') {
+    if (estadoActual === 'ELICITACION_COMPLETADA') {
+      // La feature ya pasó por ELICITACION_COMPLETADA — avanzar directamente a GI_BORRADOR
+      const giId = this.giArtefactoId();
+      this.featureSvc.transicionarEstado(this.featureId, {
+        estado_flujo_feature: 'GI_BORRADOR',
+        ...(giId ? { gi_artefacto_id: giId } : {}),
+      }).subscribe({
+        next: (f) => {
+          this.feature.set(f);
+          this.postConfirmarCierre();
+        },
+        error: (e) => {
+          this.toast.error('Error al transicionar estado', e?.error?.detail ?? e?.message);
+          this.respondiendo.set(false);
+        },
+      });
+    } else if (interrupt?.estado === 'ESPERANDO_RESPUESTA') {
       // Hay un interrupt activo de cierre — responder con CONFIRMAR_CIERRE
       this.hitlSvc.responderGrafo1(this.featureId, {
         interrupt_id: interrupt.id,
@@ -734,7 +755,8 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
         },
       });
     } else {
-      // No hay interrupt — hacer PATCH directamente al API backend
+      // Estado ELICITANDO sin interrupt activo — hacer PATCH a ELICITACION_COMPLETADA
+      // (el backend avanza automáticamente a GI_BORRADOR si gi_artefacto_id está presente)
       const giId = this.giArtefactoId();
       this.featureSvc.transicionarEstado(this.featureId, {
         estado_flujo_feature: 'ELICITACION_COMPLETADA',

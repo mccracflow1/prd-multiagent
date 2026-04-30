@@ -218,6 +218,7 @@
 .ci-item-amber { background: var(--ci-item-amber); border-left: 2px solid #f59e0b; padding-left: 10px; }
 /* ── GI Sub-tabs ──────────────────────────────────────────────────────────────── */
 .gi-subtabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 12px 0; border-bottom: 1px solid var(--bdr-sub); margin-bottom: 4px; }
+.gi-subtab-bar { display: flex; flex-wrap: wrap; gap: 4px; padding: 12px 24px; border-bottom: 1px solid var(--bdr-sub); flex-shrink: 0; background: var(--bg-surface); }
 .gi-subtab {
   padding: 5px 12px; border-radius: 6px; border: 1px solid var(--bdr);
   background: transparent; color: var(--tx-faint); font-size: 12px; font-weight: 600;

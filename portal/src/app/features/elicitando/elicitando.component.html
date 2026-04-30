@@ -216,7 +216,7 @@
               <button class="btn-gray-sm" (click)="volver()">← Dashboard</button>
             </div>
           </div>
-        } @else if (sesionCerrada()) {
+        } @else if (sesionCerrada() && feature()?.estado_flujo_feature !== 'GI_BORRADOR') {
 
           <!-- S4: Action Zone + Checklist -->
           <div class="action-zone">
@@ -246,6 +246,16 @@
                 <span class="cl-lbl" [class.cl-lbl-checked]="checklist()[i]">{{ label }}</span>
               </div>
             }
+          </div>
+
+        } @else if (feature()?.estado_flujo_feature === 'GI_BORRADOR') {
+
+          <!-- GI_BORRADOR: elicitación completa, turno del LT -->
+          <div class="action-zone">
+            <span class="az-label">✓ Elicitación completada — GI Borrador disponible</span>
+            <p class="az-sub">La sesión de elicitación ha concluido. El GI Borrador está listo. El <strong>Líder Técnico</strong> puede iniciar la Definición Técnica (Grafo 2) desde el dashboard.</p>
+            <div class="az-sep"></div>
+            <span class="az-note">El LT verá esta feature en estado GI Borrador en su panel y podrá iniciar el proceso de definición técnica.</span>
           </div>
 
         } @else {
