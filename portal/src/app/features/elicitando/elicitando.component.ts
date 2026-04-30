@@ -265,6 +265,8 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
     } else if (['ELICITANDO', 'ELICITACION_COMPLETADA', 'GI_BORRADOR'].includes(estado)) {
       // Mismo componente — quitar query param reactivamente
       this.router.navigate([], { relativeTo: this.route, queryParams: {} });
+    } else if (['DEFINIENDO_REQ_TECNICOS', 'GI_FINAL_PENDIENTE'].includes(estado)) {
+      this.router.navigate(['/definiendo', this.featureId]);
     } else {
       this.router.navigate(['/']);
     }

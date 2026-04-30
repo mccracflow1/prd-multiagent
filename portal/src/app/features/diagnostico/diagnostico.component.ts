@@ -645,8 +645,9 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
       // Mismo componente — quitar query param reactivamente
       this.router.navigate([], { relativeTo: this.route, queryParams: {} });
     } else if (['ELICITANDO', 'ELICITACION_COMPLETADA', 'GI_BORRADOR'].includes(estado)) {
-      // Diferente componente
       this.router.navigate(['/elicitando', this.featureId]);
+    } else if (['DEFINIENDO_REQ_TECNICOS', 'GI_FINAL_PENDIENTE'].includes(estado)) {
+      this.router.navigate(['/definiendo', this.featureId]);
     } else {
       this.router.navigate(['/']);
     }
