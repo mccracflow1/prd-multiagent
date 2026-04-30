@@ -138,6 +138,21 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
   // Sub-tabs del panel GI Final (alias usado en el template)
   giFinalTabActivo = signal<'resumen' | 'nfrs' | 'adrs' | 'componentes' | 'integraciones' | 'riesgos' | 'devops' | 'migraciones' | 'cambiosEsquema' | 'deuda'>('resumen');
 
+  /** IDs de cards actualmente expandidas (tab-key + index, ej. "cu-0", "rb-3") */
+  expandedCards = signal<Set<string>>(new Set());
+
+  toggleCard(key: string): void {
+    this.expandedCards.update(s => {
+      const next = new Set(s);
+      next.has(key) ? next.delete(key) : next.add(key);
+      return next;
+    });
+  }
+
+  isExpanded(key: string): boolean {
+    return this.expandedCards().has(key);
+  }
+
   // Contenido del GI Borrador aplanado y listo para el template.
   // getGiBorrador() ya fusiona GI_BORRADOR + CONTEXTO_SESION — el resultado
   // viene directamente con los campos en el nivel raíz (casosDeUso, reglasNegocio…).
@@ -217,8 +232,46 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
     return this.feature()?.estado_flujo_feature === 'GI_BORRADOR';
   }
 
-  get estaTerminado(): boolean {
-    return this.grafoTerminado() || this.feature()?.estado_flujo_feature === 'REQ_TECNICOS_APROBADOS';
+  get estaEnREQAprobados(): boolean {
+    return this.feature()?.estado_flujo_feature === 'REQ_TECNICOS_APROBADOS';
+  }
+
+  /** DSR Checklist — 6 items that must be green before PO can generate HUs */
+  dsrChecklist = computed(() => {
+    const gf = this.giFinalTabs();
+    const gi = this.giContenido();
+    const giFinalRaw = this.giFinal();
+    const src = giFinalRaw
+      ? ((giFinalRaw['contenido'] as Record<string, any> | null) ?? giFinalRaw)
+      : null;
+
+    const nfrsOk = gf.nfrs.length > 0 && gf.nfrs.every((n: any) =>
+      n['valor'] !== null && n['valor'] !== undefined && n['valor'] !== '' && n['unidad']
+    );
+    const adrsOk = gf.adrs.length >= 2 && gf.adrs.every((a: any) =>
+      a['alternativas'] || a['consecuencias']
+    );
+    const compOk = gf.componentes.length > 0 && gf.componentes.every((c: any) =>
+      c['nombre'] && c['responsabilidad']
+    );
+    const tbds = src ? (src['tbds'] as any[] | undefined) ?? [] : [];
+    const noTbds = tbds.length === 0;
+    const sesionCerrada = this.feature()?.estado_flujo_feature === 'REQ_TECNICOS_APROBADOS' ||
+                          this.grafoTerminado();
+    const criticoOk = !gf.riesgos.some((r: any) => r['impacto'] === 'CRITICO' && !r['mitigacion']);
+
+    return [
+      { label: 'GI Final completo con NFRs numéricos', ok: nfrsOk },
+      { label: 'ADRs aprobados con tradeoffs explícitos (mín. 2)', ok: adrsOk },
+      { label: 'Componentes técnicos definidos con responsabilidades', ok: compOk },
+      { label: 'Sin TBDs sin dueño ni deadline', ok: noTbds },
+      { label: 'Sesión de elicitación cerrada formalmente', ok: sesionCerrada },
+      { label: 'Sub Crítico de Grafo 2 aprobó el cierre', ok: criticoOk },
+    ];
+  });
+
+  get dsrAllGreen(): boolean {
+    return this.dsrChecklist().every(item => item.ok);
   }
 
   private featureId = '';
@@ -708,6 +761,21 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
       error: (e) => {
         this.toast.error('Error al solicitar ajustes', e?.error?.detail ?? e?.message);
         this.respondiendo.set(false);
+      },
+    });
+  }
+
+  generarHistoriasUsuario(): void {
+    this.iniciando.set(true);
+    this.featureSvc.iniciarGeneracionHU(this.featureId).subscribe({
+      next: (f) => {
+        this.feature.set(f);
+        this.iniciando.set(false);
+        this.router.navigate(['/generando-hu', this.featureId]);
+      },
+      error: (e) => {
+        this.toast.error('Error al iniciar generación de HUs', e?.error?.detail ?? e?.message);
+        this.iniciando.set(false);
       },
     });
   }

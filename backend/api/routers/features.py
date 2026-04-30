@@ -334,3 +334,37 @@ async def _lanzar_grafo_2_desde_features(feature_id: str, proyecto_id: str = "")
     except Exception as exc:
         import logging
         logging.getLogger(__name__).error("iniciar_definicion_tecnica._lanzar_grafo_2.ERROR feature_id=%s error=%s", feature_id, exc)
+
+
+# ── INICIAR GENERACIÓN HU (PO) ────────────────────────────────────────────────
+
+@router.post("/{feature_id}/iniciar-generacion-hu", response_model=FeatureRead)
+async def iniciar_generacion_hu(
+    feature_id: uuid.UUID,
+    db: DbSession,
+):
+    """El PO inicia la generación de Historias de Usuario (activa Grafo 3).
+
+    Requiere que la feature esté en REQ_TECNICOS_APROBADOS.
+    Transiciona a GENERANDO_HU. El Grafo 3 no existe aún — el estado queda
+    en GENERANDO_HU para que la pantalla S8 lo recoja cuando esté implementado.
+    """
+    feature = await feature_service.get(db, feature_id)
+    if not feature:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Feature no encontrada")
+
+    if feature.estado_flujo_feature != EstadoFlujoFeature.REQ_TECNICOS_APROBADOS:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            f"La feature debe estar en REQ_TECNICOS_APROBADOS "
+            f"(estado actual: {feature.estado_flujo_feature})",
+        )
+
+    try:
+        feature = await feature_service.transicionar(
+            db, id=feature_id, nuevo_estado=EstadoFlujoFeature.GENERANDO_HU
+        )
+    except ValueError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e))
+
+    return feature

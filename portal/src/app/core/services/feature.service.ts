@@ -127,4 +127,8 @@ export class FeatureService {
       `${environment.grafo2Url}/features/${id}/gi-final`
     );
   }
+
+  iniciarGeneracionHU(id: string): Observable<Feature> {
+    return this.http.post<Feature>(`${this.base}/${id}/iniciar-generacion-hu`, {});
+  }
 }
