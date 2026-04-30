@@ -50,34 +50,60 @@ export class FeatureService {
     const params = new HttpParams().set('feature_id', id);
     return this.http.get<ArtefactoMemoria[]>(`${environment.apiUrl}/artefactos-memoria/`, { params }).pipe(
       map((artefactos) => {
-        // Primero buscamos el artefacto GI_BORRADOR consolidado
+
+        // ── 1. Extraer el artefacto GI_BORRADOR ──────────────────────────────
         const giBorrador = artefactos.find(a => a.tipo_artefacto === 'GI_BORRADOR');
         const giRaw = giBorrador?.contenido as Record<string, unknown> | undefined;
-        // El contenido real del GI puede estar en dos lugares según la versión del grafo:
-        // - giRaw.feature.contenido  (Grafo 1 actual)
-        // - giRaw directamente       (futuras versiones)
-        const featureWrapped = giRaw?.['feature'] as Record<string, unknown> | undefined;
-        const giContenido: Record<string, unknown> = (featureWrapped?.['contenido'] as Record<string, unknown>) ?? giRaw ?? {};
 
-        // El contenido real rico del GI está en CONTEXTO_SESION -> contenido.contenido
-        const sesiones = artefactos
-          .filter(a => a.tipo_artefacto === 'CONTEXTO_SESION')
+        // El contenido metadatos del GI puede venir en distintos lugares según la versión:
+        //   a) giRaw.feature.contenido  (versiones antiguas del Grafo 1)
+        //   b) giRaw directamente       (versiones nuevas)
+        const featureWrapped = giRaw?.['feature'] as Record<string, unknown> | undefined;
+        const giMeta: Record<string, unknown> =
+          (featureWrapped?.['contenido'] as Record<string, unknown>) ?? giRaw ?? {};
+
+        // ── 2. Encontrar el CONTEXTO_SESION del Grafo 1 con aportes reales ───
+        // Las sesiones más recientes pueden tener el campo "aportes" como string
+        // vacío (PowerShell @{...}) si el Grafo 1 sobrescribió con resúmenes.
+        // Buscamos, ordenadas de más reciente a más antigua, la primera que tenga
+        // contenido.contenido.aportes como objeto real (no string).
+        const sesionesGrafo1 = artefactos
+          .filter(a => a.tipo_artefacto === 'CONTEXTO_SESION' && a.grafo_id === 'GRAFO_1')
           .sort((a, b) => new Date(b.creado_en).getTime() - new Date(a.creado_en).getTime());
 
         let contenidoRico: Record<string, unknown> | null = null;
-        if (sesiones.length) {
-          const topLevel = sesiones[0].contenido as Record<string, unknown>;
-          // El CONTEXTO_SESION tiene su contenido rico en .contenido
-          contenidoRico = (topLevel['contenido'] as Record<string, unknown>) ?? topLevel;
+
+        for (const sesion of sesionesGrafo1) {
+          const top = sesion.contenido as Record<string, unknown>;
+
+          // El contenido rico está en .contenido (objeto con aportes, casosDeUso, etc.)
+          const inner = top['contenido'] as Record<string, unknown> | string | undefined;
+
+          // Descartar si es string (PowerShell stringificado)
+          if (!inner || typeof inner === 'string') continue;
+
+          // Puede estar directamente en inner, o en inner.aportes
+          const aportes = inner['aportes'] as Record<string, unknown> | string | undefined;
+          if (aportes && typeof aportes === 'object') {
+            // Los aportes son el objeto rico con casosDeUso, reglasNegocio, etc.
+            contenidoRico = { ...inner, ...aportes };
+            break;
+          }
+
+          // Fallback: inner contiene los campos directamente (casosDeUso, etc.)
+          if (inner['casosDeUso'] || inner['reglasNegocio'] || inner['alcanceMVP'] ||
+              inner['flujoExtremoAExtremo'] || inner['entidadesDatos']) {
+            contenidoRico = inner;
+            break;
+          }
         }
 
-        if (!contenidoRico && Object.keys(giContenido).length === 0) return null;
+        // ── 3. Fusionar y retornar ────────────────────────────────────────────
+        if (!contenidoRico && Object.keys(giMeta).length === 0) return null;
 
-        // Fusionamos: metadatos del GI_BORRADOR + contenido rico del CONTEXTO_SESION
+        // Los arrays del contenido rico prevalecen sobre los metadatos del GI_BORRADOR
         return {
-          ...contenidoRico,
-          ...(giContenido ?? {}),
-          // Aseguramos que los arrays del contexto rico prevalezcan
+          ...giMeta,
           ...(contenidoRico ?? {}),
         } as unknown as GiBorrador;
       })
