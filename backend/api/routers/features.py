@@ -118,8 +118,17 @@ async def transicionar_estado(
         except ValueError:
             pass  # ya estaba en GI_BORRADOR
 
-    # TODO: disparar BackgroundTask del grafo correspondiente
-    # background_tasks.add_task(lanzar_grafo, feature_id=feature_id, estado=nuevo_estado)
+    # Auto-advance GI_BORRADOR → DEFINIENDO_REQ_TECNICOS y lanzar Grafo 2
+    # El LT verá la feature ya en DEFINIENDO_REQ_TECNICOS con el grafo corriendo.
+    if feature and feature.estado_flujo_feature == EstadoFlujoFeature.GI_BORRADOR:
+        try:
+            feature = await feature_service.transicionar(
+                db, id=feature_id, nuevo_estado=EstadoFlujoFeature.DEFINIENDO_REQ_TECNICOS
+            )
+            proyecto_id = str(feature.proyecto_id) if feature.proyecto_id else ""
+            background_tasks.add_task(_lanzar_grafo_2_desde_features, str(feature_id), proyecto_id)
+        except ValueError:
+            pass  # ya estaba en DEFINIENDO_REQ_TECNICOS o posterior
 
     return feature
 
@@ -269,3 +278,59 @@ async def relanzar_diagnostico(
         lt_id,
     )
     return feature
+
+
+# ── INICIAR DEFINICIÓN TÉCNICA (LT) ──────────────────────────────────────────
+
+@router.post("/{feature_id}/iniciar-definicion-tecnica", response_model=FeatureRead)
+async def iniciar_definicion_tecnica(
+    feature_id: uuid.UUID,
+    background_tasks: BackgroundTasks,
+    db: DbSession,
+):
+    """Relanza el Grafo 2 en caso de fallo o para forzar reinicio.
+
+    Normalmente el Grafo 2 se lanza automáticamente al confirmar el cierre de
+    elicitación (transición GI_BORRADOR → DEFINIENDO_REQ_TECNICOS automática).
+    Este endpoint permite al LT relanzarlo si el grafo falló o se necesita reiniciar.
+    Acepta la feature en GI_BORRADOR o DEFINIENDO_REQ_TECNICOS.
+    """
+    feature = await feature_service.get(db, feature_id)
+    if not feature:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Feature no encontrada")
+
+    estados_validos = {EstadoFlujoFeature.GI_BORRADOR, EstadoFlujoFeature.DEFINIENDO_REQ_TECNICOS}
+    if feature.estado_flujo_feature not in estados_validos:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            f"La feature debe estar en GI_BORRADOR o DEFINIENDO_REQ_TECNICOS "
+            f"(estado actual: {feature.estado_flujo_feature})",
+        )
+
+    # Avanzar a DEFINIENDO_REQ_TECNICOS si aún está en GI_BORRADOR
+    if feature.estado_flujo_feature == EstadoFlujoFeature.GI_BORRADOR:
+        try:
+            feature = await feature_service.transicionar(
+                db, id=feature_id, nuevo_estado=EstadoFlujoFeature.DEFINIENDO_REQ_TECNICOS
+            )
+        except ValueError as e:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e))
+
+    proyecto_id = str(feature.proyecto_id) if feature.proyecto_id else ""
+    background_tasks.add_task(_lanzar_grafo_2_desde_features, str(feature_id), proyecto_id)
+
+    return feature
+
+
+async def _lanzar_grafo_2_desde_features(feature_id: str, proyecto_id: str = "") -> None:
+    """Llama al endpoint POST /features/{id}/lanzar del Grafo 2 como BackgroundTask."""
+    url = f"{settings.GRAFO2_URL}/features/{feature_id}/lanzar"
+    payload = {"feature_id": feature_id, "proyecto_id": proyecto_id}
+    headers = {"X-Service-Token": settings.SERVICE_TOKEN}
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.post(url, json=payload, headers=headers)
+            resp.raise_for_status()
+    except Exception as exc:
+        import logging
+        logging.getLogger(__name__).error("iniciar_definicion_tecnica._lanzar_grafo_2.ERROR feature_id=%s error=%s", feature_id, exc)

@@ -91,4 +91,14 @@ export class FeatureService {
   relanzarDiagnostico(id: string): Observable<Feature> {
     return this.http.post<Feature>(`${this.base}/${id}/relanzar-diagnostico`, {});
   }
+
+  iniciarDefinicionTecnica(id: string): Observable<Feature> {
+    return this.http.post<Feature>(`${this.base}/${id}/iniciar-definicion-tecnica`, {});
+  }
+
+  obtenerGiFinal(id: string): Observable<Record<string, unknown> | null> {
+    return this.http.get<Record<string, unknown>>(
+      `${environment.grafo2Url}/features/${id}/gi-final`
+    );
+  }
 }

@@ -8,6 +8,7 @@ import { InterruptHITL, InterruptResponder } from '../models/domain';
 export class HitlService {
   private readonly grafo0 = environment.grafo0Url;
   private readonly grafo1 = environment.grafo1Url;
+  private readonly grafo2 = environment.grafo2Url;
 
   constructor(private http: HttpClient) {}
 
@@ -65,5 +66,24 @@ export class HitlService {
       sesion: Record<string, unknown> | null;
       tandas: Array<{ tanda: Record<string, unknown>; respuesta: Record<string, unknown> | null }>;
     }>(`${this.grafo1}/features/${featureId}/sesion-historial`);
+  }
+
+  // ── Grafo 2 ────────────────────────────────────────────────────────────────
+
+  getInterruptActivoGrafo2(featureId: string): Observable<InterruptHITL | null> {
+    return this.http.get<InterruptHITL | null>(
+      `${this.grafo2}/features/${featureId}/hitl/activo`
+    );
+  }
+
+  responderGrafo2(featureId: string, data: {
+    interrupt_id: string;
+    tipo: 'RESPUESTA_TANDA' | 'CONFIRMAR_CIERRE' | 'SOLICITAR_AJUSTES';
+    payload: Record<string, unknown>;
+  }): Observable<{ status: string }> {
+    return this.http.post<{ status: string }>(
+      `${this.grafo2}/features/${featureId}/hitl/responder`,
+      data
+    );
   }
 }

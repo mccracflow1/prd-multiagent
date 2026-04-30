@@ -44,6 +44,11 @@ async def leer_se_diag(feature_id: str) -> dict[str, Any] | None:
             span.set_attribute("mcp.duration_ms", round((time.monotonic() - t_start) * 1000, 2))
             if result:
                 log.info("mcp_contexto.se_diag_leido")
+                # Extraer el payload funcional del wrapper MCP
+                # El servidor devuelve { id, feature_id, grafo_id, tipo_artefacto, contenido, version, creado_en }
+                # El contenido funcional del SE_DIAG está en el campo "contenido"
+                if isinstance(result, dict) and "contenido" in result:
+                    return result["contenido"]  # type: ignore[no-any-return]
             else:
                 log.warning("mcp_contexto.se_diag_no_encontrado")
             return result  # type: ignore[no-any-return]
@@ -77,6 +82,9 @@ async def leer_se_comp(feature_id: str) -> dict[str, Any] | None:
             span.set_attribute("mcp.duration_ms", round((time.monotonic() - t_start) * 1000, 2))
             if result:
                 log.info("mcp_contexto.se_comp_leido")
+                # Extraer el payload funcional del wrapper MCP
+                if isinstance(result, dict) and "contenido" in result:
+                    return result["contenido"]  # type: ignore[no-any-return]
             else:
                 log.warning("mcp_contexto.se_comp_no_encontrado")
             return result  # type: ignore[no-any-return]

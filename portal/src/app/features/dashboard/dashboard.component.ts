@@ -109,8 +109,13 @@ export class DashboardComponent implements OnInit {
         break;
       case 'ELICITANDO':
       case 'ELICITACION_COMPLETADA':
-      case 'GI_BORRADOR':
         this.router.navigate(['/elicitando', f.id]);
+        break;
+      case 'GI_BORRADOR':
+      case 'DEFINIENDO_REQ_TECNICOS':
+      case 'GI_FINAL_PENDIENTE':
+      case 'REQ_TECNICOS_APROBADOS':
+        this.router.navigate(['/definiendo', f.id]);
         break;
       default:
         // Estados futuros aún sin pantalla implementada

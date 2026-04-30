@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     # URLs de los grafos LangGraph (usados por el API para disparar grafos)
     GRAFO0_URL: str = "http://localhost:8002"
     GRAFO1_URL: str = "http://localhost:8003"
+    GRAFO2_URL: str = "http://localhost:8004"
 
     # CORS
     CORS_ORIGINS: str = '["http://localhost:4200","http://localhost:3000"]'

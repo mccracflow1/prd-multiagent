@@ -21,6 +21,7 @@ ESTADOS_INTERNOS_PERMITIDOS = {
     EstadoFlujoFeature.ELICITANDO,
     EstadoFlujoFeature.GI_FINAL_PENDIENTE,
     EstadoFlujoFeature.ELICITACION_COMPLETADA,
+    EstadoFlujoFeature.DEFINIENDO_REQ_TECNICOS,
 }
 
 router = APIRouter(prefix="/internal", tags=["Internal (service token only)"])
@@ -42,6 +43,25 @@ async def _lanzar_grafo_1(feature_id: str, proyecto_id: str = "") -> None:
         logger.info("internal._lanzar_grafo_1.OK feature_id=%s status=%s", feature_id, resp.status_code)
     except Exception as exc:
         logger.error("internal._lanzar_grafo_1.ERROR feature_id=%s error=%s", feature_id, exc)
+
+
+async def _lanzar_grafo_2(feature_id: str, proyecto_id: str = "") -> None:
+    """Llama al endpoint POST /features/{id}/lanzar del Grafo 2.
+
+    Se ejecuta como BackgroundTask — disparado cuando el LT inicia la definición técnica
+    y el estado transiciona a DEFINIENDO_REQ_TECNICOS.
+    """
+    url = f"{settings.GRAFO2_URL}/features/{feature_id}/lanzar"
+    payload = {"feature_id": feature_id, "proyecto_id": proyecto_id}
+    headers = {"X-Service-Token": settings.SERVICE_TOKEN}
+
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.post(url, json=payload, headers=headers)
+            resp.raise_for_status()
+        logger.info("internal._lanzar_grafo_2.OK feature_id=%s status=%s", feature_id, resp.status_code)
+    except Exception as exc:
+        logger.error("internal._lanzar_grafo_2.ERROR feature_id=%s error=%s", feature_id, exc)
 
 
 @router.post(
@@ -84,6 +104,11 @@ async def senal_interna_estado(
             obj_in={"feature_id": feature_id, "numero_rondas": 0},
         )
         background_tasks.add_task(_lanzar_grafo_1, str(feature_id))
+
+    # DEFINIENDO_REQ_TECNICOS: disparar Grafo 2
+    if nuevo_estado == EstadoFlujoFeature.DEFINIENDO_REQ_TECNICOS:
+        proyecto_id = str(feature.proyecto_id) if feature.proyecto_id else ""
+        background_tasks.add_task(_lanzar_grafo_2, str(feature_id), proyecto_id)
 
     # GI_FINAL_PENDIENTE: no dispara grafo, espera HITL del LT
     return feature

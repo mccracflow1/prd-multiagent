@@ -1,0 +1,727 @@
+import {
+  Component, OnInit, OnDestroy, signal, computed, ViewChild, ElementRef, effect, inject,
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { Subscription } from 'rxjs';
+import { FeatureService } from '../../core/services/feature.service';
+import { HitlService } from '../../core/services/hitl.service';
+import { WebSocketService } from '../../core/services/websocket.service';
+import { ToastService } from '../../core/services/toast.service';
+import { ThemeService } from '../../core/services/theme.service';
+import { environment } from '../../../environments/environment';
+import { Feature, InterruptHITL, STEPS } from '../../core/models/domain';
+
+// ── Interfaces ────────────────────────────────────────────────────────────────
+
+interface MensajeChat {
+  tipo: 'worker' | 'lt' | 'sistema' | 'interrupt' | 'critico' | 'ronda';
+  subagente?: string;
+  texto?: string;
+  workerCard?: WorkerCard;
+  criticoCard?: CriticoCard;
+  interruptCard?: InterruptCard;
+  rondaNum?: number;
+  timestamp: Date;
+}
+
+interface WorkerCard {
+  subagente: string;
+  ronda: number;
+  analisis: string;
+  adrs?: Array<{ titulo: string; tipo: string }>;
+  nfrs?: Array<{ metrica: string; valor: string | number; unidad: string; tipo?: string }>;
+  itemsNuevos?: string[];
+  itemsCerrados?: string[];
+  adrsEscritos?: number;
+  preguntasLT?: string[];
+}
+
+interface CriticoCard {
+  ronda: number;
+  analisis: string;
+  itemsAbiertos: string[];
+  itemsCerrados: string[];
+  completitudTotal: boolean;
+  preguntasLT?: number;
+}
+
+interface InterruptCard {
+  tipo: 'TANDA_PREGUNTAS' | 'GI_REVISION';
+  interruptId: string;
+  preguntasLT?: Array<{ id?: string; texto: string; itemAbierto?: string }>;
+  ronda?: number;
+  itemsAbiertos?: string[];
+  resumenGI?: string;
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function toArr(val: unknown): string[] {
+  if (Array.isArray(val)) return val.map((v) =>
+    v && typeof v === 'object' ? String((v as Record<string, unknown>)['texto'] ?? JSON.stringify(v)) : String(v)
+  );
+  if (typeof val === 'string' && val.trim()) return [val];
+  return [];
+}
+
+function toPreguntas(val: unknown): Array<{ id?: string; texto: string; itemAbierto?: string }> {
+  if (!Array.isArray(val)) return [];
+  return val.map((v) => {
+    if (typeof v === 'string') return { texto: v };
+    if (v && typeof v === 'object') {
+      const o = v as Record<string, unknown>;
+      return { id: o['id'] as string | undefined, texto: String(o['texto'] ?? o['pregunta'] ?? JSON.stringify(o)), itemAbierto: o['itemAbierto'] as string | undefined };
+    }
+    return { texto: String(v) };
+  });
+}
+
+function chipClasePor(subagente: string): string {
+  const n = subagente.toLowerCase();
+  if (n.includes('arquitecto'))                                    return 'chip-arquitecto';
+  if (n.includes('funcional'))                                     return 'chip-funcional';
+  if (n.includes('datos'))                                         return 'chip-datos';
+  if (n.includes('integracion') || n.includes('integración'))      return 'chip-integraciones';
+  if (n.includes('performance'))                                   return 'chip-performance';
+  if (n.includes('devops'))                                        return 'chip-devops';
+  if (n.includes('riesgo'))                                        return 'chip-riesgos';
+  if (n.includes('deuda'))                                         return 'chip-deuda';
+  if (n.includes('critico') || n.includes('crítico'))              return 'chip-critico';
+  return 'chip-orch';
+}
+
+// ── Componente ────────────────────────────────────────────────────────────────
+
+@Component({
+  selector: 'app-definiendo',
+  standalone: true,
+  imports: [CommonModule, FormsModule, RouterModule],
+  templateUrl: './definiendo.component.html',
+  styleUrl: './definiendo.component.css',
+})
+export class DefiniendoComponent implements OnInit, OnDestroy {
+  readonly themeSvc = inject(ThemeService);
+  steps = STEPS;
+
+  @ViewChild('chatEl') chatEl!: ElementRef<HTMLDivElement>;
+
+  feature      = signal<Feature | null>(null);
+  interrupt    = signal<InterruptHITL | null>(null);
+  giFinal      = signal<Record<string, unknown> | null>(null);
+  giBorrador   = signal<Record<string, unknown> | null>(null);
+  seDiag       = signal<Record<string, unknown> | null>(null);
+
+  mensajes     = signal<MensajeChat[]>([]);
+  cargando     = signal(true);
+  respondiendo = signal(false);
+  iniciando    = signal(false);
+
+  // Estado del grafo en tiempo real (no va al chat)
+  nodoActual   = signal<string>('');
+  rondaActual  = signal<number>(0);
+  workersActivos = signal<string[]>([]);
+
+  // HITL
+  respuestaTexto     = signal('');
+  modoAjuste         = signal(false);
+  ajusteTexto        = signal('');
+
+  // Panel derecho
+  tabActivo = signal<'gi-borrador' | 'gi-final'>('gi-borrador');
+  giFinalTab = signal<'resumen' | 'nfrs' | 'adrs' | 'componentes' | 'riesgos' | 'devops' | 'deuda'>('resumen');
+
+  // Sub-tabs del panel GI Borrador
+  giTab = signal<'resumen' | 'casos' | 'reglas' | 'datos' | 'calidad' | 'ux'>('resumen');
+
+  // Sub-tabs del panel GI Final (alias usado en el template)
+  giFinalTabActivo = signal<'resumen' | 'nfrs' | 'adrs' | 'componentes' | 'integraciones' | 'riesgos' | 'devops' | 'migraciones' | 'deuda'>('resumen');
+
+  // Contenido del GI Borrador aplanado y listo para el template.
+  // getGiBorrador() ya fusiona GI_BORRADOR + CONTEXTO_SESION — el resultado
+  // viene directamente con los campos en el nivel raíz (casosDeUso, reglasNegocio…).
+  giContenido = computed((): Record<string, any> | null => {
+    const gi = this.giBorrador();
+    if (!gi) return null;
+    // Si el servicio wrapeó en { contenido: {...} } lo desempaquetamos,
+    // de lo contrario usamos el objeto directamente.
+    const inner = gi['contenido'] as Record<string, any> | undefined;
+    const base = (inner && Object.keys(inner).length > 0) ? inner : gi as Record<string, any>;
+    return Object.keys(base).length > 0 ? base : null;
+  });
+
+  // Estado de sesión
+  grafoTerminado = signal(false);
+  totalRondas    = signal(0);
+
+  giFinalTabs = computed((): {
+    resumen: string | null;
+    nfrs: any[];
+    adrs: any[];
+    componentes: any[];
+    integraciones: any[];
+    devops: any | null;
+    riesgos: any[];
+    migraciones: any[];
+    deuda: any | null;
+  } => {
+    const gi = this.giFinal();
+    if (!gi) return { resumen: null, nfrs: [], adrs: [], componentes: [], integraciones: [], devops: null, riesgos: [], migraciones: [], deuda: null };
+    const src = (gi['contenido'] as Record<string, any> | null) ?? gi;
+    return {
+      resumen:      (src['descripcionFuncional'] as string | null) ?? null,
+      nfrs:         Array.isArray(src['nfrs'])                ? src['nfrs']                : [],
+      adrs:         Array.isArray(src['adrs'])                ? src['adrs']                : [],
+      componentes:  Array.isArray(src['componentesTecnicos']) ? src['componentesTecnicos'] : [],
+      integraciones:Array.isArray(src['integraciones'])       ? src['integraciones']       : [],
+      devops:       src['devops'] ?? null,
+      riesgos:      Array.isArray(src['riesgos'])             ? src['riesgos']             : [],
+      migraciones:  Array.isArray(src['migraciones'])         ? src['migraciones']         : [],
+      deuda:        src['deudaTecnica'] ?? null,
+    };
+  });
+
+  currentStepIndex = computed(() => {
+    const estado = this.feature()?.estado_flujo_feature;
+    return STEPS.find((s) => s.estado === estado)?.index ?? 5;
+  });
+
+  get tieneInterruptActivo(): boolean {
+    return !!this.interrupt() && this.interrupt()?.estado === 'ESPERANDO_RESPUESTA';
+  }
+
+  get esInterruptGIRevision(): boolean {
+    const i = this.interrupt();
+    if (!i) return false;
+    return (i.tipo as string) === 'GI_REVISION';
+  }
+
+  get estaEnGIBorrador(): boolean {
+    return this.feature()?.estado_flujo_feature === 'GI_BORRADOR';
+  }
+
+  get estaTerminado(): boolean {
+    return this.grafoTerminado() || this.feature()?.estado_flujo_feature === 'REQ_TECNICOS_APROBADOS';
+  }
+
+  private featureId = '';
+  private wsSub?: Subscription;
+
+  constructor(
+    private route: ActivatedRoute,
+    private router: Router,
+    private featureSvc: FeatureService,
+    private hitlSvc: HitlService,
+    private wsSvc: WebSocketService,
+    private toast: ToastService,
+  ) {
+    effect(() => {
+      this.mensajes();
+      setTimeout(() => {
+        if (this.chatEl?.nativeElement) {
+          this.chatEl.nativeElement.scrollTop = this.chatEl.nativeElement.scrollHeight;
+        }
+      }, 50);
+    });
+  }
+
+  ngOnInit(): void {
+    this.featureId = this.route.snapshot.paramMap.get('id') ?? '';
+    this.cargarFeature();
+  }
+
+  ngOnDestroy(): void {
+    this.wsSub?.unsubscribe();
+    this.wsSvc.disconnect();
+  }
+
+  // ── Carga inicial ──────────────────────────────────────────────────────────
+
+  private cargarFeature(): void {
+    this.featureSvc.obtener(this.featureId).subscribe({
+      next: (f) => {
+        this.feature.set(f);
+        const estado = f.estado_flujo_feature;
+        const estadosValidos = ['GI_BORRADOR', 'DEFINIENDO_REQ_TECNICOS', 'GI_FINAL_PENDIENTE', 'REQ_TECNICOS_APROBADOS'];
+        if (!estadosValidos.includes(estado)) {
+          this.cargando.set(false);
+          this.toast.info('Estado no coincide', `Feature en "${estado}". Redirigiendo.`);
+          this.router.navigate(['/']);
+          return;
+        }
+        this.cargando.set(false);
+        this.cargarGiBorrador();
+        this.cargarSeDiag();
+
+        if (estado === 'DEFINIENDO_REQ_TECNICOS' || estado === 'GI_FINAL_PENDIENTE') {
+          this.cargarGiFinal();
+          this.conectarWS();
+          this.cargarInterruptActivo();
+        } else if (estado === 'REQ_TECNICOS_APROBADOS') {
+          this.grafoTerminado.set(true);
+          this.cargarGiFinal();
+          // No forzamos tab — GI Borrador sigue siendo el contexto principal
+          this.mensajes.set([{
+            tipo: 'sistema',
+            texto: 'Definición Técnica completada. GI Final aprobado por el LT.',
+            timestamp: new Date(),
+          }]);
+        }
+        // GI_BORRADOR: mostrar botón "Iniciar Definición Técnica"
+      },
+      error: (e) => {
+        this.toast.fromHttpError(e, 'Error al cargar feature');
+        this.cargando.set(false);
+      },
+    });
+  }
+
+  private cargarGiBorrador(): void {
+    this.featureSvc.getGiBorrador(this.featureId).subscribe({
+      next: (gi) => { if (gi) this.giBorrador.set(gi as unknown as Record<string, unknown>); },
+      error: () => {},
+    });
+  }
+
+  private cargarSeDiag(): void {
+    this.featureSvc.getDiagnostico(this.featureId).subscribe({
+      next: ({ diagnostico }) => {
+        if (diagnostico?.contenido) this.seDiag.set(diagnostico.contenido as Record<string, unknown>);
+      },
+      error: () => {},
+    });
+  }
+
+  private cargarGiFinal(): void {
+    this.featureSvc.obtenerGiFinal(this.featureId).subscribe({
+      next: (gi) => {
+        if (gi && Object.keys(gi).length > 0) {
+          this.giFinal.set(gi);
+          // No cambiamos tabActivo — el LT decide cuándo mirar el GI Final
+        }
+      },
+      error: () => {},
+    });
+  }
+
+  private cargarInterruptActivo(): void {
+    this.hitlSvc.getInterruptActivoGrafo2(this.featureId).subscribe({
+      next: (interrupt) => {
+        if (interrupt?.estado === 'ESPERANDO_RESPUESTA') this.recibirInterrupt(interrupt);
+      },
+      error: () => {},
+    });
+  }
+
+  // ── Acción LT — Iniciar Definición Técnica ────────────────────────────────
+
+  iniciarDefinicionTecnica(): void {
+    this.iniciando.set(true);
+    this.featureSvc.iniciarDefinicionTecnica(this.featureId).subscribe({
+      next: (f) => {
+        this.feature.set(f);
+        this.iniciando.set(false);
+        this.mensajes.set([{
+          tipo: 'sistema',
+          texto: 'Definición técnica iniciada. El Grafo 2 está arrancando con 8 workers especializados...',
+          timestamp: new Date(),
+        }]);
+        // Asegurar que no hay WS previo antes de reconectar
+        this.wsSvc.disconnect();
+        this.conectarWS();
+      },
+      error: (e) => {
+        this.toast.fromHttpError(e, 'Error al iniciar definición técnica');
+        this.iniciando.set(false);
+      },
+    });
+  }
+
+  // ── WebSocket ──────────────────────────────────────────────────────────────
+
+  private conectarWS(): void {
+    this.wsSub = this.wsSvc.connect(this.featureId, environment.grafo2Url).subscribe({
+      next: (msg) => this.procesarMensajeWS(msg as Record<string, unknown>),
+    });
+  }
+
+  private procesarMensajeWS(msg: Record<string, unknown>): void {
+    const tipoEvento = msg['tipo_evento'] as string;
+    const payload = (msg['payload'] ?? {}) as Record<string, unknown>;
+
+    switch (tipoEvento) {
+
+      // ── Nodo en ejecución — solo actualiza spinner, NO va al chat ──────────
+      case 'ANALIZANDO': {
+        this.nodoActual.set(String(payload['nodo'] ?? payload['mensaje'] ?? ''));
+        break;
+      }
+
+      // ── Plan de activación de workers ──────────────────────────────────────
+      case 'PLAN_ACTIVACION_LISTO': {
+        const workers = payload['workersActivos'] as string[] | undefined;
+        if (workers) this.workersActivos.set(workers);
+        this.mensajes.update((l) => [...l, {
+          tipo: 'sistema',
+          texto: `Plan de activación: ${(workers ?? []).join(', ')}`,
+          timestamp: new Date(),
+        }]);
+        break;
+      }
+
+      // ── Inicio de ronda ────────────────────────────────────────────────────
+      case 'RONDA_INICIADA': {
+        const ronda = Number(payload['ronda'] ?? 0);
+        this.rondaActual.set(ronda);
+        this.mensajes.update((l) => [...l, {
+          tipo: 'ronda',
+          rondaNum: ronda,
+          texto: `Ronda ${ronda} — Workers en ejecución paralela`,
+          timestamp: new Date(),
+        }]);
+        break;
+      }
+
+      // ── Aporte de worker (WORKER_COMPLETADO tiene el análisis completo) ────
+      case 'WORKER_COMPLETADO': {
+        const sub = String(payload['subagente'] ?? 'Worker');
+        const analisis = String(payload['analisis'] ?? '');
+        const itemsNuevos = toArr(payload['itemsNuevos']);
+        const itemsCerrados = toArr(payload['itemsCerrados']);
+        const adrsEscritos = Number(payload['adrsEscritos'] ?? 0);
+        const ronda = Number(payload['ronda'] ?? this.rondaActual());
+
+        const card: WorkerCard = { subagente: sub, ronda, analisis, itemsNuevos, itemsCerrados, adrsEscritos };
+        // preguntasLT del worker (strings, diferente a preguntas del interrupt)
+        const pltRaw = toArr(payload['preguntasLT'] ?? payload['preguntas'] ?? []);
+        if (pltRaw.length) card.preguntasLT = pltRaw;
+        this.mensajes.update((l) => [...l, {
+          tipo: 'worker',
+          subagente: sub,
+          workerCard: card,
+          timestamp: new Date(),
+        }]);
+        break;
+      }
+
+      // ── WORKER_APORTE viene del sub_critico (análisis con preguntas) ───────
+      case 'WORKER_APORTE': {
+        const sub = String(payload['subagente'] ?? 'Worker');
+        const isCritico = sub.toLowerCase().includes('critico') || sub.toLowerCase().includes('crítico');
+        if (isCritico) {
+          // El aporte del sub crítico llega aquí también, pero SUB_CRITICO_EVALUACION es más completo
+          break;
+        }
+        const analisis = String(payload['analisis'] ?? '');
+        const ronda = Number(payload['ronda'] ?? this.rondaActual());
+        const card: WorkerCard = { subagente: sub, ronda, analisis };
+        this.mensajes.update((l) => [...l, {
+          tipo: 'worker',
+          subagente: sub,
+          workerCard: card,
+          timestamp: new Date(),
+        }]);
+        break;
+      }
+
+      // ── Evaluación del Sub Crítico ─────────────────────────────────────────
+      case 'SUB_CRITICO_EVALUACION': {
+        const ronda = Number(payload['ronda'] ?? this.rondaActual());
+        const card: CriticoCard = {
+          ronda,
+          analisis: String(payload['analisis'] ?? ''),
+          itemsAbiertos: toArr(payload['itemsAbiertos']),
+          itemsCerrados: toArr(payload['itemsCerrados']),
+          completitudTotal: Boolean(payload['completitudTotal']),
+          preguntasLT: Number(payload['preguntasLT'] ?? 0),
+        };
+        this.mensajes.update((l) => [...l, {
+          tipo: 'critico',
+          subagente: 'Sub Crítico',
+          criticoCard: card,
+          timestamp: new Date(),
+        }]);
+        break;
+      }
+
+      // ── Fin de ronda ───────────────────────────────────────────────────────
+      case 'RONDA_COMPLETADA': {
+        const ronda = Number(payload['ronda'] ?? 0);
+        this.totalRondas.set(ronda);
+        this.nodoActual.set('');
+        break;
+      }
+
+      // ── ADR escrito ────────────────────────────────────────────────────────
+      case 'ADR_ESCRITO': {
+        const titulo = String(payload['titulo'] ?? 'ADR');
+        const tipo = String(payload['tipo_adr'] ?? '');
+        this.mensajes.update((l) => [...l, {
+          tipo: 'sistema',
+          texto: `ADR registrado: "${titulo}" [${tipo}]`,
+          timestamp: new Date(),
+        }]);
+        break;
+      }
+
+      // ── Interrupt HITL genérico (TANDA_PREGUNTAS desde persistir_tanda) ───
+      case 'INTERRUPT_HITL': {
+        const interruptId = payload['interrupt_id'] as string | undefined;
+        if (interruptId) {
+          this.hitlSvc.getInterruptActivoGrafo2(this.featureId).subscribe({
+            next: (i) => { if (i?.estado === 'ESPERANDO_RESPUESTA') this.recibirInterrupt(i); },
+            error: () => {},
+          });
+        }
+        break;
+      }
+
+      // ── GI Revisión interrupt (viene de consolidar_gi_final) ───────────────
+      case 'GI_REVISION_INTERRUPT': {
+        this.hitlSvc.getInterruptActivoGrafo2(this.featureId).subscribe({
+          next: (i) => { if (i?.estado === 'ESPERANDO_RESPUESTA') this.recibirInterrupt(i); },
+          error: () => {},
+        });
+        break;
+      }
+
+      // ── GI Final consolidado por primera vez ───────────────────────────────
+      case 'GI_FINAL_LISTO': {
+        this.nodoActual.set('');
+        this.cargarGiFinal();
+        this.mensajes.update((l) => [...l, {
+          tipo: 'sistema',
+          texto: 'GI Final consolidado. Esperando revisión del LT.',
+          timestamp: new Date(),
+        }]);
+        break;
+      }
+
+      // ── GI Final re-consolidado tras ajuste del LT ─────────────────────────
+      case 'GI_FINAL_ACTUALIZADO': {
+        this.nodoActual.set('');
+        this.cargarGiFinal();
+        this.mensajes.update((l) => [...l, {
+          tipo: 'sistema',
+          texto: 'GI Final actualizado con los ajustes del LT. Esperando revisión.',
+          timestamp: new Date(),
+        }]);
+        break;
+      }
+
+      // ── Respuesta del LT recibida (confirmación de procesamiento) ──────────
+      case 'RESPUESTA_LT_RECIBIDA': {
+        const tipo = String(payload['tipo'] ?? '');
+        const resumen = String(payload['resumen'] ?? '').slice(0, 120);
+        if (resumen) {
+          this.mensajes.update((l) => [...l, {
+            tipo: 'sistema',
+            texto: `Respuesta LT procesada [${tipo}]: "${resumen}..."`,
+            timestamp: new Date(),
+          }]);
+        }
+        break;
+      }
+
+      // ── LT confirmó el cierre ──────────────────────────────────────────────
+      case 'CIERRE_CONFIRMADO': {
+        this.interrupt.set(null);
+        this.grafoTerminado.set(true);
+        this.mensajes.update((l) => [...l, {
+          tipo: 'sistema',
+          texto: 'GI Final aprobado. El Grafo 2 está finalizando...',
+          timestamp: new Date(),
+        }]);
+        break;
+      }
+
+      // ── LT solicitó ajustes ────────────────────────────────────────────────
+      case 'AJUSTES_SOLICITADOS': {
+        this.interrupt.set(null);
+        this.modoAjuste.set(false);
+        const ajustes = String(payload['ajustes'] ?? '').slice(0, 100);
+        this.mensajes.update((l) => [...l, {
+          tipo: 'sistema',
+          texto: `Ajustes solicitados. Re-ejecutando workers relevantes...${ajustes ? ` "${ajustes}"` : ''}`,
+          timestamp: new Date(),
+        }]);
+        break;
+      }
+
+      // ── Grafo terminó completamente ────────────────────────────────────────
+      case 'GRAFO_COMPLETADO': {
+        this.interrupt.set(null);
+        this.grafoTerminado.set(true);
+        this.nodoActual.set('');
+        this.mensajes.update((l) => [...l, {
+          tipo: 'sistema',
+          texto: 'Grafo 2 completado. GI Final listo — el LT puede aprobar los requisitos técnicos.',
+          timestamp: new Date(),
+        }]);
+        this.cargarGiFinal();
+        this.featureSvc.obtener(this.featureId).subscribe((f) => this.feature.set(f));
+        break;
+      }
+
+      // ── Error del grafo ────────────────────────────────────────────────────
+      case 'GRAFO_ERROR': {
+        this.nodoActual.set('');
+        this.mensajes.update((l) => [...l, {
+          tipo: 'sistema',
+          texto: `Error en el Grafo 2: ${payload['error'] ?? payload['mensaje'] ?? 'sin detalle'}`,
+          timestamp: new Date(),
+        }]);
+        break;
+      }
+    }
+  }
+
+  private recibirInterrupt(interrupt: InterruptHITL): void {
+    if (this.interrupt()?.id === interrupt.id) return;
+    this.interrupt.set(interrupt);
+
+    const payload = interrupt.payload as Record<string, unknown>;
+    const esTanda = (interrupt.tipo as string) === 'TANDA_PREGUNTAS';
+    const esRevision = (interrupt.tipo as string) === 'GI_REVISION';
+
+    const preguntasRaw = payload['preguntas'] ?? payload['preguntas_lt'] ?? [];
+    const preguntas = toPreguntas(preguntasRaw);
+    const ronda = Number(payload['ronda'] ?? 0);
+    const itemsAbiertos = toArr(payload['items_abiertos'] ?? payload['itemsAbiertos']);
+
+    const card: InterruptCard = {
+      tipo: esRevision ? 'GI_REVISION' : 'TANDA_PREGUNTAS',
+      interruptId: interrupt.id,
+      preguntasLT: preguntas.length ? preguntas : undefined,
+      ronda: ronda || undefined,
+      itemsAbiertos: itemsAbiertos.length ? itemsAbiertos : undefined,
+      resumenGI: esRevision ? String(payload['resumen'] ?? payload['resumenGI'] ?? payload['mensaje_al_lt'] ?? '') || undefined : undefined,
+    };
+
+    // Cuando llega GI_REVISION, el payload contiene el GI Final completo —
+    // lo usamos directamente para poblar el panel derecho sin esperar al endpoint.
+    if (esRevision) {
+      const giFinalDesdePay = payload['gi_final'] as Record<string, unknown> | undefined;
+      if (giFinalDesdePay && Object.keys(giFinalDesdePay).length > 0) {
+        this.giFinal.set(giFinalDesdePay);
+      }
+    }
+
+    this.mensajes.update((l) => [...l, {
+      tipo: 'interrupt',
+      subagente: esRevision ? 'Orquestador — Revisión GI Final' : `Orquestador — Tanda ${ronda}`,
+      interruptCard: card,
+      timestamp: new Date(),
+    }]);
+
+    // Al llegar GI_REVISION, notificamos pero NO cambiamos el tab automáticamente
+    // El LT puede ver el GI Final haciendo clic en la tab cuando quiera
+  }
+
+  // ── Acciones HITL ──────────────────────────────────────────────────────────
+
+  enviarRespuestaTanda(): void {
+    const interrupt = this.interrupt();
+    const texto = this.respuestaTexto().trim();
+    if (!interrupt || !texto) return;
+    this.respondiendo.set(true);
+    this.hitlSvc.responderGrafo2(this.featureId, {
+      interrupt_id: interrupt.id,
+      tipo: 'RESPUESTA_TANDA',
+      payload: { respuesta: texto },
+    }).subscribe({
+      next: () => {
+        this.mensajes.update((l) => [...l, {
+          tipo: 'lt', texto, timestamp: new Date(),
+        }]);
+        this.interrupt.set(null);
+        this.respuestaTexto.set('');
+        this.respondiendo.set(false);
+      },
+      error: (e) => {
+        this.toast.error('Error al responder', e?.error?.detail ?? e?.message);
+        this.respondiendo.set(false);
+      },
+    });
+  }
+
+  confirmarGIFinal(): void {
+    const interrupt = this.interrupt();
+    if (!interrupt) return;
+    this.respondiendo.set(true);
+    this.hitlSvc.responderGrafo2(this.featureId, {
+      interrupt_id: interrupt.id,
+      tipo: 'CONFIRMAR_CIERRE',
+      payload: {},
+    }).subscribe({
+      next: () => {
+        this.mensajes.update((l) => [...l, {
+          tipo: 'lt', texto: 'GI Final aprobado.', timestamp: new Date(),
+        }]);
+        this.interrupt.set(null);
+        this.respondiendo.set(false);
+        this.grafoTerminado.set(true);
+      },
+      error: (e) => {
+        this.toast.error('Error al aprobar GI Final', e?.error?.detail ?? e?.message);
+        this.respondiendo.set(false);
+      },
+    });
+  }
+
+  solicitarAjustesGI(): void {
+    const interrupt = this.interrupt();
+    const texto = this.ajusteTexto().trim();
+    if (!interrupt || !texto) return;
+    this.respondiendo.set(true);
+    this.hitlSvc.responderGrafo2(this.featureId, {
+      interrupt_id: interrupt.id,
+      tipo: 'SOLICITAR_AJUSTES',
+      payload: { ajustes: texto },
+    }).subscribe({
+      next: () => {
+        this.mensajes.update((l) => [...l, {
+          tipo: 'lt', texto: `Ajuste solicitado: ${texto}`, timestamp: new Date(),
+        }]);
+        this.interrupt.set(null);
+        this.modoAjuste.set(false);
+        this.ajusteTexto.set('');
+        this.respondiendo.set(false);
+      },
+      error: (e) => {
+        this.toast.error('Error al solicitar ajustes', e?.error?.detail ?? e?.message);
+        this.respondiendo.set(false);
+      },
+    });
+  }
+
+  volver(): void { this.router.navigate(['/']); }
+
+  // ── Helpers de template ────────────────────────────────────────────────────
+
+  chipClase(subagente: string): string { return chipClasePor(subagente); }
+  isString(val: unknown): boolean      { return typeof val === 'string'; }
+
+  nfrIcon(tipo: string): string {
+    return tipo === 'LATENCIA' ? '⚡' : tipo === 'DISPONIBILIDAD' ? '◉' : tipo === 'THROUGHPUT' ? '⬆' : tipo === 'SEGURIDAD' ? '🔒' : '◉';
+  }
+
+  nfrClase(tipo: string): string {
+    return tipo === 'LATENCIA' ? 'ci-card-indigo' : tipo === 'DISPONIBILIDAD' ? 'ci-card-green' : tipo === 'THROUGHPUT' ? 'ci-card-blue' : tipo === 'SEGURIDAD' ? 'ci-card-red' : 'ci-card-slate';
+  }
+
+  capaIcon(capa: string): string {
+    const m: Record<string, string> = {
+      FRONTEND: '🖼', BACKEND: '⚙', BFF: '🔰', MCP: '🔌',
+      INFRA: '🏗', BASE_DE_DATOS: '💾', DATOS: '💾', INTEGRACIONES: '🔗', TRANSVERSAL: '🔀',
+    };
+    return m[capa] ?? '◉';
+  }
+
+  deudaCount(): number {
+    const d = this.giFinalTabs().deuda;
+    if (!d) return 0;
+    return (d['tbds']?.length ?? 0) + (d['atajos']?.length ?? 0) + (d['refactorizaciones']?.length ?? 0);
+  }
+}

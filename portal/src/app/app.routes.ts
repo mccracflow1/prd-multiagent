@@ -23,5 +23,10 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/elicitando/elicitando.component').then((m) => m.ElicitandoComponent),
   },
+  {
+    path: 'definiendo/:id',
+    loadComponent: () =>
+      import('./features/definiendo/definiendo.component').then((m) => m.DefiniendoComponent),
+  },
   { path: '**', redirectTo: '' },
 ];

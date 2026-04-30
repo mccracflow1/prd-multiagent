@@ -15,7 +15,7 @@ TRANSICIONES_VALIDAS: dict[EstadoFlujoFeature, list[EstadoFlujoFeature]] = {
     EstadoFlujoFeature.BORRADOR: [EstadoFlujoFeature.DIAGNOSTICANDO],
     EstadoFlujoFeature.DIAGNOSTICANDO: [EstadoFlujoFeature.ELICITANDO],         # señal interna
     EstadoFlujoFeature.ELICITANDO: [EstadoFlujoFeature.ELICITACION_COMPLETADA],
-    EstadoFlujoFeature.ELICITACION_COMPLETADA: [EstadoFlujoFeature.GI_BORRADOR],
+    EstadoFlujoFeature.ELICITACION_COMPLETADA: [EstadoFlujoFeature.GI_BORRADOR, EstadoFlujoFeature.DEFINIENDO_REQ_TECNICOS],
     EstadoFlujoFeature.GI_BORRADOR: [EstadoFlujoFeature.DEFINIENDO_REQ_TECNICOS],
     EstadoFlujoFeature.DEFINIENDO_REQ_TECNICOS: [EstadoFlujoFeature.GI_FINAL_PENDIENTE],  # señal interna
     EstadoFlujoFeature.GI_FINAL_PENDIENTE: [EstadoFlujoFeature.REQ_TECNICOS_APROBADOS],

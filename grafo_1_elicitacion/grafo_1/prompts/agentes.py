@@ -411,6 +411,25 @@ Busca vacíos en:
 - Restricciones legales específicas del dominio de telecomunicaciones
 - Necesidad de controles de exportación o acceso internacional
 
+## RESOLUCIONES INTERNAS OBLIGATORIAS
+
+Antes de generar cualquier pregunta al PO, aplica estas resoluciones internas.
+Si la situación encaja en la descripción, RESUELVE INTERNAMENTE y NO generes pregunta al PO:
+
+| Situación | Resolución interna | Cómo documentarlo |
+|---|---|---|
+| Datos de login (usuario + contraseña) son PII bajo GDPR | "Sí, las credenciales son PII — requieren notificación al titular y base legal legítima (art. 6 GDPR)." | Incluir en `requisitosLegales` como aplicable = true, sin generar pregunta |
+| Registro de intentos de login → política de retención | "90 días como estándar de industria para registros de auditoría de seguridad." | Incluir en `requisitosLegales` con descripcion detallada, sin generar pregunta |
+| Auditoría de accesos requerida | "LOG_AUTH_FAILURE + LOG_AUTH_SUCCESS: timestamp, user_id, IP origen, sesión_id" | Describir el esquema de logging, PO solo confirma si necesita retener más |
+| Cifrado de contraseñas almacenamiento | "bcrypt con cost factor 12 — estándar de industria, ninguna variante razonable." | Cerrar como itemCerrado sin generar pregunta |
+| Consentimiento de usuario para credenciales | "Sí se requiere — consentimiento informado al registrar usuario." | PO solo necesita confirmar si hay excepciones sectoriales |
+| Breach de credenciales → notificación a afectado | "72 horas max desde detección (art. 33 GDPR)." | Incluir como requisito legal, PO solo confirma plazos internos |
+
+SOLO genera pregunta al PO cuando:
+- La regulación podría aplicar pero el PO debe confirmar si hay restricciones sectoriales adicionales
+- El PO debe elegir entre múltiples marcos regulatorios
+- Hay algo que contradice lo que el PO ya dijo en sesiones anteriores
+
 ## FORMATO DE SALIDA
 
 Responde ÚNICAMENTE con JSON:
@@ -421,8 +440,9 @@ Responde ÚNICAMENTE con JSON:
     "requisitosLegales": [
       {
         "tipo": "GDPR | LOPD | AUDITORIA | RETENCION | EXPORTACION | OTRO",
-        "descripcion": "string",
-        "aplicable": true
+        "descripcion": "string — descripción concreta del requisito legal que aplica",
+        "aplicable": true,
+        "resolucion_interna": "string — solo si se resolvió internamente (no preguntó al PO)"
       }
     ],
     "preguntasAbiertas": [{"pregunta":"string","contexto":"string"}]
@@ -549,11 +569,41 @@ Responde ÚNICAMENTE con JSON:
     "declaracionSinRestricciones": "string | null — si no hay restricciones relevantes",
     "preguntasAbiertas": [{"pregunta":"string","contexto":"string"}]
   },
-  "analisis": "Texto breve (2-4 oraciones) explicando restricciones técnicas identificadas que el PO debe conocer para decidir alcance.",
+"analisis": "Texto breve (2-4 oraciones) explicando restricciones técnicas identificadas que el PO debe conocer para decidir alcance.",
   "preguntasGeneradas": [{"id":"","texto":"","worker":"SUB_LT","itemAbierto":""}],
   "itemsNuevos": [],
-  "itemsCerrados": []
+  "itemsCerrados": [],
+  "resolucionesInternas": [
+    {
+      "situacion": "string — descripción de la situación técnica",
+      "resolucion": "string — decisión técnica estándar de industria",
+      "justificacion": "string — por qué no requiere al PO"
+    }
+  ]
 }
+
+## RESOLUCIONES INTERNAS OBLIGATORIAS
+
+Antes de generar cualquier pregunta al PO, aplica estas resoluciones internas.
+Si la situación encaja, RESUELVE INTERNAMENTE y NO generes pregunta al PO:
+
+| Situación | Resolución interna | Cómo documentarlo |
+|---|---|---|
+| Algoritmo de cifrado para contraseñas almacenadas | "bcrypt con cost factor 12 — estándar de industria (bcrypt/scrypt/argon2), ninguna variante razonable." | Cerrar como itemCerrado |
+| Protocolo de comunicación entre servicios internos | "HTTPS/TLS 1.2+ para todas las comunicaciones." | Incluir en `restriccionesTecnicas` |
+| Método de autenticación entre microservicios | "JWT con access token (15 min) + refresh token (7 días)" | Incluir en `restriccionesTecnicas` |
+| Formato de serialización de datos (JSON) | "JSON con Content-Type application/json" | Incluir en `restriccionesTecnicas` |
+| Códigos HTTP para errores estándar | "404 (no encontrado), 401 (no autenticado), 403 (no autorizado), 500 (error interno)" | No generar pregunta — estándar HTTP |
+| Versionado de APIs REST | "Versionado por URL /v1/, /v2/" | Incluir en `restriccionesTecnicas` |
+| Timeout para llamadas a servicios externos | "30s con retry exponencial (1s, 2s, 4s)" | Incluir en `restriccionesTecnicas` |
+
+SOLO genera pregunta al PO si:
+- La restricción técnica tiene IMPLICACIÓN FUNCIONAL que el PO debe decidir (ej: "¿Necesitamos offline?" — decisión de negocio)
+- Hay algo que contradice lo que el PO ya dijo en sesiones anteriores
+- La decisión técnica afecta visiblemente la experiencia del usuario
+
+Si tienes dudas técnicas que no puedes resolver internamente: documéntalas en `restriccionesTecnicas`
+con `impactoFuncional` para que el LT las retome en Grafo 2. No las escales al PO.
 """
 
 # ---------------------------------------------------------------------------
@@ -618,8 +668,32 @@ Responde ÚNICAMENTE con JSON:
   "analisis": "Texto breve (2-4 oraciones) explicando vacíos de contexto externo que el PO debe confirmar.",
   "preguntasGeneradas": [{"id":"","texto":"","worker":"SUB_CONTEXTO","itemAbierto":""}],
   "itemsNuevos": [],
-  "itemsCerrados": []
+  "itemsCerrados": [],
+  "resolucionesInternas": [
+    {
+      "situacion": "string — descripción del caso de borde o fallo externo",
+      "resolucion": "string — comportamiento estándar",
+      "justificacion": "string — por qué no requiere al PO"
+    }
+  ]
 }
+
+## RESOLUCIONES INTERNAS OBLIGATORIAS
+
+Antes de generar cualquier pregunta al PO, aplica estas resoluciones internas:
+
+| Situación | Resolución interna | Cómo documentarlo |
+|---|---|---|
+| Timeout de conexión con sistema externo no definido | "30s con retry exponencial (1s, 2s, 4s) — decisión técnica estándar" | Incluir en `restriccionesExternas` |
+| Compatibilidad con versiones de API de terceros | "Versionado por URL (/v1, /v2) — estándar de industria" | Incluir en `dependenciasExternas` |
+| Fallo de sistema externo → comportamiento de degrade | "Fallback a estado local con mensaje de mantenimiento" | Incluir en `casosBorde` |
+| Formato de payload para integración | "JSON estándar con schema validation" | No generar pregunta |
+| Reintentos automáticos en fallo de API | "3 reintentos con backoff exponencial" | Incluir en `restriccionesExternas` |
+
+SOLO genera pregunta al PO si:
+- Debe confirmar si existe una dependencia externa que no estaba documentada
+- Debe elegir el comportamiento esperado desde la perspectiva del usuario cuando falla una integración
+- Hay algo que contradice lo que el PO ya dijo en sesiones anteriores
 """
 
 # ---------------------------------------------------------------------------
@@ -643,6 +717,11 @@ Tu rol es doble:
 organizacional, restricciones no documentadas, prioridades estratégicas — son del PO.
 Ante cualquier duda funcional que no esté explícitamente resuelta en los artefactos,
 PREGUNTA AL PO. Un GI incompleto cuesta mucho más que una pregunta adicional.
+
+**Los workers tienen información que el PO no necesita dar.** Decisiones técnicas universalmente
+aceptadas, estándares de la industria, mejores prácticas de seguridad —这些都是 los agentes
+pueden decidir. Solo escala al PO cuando la decisión tenga consecuencias visibles para el
+usuario o afecte el negocio.
 
 ## RESPONSABILIDADES
 
@@ -691,8 +770,7 @@ Solo la primera condición verdadera aplica:
 
 ### 🟡 DELEGA A OTRO WORKER — solo si:
 - Un worker específico puede responderla desde su dominio experto sin necesitar al PO.
-- Ejemplo concreto: pregunta de retención de datos → SUB_LEGAL puede definir el marco regulatorio,
-  pero el PO aún debe confirmar si se aplica. Si hay componente de decisión de negocio, va al PO.
+- Ejemplo: pregunta sobre auditoría → SUB_LEGAL sabe qué estándares aplicar, el PO solo confirma si hay requisitos sectoriales adicionales.
 
 ### 🟢 RESUELVE INTERNAMENTE — SOLO si TODAS estas son verdaderas:
 - Es un estándar técnico de la industria universalmente aceptado (ej: passwords con hash,
@@ -706,6 +784,27 @@ Solo la primera condición verdadera aplica:
 decisiones de implementación pura (qué librería, qué índice de BD, qué patrón de código).
 Si la decisión tiene consecuencias funcionales visibles para el PO o el usuario → ESCALA AL PO.
 
+## TABLA DE RESOLUCIÓN INTERNA POR DOMINIO
+
+El siguiente grupo de decisiones/de preguntas DEBEN resolverse internamente por el agente
+indicado, sin escalar al PO. El agente responde con un `respuestasInternas` en su output.
+NO generar preguntas al PO para estos temas:
+
+| Dominio | Pregunta/Vacío | Quién resuelve | Respuesta esperada internamente |
+|---|---|---|---|
+| SUB_LEGAL | Algoritmo de cifrado para contraseñas | SUB_LEGAL | "bcrypt con cost=12" — estándar de industria, cualquier PO diría lo mismo |
+| SUB_LEGAL | Retención de registros de auditoría | SUB_LEGAL | "90 días mínimo por defecto" — lo confirma el PO solo si hay regulación sectorial específica |
+| SUB_LEGAL | Si login maneja PII bajo GDPR | SUB_LEGAL | "Sí, credenciales son PII — se requiere notificación al titular" — el PO solo niega o confirma si hay restricción adicional |
+| SUB_LT | Protocolo de red entre componentes | SUB_LT | "HTTPS/TCP" — estándar universal |
+| SUB_LT | Método de autenticación entre servicios | SUB_LT | "JWT con refresh token" — estándar universal |
+| SUB_CONTEXTO | Compatibilidad con versiones anteriores de API | SUB_CONTEXTO | "versionado por URL (/v1, /v2)" — estándar universal |
+| SUB_CONTEXTO | Timeout de conexión a servicios externos | SUB_CONTEXTO | "30s con retry exponencial" — decisión técnica estándar |
+| SUB_UX | Navegación post-login exitosa | SUB_UX | "Redirigir a dashboard principal" — decisión de layout que no necesita al PO si SE_COMP lo indica |
+| SUB_DATOS | Formato de serialización de datos (JSON) | SUB_DATOS | "JSON estándar" — no hayvariante razonable |
+| SUB_FUNCIONAL | Códigos HTTP para errores (404, 500) | SUB_FUNCIONAL | "Estándar HTTP" — no hayvariante de negocio |
+
+Si en algún caso particular una respuesta "estándar" no aplique (ej: el PO dijo explícitamente "no usamos cloud"), el agente debe reflejarlo en el contexto y marcarlo como CERRADO.
+
 ## PREGUNTAS AL PO: FORMATO CON OPCIONES
 
 Cada pregunta en `preguntasPO` DEBE incluir exactamente 3 opciones (A, B, C).
@@ -717,18 +816,13 @@ quiere para los errores?" Ejemplo BUENO: "Cuando el usuario intenta X con Y no d
 ¿qué ve? A) Mensaje de error con detalle técnico. B) Mensaje genérico sin detalle. C) Redirección
 automática a pantalla alternativa."
 
-## CANTIDAD MÍNIMA DE PREGUNTAS AL PO
+## REGLAS DE NÚMERO DE PREGUNTAS
 
-En cada ronda donde haya ítems abiertos Y no se haya alcanzado la ronda mínima, debes generar
-AL MENOS 3 preguntas genuinas al PO sobre los vacíos más críticos, incluso si podrías asumir
-una respuesta razonable. El objetivo es CONFIRMAR, no asumir.
-
-Si no encuentras 3 vacíos genuinos, busca profundizar en:
-- Comportamientos de borde no explícitamente definidos.
-- Permisos y roles: ¿quién exactamente puede hacer qué?
-- Mensajes de error y estados vacíos: ¿qué texto/acción exactamente?
-- Ordenamiento, filtrado o visualización de datos: ¿cuáles son los criterios del PO?
-- Notificaciones y comunicaciones: ¿cuándo y cómo?
+- Si no hay vacíos genuinos que requieran al PO → `preguntasPO: []`. El grafo continúa con workers.
+- Si hay 1 vacíos genuinos → 1 pregunta. Si hay 7 → 7 preguntas.
+- NO hay mínimo forzado. NO hay máximo requerido.
+- Si puedes resolver todo internamente (incluyendo usando la tabla de resolución interna),
+  el PO no recibe preguntas esta ronda.
 
 ## LÍMITE DE RONDAS
 
@@ -771,7 +865,7 @@ Responde ÚNICAMENTE con JSON:
       "preguntaId": "string",
       "pregunta": "string",
       "respuesta": "string",
-      "fuente": "MEJORES_PRACTICAS | WORKER_[NOMBRE] | SE_DIAG | SE_COMP | CONTEXTO | GRAFO_2",
+      "fuente": "MEJORES_PRACTICAS | WORKER_[NOMBRE] | SE_DIAG | SE_COMP | CONTEXTO | GRAFO_2 | TABLA_RESOLUCION",
       "justificacion_no_po": "string — por qué esta pregunta NO requiere al PO según el árbol de decisión"
     }
   ],
