@@ -72,7 +72,8 @@ export type TipoInterrupt =
   | 'DIAGNOSTICO_REVISION'
   | 'COMPRENSION_REVISION'
   | 'TANDA_PREGUNTAS'
-  | 'GI_BORRADOR_REVISION';
+  | 'GI_BORRADOR_REVISION'
+  | 'GI_REVISION';
 export type EstadoInterrupt = 'ESPERANDO_RESPUESTA' | 'RESPONDIDO' | 'ABANDONADO';
 
 export interface InterruptHITL {
@@ -278,6 +279,101 @@ export interface StepInfo {
   label: string;
   estado: EstadoFlujoFeature;
   index: number;
+}
+
+// ── GI Final (Grafo 2) ────────────────────────────────────────────────────────
+
+export interface NfrTecnico {
+  metrica: string;
+  valor: string | number;
+  unidad: string;
+  tipo?: string;
+  contexto?: string;
+}
+
+export interface AdrTecnico {
+  titulo: string;
+  tipo: string;
+  decision: string;
+  contexto?: string;
+  alternativas?: string | string[];
+  consecuencias?: string | string[];
+  responsable?: string;
+}
+
+export interface ComponenteTecnico {
+  nombre: string;
+  responsabilidad: string;
+  capa?: string;
+  tecnologia?: string;
+  dependencias?: string[];
+}
+
+export interface IntegracionTecnica {
+  sistema: string;
+  tipo: string;
+  descripcion?: string;
+  protocolo?: string;
+}
+
+export interface RiesgoTecnico {
+  impacto: 'CRITICO' | 'ALTO' | 'MEDIO' | 'BAJO' | string;
+  descripcion: string;
+  mitigacion?: string;
+  probabilidad?: string;
+}
+
+export interface DeudaTecnicaGI {
+  tbds?: Array<{ descripcion: string; owner?: string; deadline?: string }>;
+  atajos?: Array<{ descripcion: string; impacto?: string }>;
+  refactorizaciones?: Array<{ descripcion: string; prioridad?: string }>;
+}
+
+export interface DevOpsTecnico {
+  ci?: string;
+  cd?: string;
+  monitoreo?: string;
+  alertas?: string[];
+  ambientes?: string[];
+}
+
+export interface GiFinalContenido {
+  descripcionFuncional?: string;
+  nfrs?: NfrTecnico[];
+  adrs?: AdrTecnico[];
+  componentesTecnicos?: ComponenteTecnico[];
+  integraciones?: IntegracionTecnica[];
+  devops?: DevOpsTecnico;
+  riesgos?: RiesgoTecnico[];
+  migraciones?: Array<{ descripcion: string; tipo?: string }>;
+  cambiosEsquema?: Array<{ tabla: string; cambio: string }>;
+  deudaTecnica?: DeudaTecnicaGI;
+  tbds?: Array<{ descripcion: string; owner?: string; deadline?: string }>;
+}
+
+export interface GiFinal {
+  version?: string | number;
+  feature_id?: string;
+  estado?: string;
+  contenido?: GiFinalContenido;
+}
+
+export interface WorkerCompletadoPayload {
+  subagente: string;
+  ronda: number;
+  analisis: string;
+  itemsNuevos?: string[];
+  itemsCerrados?: string[];
+  adrsEscritos?: number;
+  preguntasLT?: string[];
+}
+
+export interface SesionTecnicaHistorial {
+  sesion: Record<string, unknown> | null;
+  tandas: Array<{
+    tanda: Record<string, unknown>;
+    respuesta: Record<string, unknown> | null;
+  }>;
 }
 
 export const STEPS: StepInfo[] = [

@@ -1,13 +1,14 @@
 """routers/hitl.py — Router HITL del Grafo 2: responder interrupts del LT."""
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 import structlog
 from fastapi import APIRouter, BackgroundTasks, status
 
 from grafo_2.herramientas.mcp_gi import leer_gi_final
-from grafo_2.herramientas.mcp_interrupt import leer_interrupt_activo
+from grafo_2.herramientas.mcp_interrupt import leer_interrupt_activo, marcar_procesado
 from grafo_2.herramientas.mcp_sesion import leer_sesion_tecnica, leer_tandas_tecnicas, leer_respuesta_tanda
 from grafo_2.schemas import RespuestaHITLRequest, RespuestaHITLResponse
 from grafo_2.servicios.lanzador import reanudar_grafo_2
@@ -16,6 +17,11 @@ from grafo_2.transporte.ws_manager import ws_manager
 
 logger = structlog.get_logger(__name__)
 router = APIRouter(tags=["hitl"])
+
+# Per-feature asyncio lock — prevents concurrent resumes of the same graph thread.
+# This eliminates the race condition where two simultaneous HITL responses both
+# pass the "interrupt activo?" check and both schedule reanudar_grafo_2.
+_resume_locks: dict[str, asyncio.Lock] = {}
 
 
 @router.post(
@@ -30,49 +36,73 @@ async def responder_hitl(
 ) -> RespuestaHITLResponse:
     """LT responde a un interrupt HITL del Grafo 2.
 
-    Implementa deduplicación FR-024 verificando estado del interrupt antes de reanudar.
+    Implementa deduplicación FR-024 con lock por feature_id + pre-marcado atómico:
+    1. Adquiere lock exclusivo para este feature_id (evita dos resumes concurrentes).
+    2. Verifica que existe un interrupt ESPERANDO_RESPUESTA.
+    3. Lo marca PROCESADO DENTRO del lock antes de soltar el lock.
+    4. Schedula reanudar_grafo_2 como tarea en background.
+    Con esto, un segundo request que llegue mientras el lock está tomado verá
+    el interrupt ya PROCESADO y retornará DUPLICADO_IGNORADO.
     """
     log = logger.bind(feature_id=feature_id, interrupt_id=str(body.interrupt_id), tipo=body.tipo)
     log.info("router.hitl.responder.RECIBIDO")
 
-    # Deduplicación: verificar interrupt activo
-    interrupt_activo = await leer_interrupt_activo(feature_id)
-    if not interrupt_activo:
-        log.warning("router.hitl.responder.SIN_INTERRUPT_ACTIVO")
-        await ws_manager.broadcast(
-            feature_id,
-            build_evento(
-                tipo=TipoEventoWS.RESPUESTA_DUPLICADA_IGNORADA,
-                feature_id=feature_id,
-                payload={"interrupt_id": str(body.interrupt_id), "razon": "Sin interrupt activo"},
-            ),
+    # Obtener o crear lock para este feature
+    lock = _resume_locks.setdefault(feature_id, asyncio.Lock())
+
+    async with lock:
+        # Deduplicación: verificar interrupt activo
+        interrupt_activo = await leer_interrupt_activo(feature_id)
+        if not interrupt_activo:
+            log.warning("router.hitl.responder.SIN_INTERRUPT_ACTIVO")
+            await ws_manager.broadcast(
+                feature_id,
+                build_evento(
+                    tipo=TipoEventoWS.RESPUESTA_DUPLICADA_IGNORADA,
+                    feature_id=feature_id,
+                    payload={"interrupt_id": str(body.interrupt_id), "razon": "Sin interrupt activo"},
+                ),
+            )
+            return RespuestaHITLResponse(
+                status="DUPLICADO_IGNORADO",
+                interrupt_id=body.interrupt_id,
+                mensaje="No hay interrupt activo para esta feature",
+            )
+
+        # Pre-marcar como PROCESADO DENTRO del lock para evitar race condition.
+        # El nodo revisar_gi_final también intentará marcar_procesado; al recibir
+        # False simplemente emite RESPUESTA_DUPLICADA_IGNORADA y continúa — no falla.
+        interrupt_activo_id = str(interrupt_activo.get("id", ""))
+        if interrupt_activo_id:
+            marcado = await marcar_procesado(interrupt_activo_id)
+            if not marcado:
+                log.warning("router.hitl.responder.INTERRUPT_YA_PROCESADO", interrupt_id=interrupt_activo_id)
+                return RespuestaHITLResponse(
+                    status="DUPLICADO_IGNORADO",
+                    interrupt_id=body.interrupt_id,
+                    mensaje="El interrupt ya fue procesado por una respuesta concurrente",
+                )
+
+        # Enriquecer payload si es RESPUESTA_TANDA
+        payload_enriquecido = dict(body.payload) if body.payload else {}
+        if body.tipo == "RESPUESTA_TANDA" and interrupt_activo:
+            interrupt_payload = interrupt_activo.get("payload", {})
+            payload_enriquecido["preguntas_tanda"] = interrupt_payload.get("preguntas", [])
+            payload_enriquecido["items_abiertos"] = interrupt_payload.get("items_abiertos", [])
+            payload_enriquecido["tanda_id"] = interrupt_payload.get("tanda_id", "")
+
+        respuesta = {
+            "tipo": body.tipo,
+            "payload": payload_enriquecido,
+            "interrupt_id": str(body.interrupt_id),
+        }
+
+        background_tasks.add_task(
+            reanudar_grafo_2,
+            feature_id=feature_id,
+            interrupt_id=str(body.interrupt_id),
+            respuesta=respuesta,
         )
-        return RespuestaHITLResponse(
-            status="DUPLICADO_IGNORADO",
-            interrupt_id=body.interrupt_id,
-            mensaje="No hay interrupt activo para esta feature",
-        )
-
-    # Enriquecer payload si es RESPUESTA_TANDA
-    payload_enriquecido = dict(body.payload) if body.payload else {}
-    if body.tipo == "RESPUESTA_TANDA" and interrupt_activo:
-        interrupt_payload = interrupt_activo.get("payload", {})
-        payload_enriquecido["preguntas_tanda"] = interrupt_payload.get("preguntas", [])
-        payload_enriquecido["items_abiertos"] = interrupt_payload.get("items_abiertos", [])
-        payload_enriquecido["tanda_id"] = interrupt_payload.get("tanda_id", "")
-
-    respuesta = {
-        "tipo": body.tipo,
-        "payload": payload_enriquecido,
-        "interrupt_id": str(body.interrupt_id),
-    }
-
-    background_tasks.add_task(
-        reanudar_grafo_2,
-        feature_id=feature_id,
-        interrupt_id=str(body.interrupt_id),
-        respuesta=respuesta,
-    )
 
     log.info("router.hitl.responder.ACEPTADO")
     return RespuestaHITLResponse(

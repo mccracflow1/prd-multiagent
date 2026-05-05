@@ -401,3 +401,13 @@
 .dsr-label { font-size: 12px; color: var(--tx-2nd); line-height: 1.4; }
 /* Checklist inline dentro del area de input (revisión GI Final activa) */
 .dsr-checklist-inline { margin-bottom: 10px; padding: 10px; border-radius: 8px; background: var(--bg-sub); border: 1px solid var(--bdr-sub); }
+
+/* ── Historial banner ─────────────────────────────────────────────────────── */
+.historial-banner { display: flex; align-items: center; gap: 10px; padding: 8px 20px; background: rgba(161,140,64,0.12); border-bottom: 1px solid rgba(234,179,8,0.3); color: #ca8a04; font-size: 13px; font-weight: 500; flex-shrink: 0; }
+.historial-banner-ico { font-size: 16px; flex-shrink: 0; }
+
+/* ── Worker filter chips ──────────────────────────────────────────────────── */
+.worker-filtros { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 20px; background: var(--bg-surface); border-bottom: 1px solid var(--bdr-sub); flex-shrink: 0; }
+.wf-chip { border: 1px solid var(--bdr); border-radius: 16px; padding: 3px 10px; font-size: 11px; font-weight: 600; color: var(--tx-2nd); background: transparent; cursor: pointer; transition: background 0.15s, color 0.15s, border-color 0.15s; }
+.wf-chip:hover { background: var(--bg-card); color: var(--tx-body); }
+.wf-chip-active { background: #3730a3; border-color: #6366f1; color: #e0e7ff; }

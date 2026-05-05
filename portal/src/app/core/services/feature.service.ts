@@ -10,6 +10,15 @@ export interface EstadoUpdate {
   gi_artefacto_id?: string;
 }
 
+export interface DSRChecklist {
+  gi_final_con_nfrs_numericos: boolean;
+  adrs_con_tradeoffs: boolean;
+  componentes_con_responsabilidades: boolean;
+  sin_tbds_sin_responsable: boolean;
+  sesion_elicitacion_cerrada: boolean;
+  sub_critico_grafo2_aprobo: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class FeatureService {
   private readonly base = `${environment.apiUrl}/features`;
@@ -130,5 +139,12 @@ export class FeatureService {
 
   iniciarGeneracionHU(id: string): Observable<Feature> {
     return this.http.post<Feature>(`${this.base}/${id}/iniciar-generacion-hu`, {});
+  }
+
+  aprobarGi(id: string, dsr: DSRChecklist): Observable<Feature> {
+    return this.http.patch<Feature>(`${this.base}/${id}/aprobar-gi`, {
+      estado_flujo_feature: 'REQ_TECNICOS_APROBADOS',
+      dsr_checklist: dsr,
+    });
   }
 }

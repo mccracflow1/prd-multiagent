@@ -228,12 +228,15 @@ async def sub_critico(estado: Grafo2Estado) -> dict[str, Any]:
 
     except Exception as exc:
         log.error("sub_critico.ERROR", error=str(exc), exc_info=True)
+        # IMPORTANTE: resetear aportes_ronda para evitar que routing_sub_critico
+        # use datos de la ronda anterior y encamine erróneamente a persistir_tanda.
         return {
             "items_abiertos": [],
             "items_cerrados": [],
             "completitud_alcanzada": False,
             "workers_con_items_abiertos": [],
             "rondas_sin_progreso": rondas_sin_progreso + 1,
+            "aportes_ronda": [],  # reset explícito para evitar rutas fantasma
             "items_confirmados_lt": items_confirmados_lt,
         }
 

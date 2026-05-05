@@ -81,13 +81,24 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         graph = compile_graph(saver)
         set_graph(graph)
 
+        logger.info(
+            "grafo_2_definicion_tecnica.checkpointer.conectado",
+            db=settings.database_url.split("@")[-1],  # host/db sin credenciales
+            pool_min=2,
+            pool_max=settings.db_pool_size,
+        )
         logger.info("grafo_2_definicion_tecnica.listo")
         yield
         logger.info("grafo_2_definicion_tecnica.deteniendo")
         await pool.close()
+        logger.info("grafo_2_definicion_tecnica.pool.cerrado")
 
     except Exception as exc:
-        logger.warning("grafo_2_definicion_tecnica.checkpointer.fallo", error=str(exc))
+        logger.warning(
+            "grafo_2_definicion_tecnica.checkpointer.fallo",
+            error=str(exc),
+            grafo_activo=False,
+        )
         logger.info("grafo_2_definicion_tecnica.listo_sin_checkpointer")
         yield
         logger.info("grafo_2_definicion_tecnica.deteniendo")

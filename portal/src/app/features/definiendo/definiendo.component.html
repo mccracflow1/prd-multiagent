@@ -35,6 +35,15 @@
   @if (cargando()) {
     <div class="loading-full">Cargando...</div>
   } @else {
+
+    <!-- ── BANNER HISTORIAL ──────────────────────────────────────────────── -->
+    @if (modoHistorial()) {
+      <div class="historial-banner">
+        <span class="historial-banner-ico">📋</span>
+        <span>Modo historial — vista de solo lectura. Las acciones de respuesta están deshabilitadas.</span>
+      </div>
+    }
+
     <div class="main">
 
       <!-- ── PANEL IZQUIERDO ──────────────────────────────────────────────── -->
@@ -55,6 +64,16 @@
           }
         </div>
 
+        <!-- Filtros de worker -->
+        @if (mensajes().length > 0) {
+          <div class="worker-filtros">
+            @for (chip of workerFiltros; track chip.key) {
+              <button class="wf-chip" [class.wf-chip-active]="filtroWorker() === chip.key"
+                (click)="filtroWorker.set(chip.key)">{{ chip.label }}</button>
+            }
+          </div>
+        }
+
         <!-- Chat -->
         <div class="chat" #chatEl>
           @if (mensajes().length === 0 && !estaEnGIBorrador) {
@@ -63,7 +82,7 @@
               <p class="chat-empty-sub">Los aportes de los workers tecnicos apareceran aqui automaticamente.</p>
             </div>
           }
-          @for (msg of mensajes(); track msg.timestamp.getTime()) {
+          @for (msg of mensajesFiltrados(); track msg.timestamp.getTime()) {
             @if (msg.tipo === 'worker') {
               <div class="msg-worker">
                 <span class="chip {{ chipClase(msg.subagente ?? '') }}">{{ msg.subagente }}</span>
@@ -175,7 +194,7 @@
           <div class="action-zone action-zone-lt">
             <span class="az-label">GI Borrador listo — Iniciar Definicion Tecnica</span>
             <p class="az-sub">El GI Borrador ha sido consolidado por el Grafo 1. Como LT, puede iniciar la Definicion Tecnica para generar el GI Final con ADRs, NFRs y Componentes Tecnicos.</p>
-            <button class="btn-iniciar-lt" [disabled]="iniciando()" (click)="iniciarDefinicionTecnica()">
+            <button class="btn-iniciar-lt" [disabled]="iniciando() || modoHistorial()" (click)="iniciarDefinicionTecnica()">
               {{ iniciando() ? 'Iniciando...' : 'Iniciar Definicion Tecnica →' }}
             </button>
           </div>
@@ -218,13 +237,13 @@
                     [value]="ajusteTexto()" (input)="ajusteTexto.set($any($event.target).value)" rows="3"></textarea>
                 </div>
                 <div class="input-row">
-                  <button class="btn-enviar" [disabled]="respondiendo() || !ajusteTexto().trim()" (click)="solicitarAjustesGI()">Solicitar ajustes →</button>
+                  <button class="btn-enviar" [disabled]="respondiendo() || !ajusteTexto().trim() || modoHistorial()" (click)="solicitarAjustesGI()">Solicitar ajustes →</button>
                   <button class="btn-gray-sm" (click)="modoAjuste.set(false)">Cancelar</button>
                 </div>
               } @else {
                 <div class="input-row">
-                  <button class="btn-confirmar-cierre" [disabled]="respondiendo() || !dsrAllGreen" [title]="dsrAllGreen ? '' : 'Complete el DSR Checklist antes de aprobar'" (click)="confirmarGIFinal()">✓ Aprobar GI Final</button>
-                  <button class="btn-gray-sm btn-ajuste" [disabled]="respondiendo()" (click)="modoAjuste.set(true)">Solicitar ajustes</button>
+                  <button class="btn-confirmar-cierre" [disabled]="respondiendo() || !dsrAllGreen || modoHistorial()" [title]="dsrAllGreen ? '' : 'Complete el DSR Checklist antes de aprobar'" (click)="confirmarGIFinal()">✓ Aprobar GI Final</button>
+                  <button class="btn-gray-sm btn-ajuste" [disabled]="respondiendo() || modoHistorial()" (click)="modoAjuste.set(true)">Solicitar ajustes</button>
                 </div>
               }
             </div>
@@ -234,7 +253,7 @@
                 <input class="input-box" type="text" placeholder="Responder preguntas tecnicas..."
                   [value]="respuestaTexto()" (input)="respuestaTexto.set($any($event.target).value)"
                   (keydown.enter)="enviarRespuestaTanda()" />
-                <button class="btn-enviar" [disabled]="respondiendo() || !respuestaTexto().trim()" (click)="enviarRespuestaTanda()">Enviar →</button>
+                <button class="btn-enviar" [disabled]="respondiendo() || !respuestaTexto().trim() || modoHistorial()" (click)="enviarRespuestaTanda()">Enviar →</button>
               </div>
             </div>
           }

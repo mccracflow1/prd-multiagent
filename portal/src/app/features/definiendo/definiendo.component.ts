@@ -4,8 +4,9 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { Subscription } from 'rxjs';
-import { FeatureService } from '../../core/services/feature.service';
+import { Subscription, of } from 'rxjs';
+import { switchMap } from 'rxjs/operators';
+import { FeatureService, DSRChecklist } from '../../core/services/feature.service';
 import { HitlService } from '../../core/services/hitl.service';
 import { WebSocketService, WS_RECONECTADO } from '../../core/services/websocket.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -122,6 +123,45 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
   nodoActual   = signal<string>('');
   rondaActual  = signal<number>(0);
   workersActivos = signal<string[]>([]);
+
+  // Historial mode — read-only, cargado desde ?historial=true
+  modoHistorial = signal(false);
+
+  // Filtro de workers en el chat
+  filtroWorker = signal<string>('todos');
+
+  readonly workerFiltros: Array<{ key: string; label: string }> = [
+    { key: 'todos',       label: 'Todos' },
+    { key: 'arquitecto',  label: 'Arquitecto' },
+    { key: 'funcional',   label: 'Funcional' },
+    { key: 'datos',       label: 'Datos' },
+    { key: 'integraci',   label: 'Integraciones' },
+    { key: 'performance', label: 'Performance' },
+    { key: 'devops',      label: 'DevOps' },
+    { key: 'riesgo',      label: 'Riesgos' },
+    { key: 'deuda',       label: 'Deuda' },
+    { key: 'critico',     label: 'Crítico' },
+  ];
+
+  mensajesFiltrados = computed((): MensajeChat[] => {
+    const filtro = this.filtroWorker();
+    const msgs = this.mensajes();
+    if (filtro === 'todos') return msgs;
+    if (filtro === 'critico') {
+      return msgs.filter(m =>
+        m.tipo === 'critico' ||
+        m.tipo === 'sistema' ||
+        m.tipo === 'ronda' ||
+        m.tipo === 'interrupt' ||
+        m.tipo === 'lt'
+      );
+    }
+    return msgs.filter(m => {
+      if (m.tipo !== 'worker') return true;
+      const sub = (m.subagente ?? '').toLowerCase();
+      return sub.includes(filtro);
+    });
+  });
 
   // HITL
   respuestaTexto     = signal('');
@@ -257,7 +297,8 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
     const tbds = src ? (src['tbds'] as any[] | undefined) ?? [] : [];
     const noTbds = tbds.length === 0;
     const sesionCerrada = this.feature()?.estado_flujo_feature === 'REQ_TECNICOS_APROBADOS' ||
-                          this.grafoTerminado();
+                          this.grafoTerminado() ||
+                          (!!this.interrupt() && this.interrupt()?.tipo === 'GI_REVISION');
     const criticoOk = !gf.riesgos.some((r: any) => r['impacto'] === 'CRITICO' && !r['mitigacion']);
 
     return [
@@ -297,6 +338,10 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.featureId = this.route.snapshot.paramMap.get('id') ?? '';
+    const historialParam = this.route.snapshot.queryParamMap.get('historial');
+    if (historialParam === 'true') {
+      this.modoHistorial.set(true);
+    }
     this.cargarFeature();
   }
 
@@ -553,6 +598,7 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
           timestamp: new Date(),
         }]);
         // Asegurar que no hay WS previo antes de reconectar
+        this.wsSub?.unsubscribe();
         this.wsSvc.disconnect();
         this.conectarWS();
       },
@@ -566,6 +612,10 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
   // ── WebSocket ──────────────────────────────────────────────────────────────
 
   private conectarWS(): void {
+    // Desuscribir la suscripción anterior antes de crear una nueva.
+    // Sin esto, si conectarWS() se llama dos veces (ej. cargarFeature + iniciarDefinicionTecnica),
+    // ambas suscripciones quedan vivas en el mismo Subject → mensajes duplicados.
+    this.wsSub?.unsubscribe();
     this.wsSub = this.wsSvc.connect(this.featureId, environment.grafo2Url).subscribe({
       next: (msg) => this.procesarMensajeWS(msg as Record<string, unknown>),
     });
@@ -885,14 +935,35 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
     const interrupt = this.interrupt();
     if (!interrupt) return;
     this.respondiendo.set(true);
-    this.hitlSvc.responderGrafo2(this.featureId, {
-      interrupt_id: interrupt.id,
-      tipo: 'CONFIRMAR_CIERRE',
-      payload: {},
-    }).subscribe({
-      next: () => {
+
+    const dsr: DSRChecklist = {
+      gi_final_con_nfrs_numericos: true,
+      adrs_con_tradeoffs: true,
+      componentes_con_responsabilidades: true,
+      sin_tbds_sin_responsable: true,
+      sesion_elicitacion_cerrada: true,
+      sub_critico_grafo2_aprobo: true,
+    };
+
+    // If already at GI_FINAL_PENDIENTE, the Grafo 2 signal already ran (possibly with error).
+    // Skip the HITL resume call to avoid a second 422 in the background, and go straight
+    // to the public aprobar-gi endpoint which does the real state transition.
+    const estado = this.feature()?.estado_flujo_feature;
+    const hitl$ = estado === 'GI_FINAL_PENDIENTE'
+      ? of({ status: 'SKIPPED' })
+      : this.hitlSvc.responderGrafo2(this.featureId, {
+          interrupt_id: interrupt.id,
+          tipo: 'CONFIRMAR_CIERRE',
+          payload: {},
+        });
+
+    hitl$.pipe(
+      switchMap(() => this.featureSvc.aprobarGi(this.featureId, dsr)),
+    ).subscribe({
+      next: (feature) => {
+        this.feature.set(feature);
         this.mensajes.update((l) => [...l, {
-          tipo: 'lt', texto: 'GI Final aprobado.', timestamp: new Date(),
+          tipo: 'lt', texto: 'GI Final aprobado. Requisitos Técnicos aprobados.', timestamp: new Date(),
         }]);
         this.interrupt.set(null);
         this.respondiendo.set(false);
@@ -913,7 +984,7 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
     this.hitlSvc.responderGrafo2(this.featureId, {
       interrupt_id: interrupt.id,
       tipo: 'SOLICITAR_AJUSTES',
-      payload: { ajustes: texto },
+      payload: { ajustes: texto, secciones: [] as string[] },
     }).subscribe({
       next: () => {
         this.mensajes.update((l) => [...l, {

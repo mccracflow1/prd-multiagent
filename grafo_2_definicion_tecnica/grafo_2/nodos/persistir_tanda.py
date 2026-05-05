@@ -9,7 +9,7 @@ from __future__ import annotations
 import structlog
 
 from grafo_2.estado import Grafo2Estado
-from grafo_2.herramientas.mcp_interrupt import crear_interrupt
+from grafo_2.herramientas.mcp_interrupt import crear_interrupt, leer_interrupt_activo
 from grafo_2.herramientas.mcp_sesion import actualizar_aportes_tanda, escribir_tanda_tecnica
 from grafo_2.transporte.evento_ws import TipoEventoWS, build_evento, payload_grafo_error
 from grafo_2.transporte.ws_manager import ws_manager
@@ -56,6 +56,18 @@ async def persistir_tanda(estado: Grafo2Estado) -> dict:  # type: ignore[type-ar
         ]
 
     try:
+        # 0. Guardia: si ya existe un interrupt TANDA_PREGUNTAS activo, no crear otro.
+        #    Esto protege contra dobles ejecuciones concurrentes del grafo.
+        existing = await leer_interrupt_activo(feature_id)
+        if existing and existing.get("tipo") == "TANDA_PREGUNTAS":
+            existing_id = str(existing.get("id", ""))
+            log.warning(
+                "persistir_tanda.INTERRUPT_YA_EXISTENTE",
+                interrupt_id=existing_id,
+                ronda=ronda,
+            )
+            return {"tanda_id": existing.get("payload", {}).get("tanda_id", ""), "interrupt_id_tanda": existing_id}
+
         # 1. Persistir tanda de preguntas en MCP
         tanda_id = await escribir_tanda_tecnica(
             feature_id=feature_id,
