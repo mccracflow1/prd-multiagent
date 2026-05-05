@@ -9,7 +9,7 @@ import structlog
 
 from grafo_1.estado import Grafo1Estado
 from grafo_1.herramientas.mcp_interrupt import crear_interrupt
-from grafo_1.herramientas.mcp_sesion import escribir_tanda_preguntas
+from grafo_1.herramientas.mcp_sesion import actualizar_aportes_tanda, escribir_tanda_preguntas
 from grafo_1.transporte.evento_ws import TipoEventoWS, build_evento, payload_grafo_error
 from grafo_1.transporte.ws_manager import ws_manager
 
@@ -62,6 +62,23 @@ async def persistir_tanda(estado: Grafo1Estado) -> dict:  # type: ignore[type-ar
             ronda=ronda,
             preguntas=preguntas,
         )
+
+        # 1b. Persistir aportes de workers para rehidratación del historial
+        worker_aportes = [
+            a for a in aportes_ronda
+            if isinstance(a, dict) and "sub_critico_preguntas" not in a
+        ]
+        sub_critico_aporte = next(
+            (a for a in aportes_ronda if isinstance(a, dict) and "sub_critico_preguntas" in a),
+            None,
+        )
+        aportes_para_persistir: dict = {"workers": worker_aportes}
+        if sub_critico_aporte:
+            aportes_para_persistir["sub_critico"] = {
+                "preguntasGeneradas": sub_critico_aporte.get("sub_critico_preguntas", []),
+                "respuestasInternas": sub_critico_aporte.get("respuestas_internas", []),
+            }
+        await actualizar_aportes_tanda(tanda_id=tanda_id, aportes_workers=aportes_para_persistir)
 
         # 2. Crear InterruptHITL tipo TANDA_PREGUNTAS
         interrupt_payload = {

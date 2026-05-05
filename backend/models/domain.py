@@ -25,6 +25,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -228,6 +229,7 @@ class Feature(Base):
         nullable=False,
     )
     gi_artefacto_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    repo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     creado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     actualizado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
@@ -279,6 +281,8 @@ class SesionElicitacion(Base):
     iniciada_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     cerrada_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
+    resumen_cierre: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+
     feature: Mapped["Feature"] = relationship("Feature", back_populates="sesiones_elicitacion")
     tandas: Mapped[list["TandaPreguntas"]] = relationship("TandaPreguntas", back_populates="sesion", cascade="all, delete-orphan")
 
@@ -290,6 +294,7 @@ class TandaPreguntas(Base):
     sesion_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("sesiones_elicitacion.id", ondelete="CASCADE"), nullable=False)
     numero_ronda: Mapped[int] = mapped_column(Integer, nullable=False)
     preguntas_por_worker: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    aportes_workers: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     estado: Mapped[EstadoTanda] = mapped_column(Enum(EstadoTanda, name="estado_tanda"), default=EstadoTanda.PENDIENTE, nullable=False)
     creada_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -338,6 +343,9 @@ class Tecnologia(Base):
 
 class ADR(Base):
     __tablename__ = "adrs"
+    __table_args__ = (
+        UniqueConstraint("feature_id", "titulo", name="uq_adr_feature_titulo"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     # feature_id y proyecto_id son nullable según el alcance

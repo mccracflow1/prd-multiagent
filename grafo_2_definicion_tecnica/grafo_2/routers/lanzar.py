@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import structlog
-from fastapi import APIRouter, BackgroundTasks, HTTPException, status
+from fastapi import APIRouter, HTTPException, status
 
 from grafo_2.schemas import LanzarGrafo2Request, LanzarGrafo2Response
 from grafo_2.servicios.lanzador import lanzar_grafo_2
@@ -19,7 +19,6 @@ router = APIRouter(tags=["lanzar"])
 async def lanzar_grafo(
     feature_id: str,
     body: LanzarGrafo2Request,
-    background_tasks: BackgroundTasks,
 ) -> LanzarGrafo2Response:
     """Lanza el Grafo 2 para una feature en estado GI_BORRADOR.
 
@@ -30,11 +29,7 @@ async def lanzar_grafo(
     log.info("router.lanzar.RECIBIDO")
 
     try:
-        background_tasks.add_task(
-            lanzar_grafo_2,
-            feature_id=feature_id,
-            proyecto_id=body.proyecto_id or "",
-        )
+        lanzar_grafo_2(feature_id=feature_id, proyecto_id=body.proyecto_id or "", repo_url=body.repo_url)
         log.info("router.lanzar.ACEPTADO")
         return LanzarGrafo2Response(
             status="LANZADO",

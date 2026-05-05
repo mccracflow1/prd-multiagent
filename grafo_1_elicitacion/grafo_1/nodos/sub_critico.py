@@ -17,6 +17,7 @@ from langchain_openai import AzureChatOpenAI
 
 from grafo_1.config import get_settings
 from grafo_1.estado import Grafo1Estado
+from grafo_1.herramientas.mcp_sesion import actualizar_aportes_tanda
 from grafo_1.observabilidad.metricas import subcritico_items_abiertos
 from grafo_1.prompts.agentes import SUB_CRITICO_SYSTEM
 from grafo_1.transporte.evento_ws import TipoEventoWS, build_evento
@@ -52,7 +53,6 @@ async def sub_critico(estado: Grafo1Estado) -> dict[str, Any]:
     log.info("sub_critico.INICIO")
 
     settings = get_settings()
-    limite_alcanzado = ronda >= settings.max_rondas_total
 
     await ws_manager.broadcast(
         feature_id,
@@ -65,10 +65,7 @@ async def sub_critico(estado: Grafo1Estado) -> dict[str, Any]:
 
     user_content = (
         f"Feature ID: {feature_id}\n"
-        f"Ronda: {ronda} de {settings.max_rondas_total} (máximo permitido)\n"
-        f"Ronda mínima antes de cierre: {settings.min_rondas_antes_cierre} "
-        f"({'⚠️ AÚN NO PUEDES DECLARAR completitudTotal: true — ronda mínima no alcanzada' if ronda < settings.min_rondas_antes_cierre else '✅ Ronda mínima alcanzada — puedes declarar completitudTotal: true si el contexto lo justifica'})\n"
-        f"{'⚠️ LÍMITE DE RONDAS ALCANZADO — declarar completitudTotal: true con ítems restantes como ESCALADO.' if limite_alcanzado else ''}\n"
+        f"Ronda actual: {ronda}\n"
         f"Rondas sin progreso: {rondas_sin_progreso} (máximo: {settings.max_rondas_sin_progreso})\n\n"
         f"Workers activos: {workers_activos}\n\n"
         f"Plan de activación:\n{json.dumps(plan_activacion, ensure_ascii=False, indent=2)}\n\n"
@@ -165,6 +162,24 @@ async def sub_critico(estado: Grafo1Estado) -> dict[str, Any]:
             ),
         )
 
+        # Persistir evaluación del Sub Crítico en la tanda actual (para rehidratación)
+        tanda_id = estado.get("tanda_id", "")
+        if tanda_id:
+            await actualizar_aportes_tanda(
+                tanda_id=tanda_id,
+                aportes_workers={
+                    "sub_critico": {
+                        "analisis": analisis,
+                        "itemsAbiertos": items_abiertos,
+                        "itemsCerrados": items_cerrados,
+                        "completitudTotal": completitud,
+                        "preguntasGeneradas": preguntas_po,
+                        "respuestasInternas": respuestas_internas,
+                        "preguntasParaWorkers": preguntas_para_workers,
+                    }
+                },
+            )
+
         return {
             "items_abiertos": items_abiertos,
             "items_cerrados": items_cerrados,
@@ -210,26 +225,13 @@ def _parse_resultado(raw: str, log: structlog.stdlib.BoundLogger) -> dict[str, A
 def routing_sub_critico(estado: Grafo1Estado) -> str:
     """Arista condicional tras el Sub Crítico.
 
-    - completitud_alcanzada Y ronda >= min_rondas_antes_cierre → consolidar_gi
-    - ronda >= max_rondas_total → consolidar_gi (forzado — se consolida con lo disponible)
+    - completitud_alcanzada → consolidar_gi
     - items_abiertos + preguntasPO > 0 → persistir_tanda (interrupt al PO)
     - items_abiertos + preguntasPO == 0 → ejecutar_workers_paralelo
       (el Sub Crítico respondió internamente; continuar sin pausa)
-
-    NOTA: completitud_alcanzada sola NO es suficiente para consolidar.
-    El loop debe haber ejecutado al menos min_rondas_antes_cierre rondas completas
-    para garantizar que el PO tuvo oportunidad de responder múltiples preguntas.
     """
-    from grafo_1.config import get_settings
-    settings = get_settings()
-    ronda = estado.get("ronda_actual", 1)
-
-    # Límite de rondas — forzar consolidación aunque queden ítems abiertos
-    if ronda >= settings.max_rondas_total:
-        return "consolidar_gi"
-
-    # completitud_alcanzada solo cierra el loop si se alcanzó la ronda mínima
-    if estado.get("completitud_alcanzada") and ronda >= settings.min_rondas_antes_cierre:
+    # El Sub Crítico declaró completitud — consolidar
+    if estado.get("completitud_alcanzada"):
         return "consolidar_gi"
 
     # Leer preguntasPO del aporte del Sub Crítico

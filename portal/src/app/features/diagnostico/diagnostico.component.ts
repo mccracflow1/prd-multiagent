@@ -8,6 +8,8 @@ import { HitlService } from '../../core/services/hitl.service';
 import { WebSocketService, WS_RECONECTADO } from '../../core/services/websocket.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ThemeService } from '../../core/services/theme.service';
+import { ProyectoService } from '../../core/services/proyecto.service';
+import { UsuarioService } from '../../core/services/usuario.service';
 import { environment } from '../../../environments/environment';
 import {
   Feature,
@@ -15,6 +17,8 @@ import {
   ArtefactoMemoria,
   STEPS,
   StepInfo,
+  Proyecto,
+  Usuario,
 } from '../../core/models/domain';
 
 // ── Interfaces de chat ────────────────────────────────────────────────────────
@@ -131,6 +135,10 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
   // Modo historial — true cuando se navega desde el stepper de un estado posterior
   modoHistorial = signal(false);
 
+  // Resolución de nombres para el panel "Idea Original"
+  proyectoNombre = signal<string>('');
+  ltNombre       = signal<string>('Sin asignar');
+
   private featureId = '';
   private wsSub?: Subscription;
   private queryParamSub?: Subscription;
@@ -141,7 +149,9 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
     private featureSvc: FeatureService,
     private hitlSvc: HitlService,
     private wsSvc: WebSocketService,
-    private toast: ToastService
+    private toast: ToastService,
+    private proyectoSvc: ProyectoService,
+    private usuarioSvc: UsuarioService,
   ) {
     // Auto-scroll al fondo cada vez que llegan mensajes nuevos
     effect(() => {
@@ -183,6 +193,7 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
     this.featureSvc.obtener(this.featureId).subscribe({
       next: (f) => {
         this.feature.set(f);
+        this.resolverNombresIdea(f);
         const estado = f.estado_flujo_feature;
         const estadoIndex = STEPS.find(s => s.estado === estado)?.index ?? -1;
 
@@ -218,9 +229,29 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Resuelve nombres de proyecto y LT para el panel "Idea Original" */
+  private resolverNombresIdea(f: Feature): void {
+    // Proyecto: fetch directo por ID
+    this.proyectoSvc.obtener(f.proyecto_id).subscribe({
+      next: (p) => this.proyectoNombre.set(p.nombre),
+      error: () => this.proyectoNombre.set(f.proyecto_id),
+    });
+    // LT responsable: buscar en lista de usuarios
+    if (f.lt_responsable_id) {
+      this.usuarioSvc.listar().subscribe({
+        next: (usuarios) => {
+          const u = usuarios.find((x) => x.id === f.lt_responsable_id);
+          this.ltNombre.set(u?.nombre ?? f.lt_responsable_id ?? 'Sin asignar');
+        },
+        error: () => this.ltNombre.set(f.lt_responsable_id ?? 'Sin asignar'),
+      });
+    } else {
+      this.ltNombre.set('Sin asignar');
+    }
+  }
+
   /** Redirige al componente correcto según el estado actual de la feature */
-  private redirigirPorEstado(estado: string): void {
-    const estadosElicitando = ['ELICITANDO', 'ELICITACION_COMPLETADA', 'GI_BORRADOR'];
+  private redirigirPorEstado(estado: string): void {    const estadosElicitando = ['ELICITANDO', 'ELICITACION_COMPLETADA', 'GI_BORRADOR'];
     if (estadosElicitando.includes(estado)) {
       this.toast.info('Estado actualizado', 'La feature avanzó a la etapa de elicitación.');
       this.router.navigate(['/elicitando', this.featureId]);

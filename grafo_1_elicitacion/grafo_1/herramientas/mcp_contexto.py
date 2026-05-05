@@ -126,3 +126,42 @@ async def upsert_contexto_sesion(feature_id: str, contenido: dict[str, Any]) -> 
             span.set_attribute("mcp.duration_ms", round((time.monotonic() - t_start) * 1000, 2))
             log.error("mcp_contexto.sesion.error", error=str(exc))
             raise
+
+
+@retry(
+    stop=stop_after_attempt(3),
+    wait=wait_exponential(multiplier=1, min=1, max=10),
+    reraise=True,
+)
+async def leer_contexto_sesion(feature_id: str) -> dict[str, Any]:
+    """Lee el contexto acumulado más reciente del Grafo 1 desde MCP.
+
+    Fuente de verdad durable — no depende del estado LangGraph en memoria.
+    MCP tool: contexto_leer(feature_id, grafo_id) → dict | None
+    """
+    log = logger.bind(feature_id=feature_id, mcp_tool="contexto_leer")
+
+    tracer = get_tracer()
+    with tracer.start_as_current_span("mcp.contexto_leer") as span:
+        span.set_attribute("mcp.tool", "contexto_leer")
+        t_start = time.monotonic()
+        try:
+            result = await mcp_client.call_tool(
+                tool_name="contexto_leer",
+                arguments={
+                    "feature_id": feature_id,
+                    "grafo_id": "GRAFO_1",
+                },
+            )
+            span.set_attribute("mcp.duration_ms", round((time.monotonic() - t_start) * 1000, 2))
+            if result and isinstance(result, dict):
+                contenido = result.get("contenido") or result
+                if isinstance(contenido, dict) and contenido:
+                    log.info("mcp_contexto.sesion.leido", n_keys=len(contenido))
+                    return contenido
+            log.warning("mcp_contexto.sesion.leer.vacio")
+            return {}
+        except Exception as exc:
+            span.set_attribute("mcp.duration_ms", round((time.monotonic() - t_start) * 1000, 2))
+            log.warning("mcp_contexto.sesion.leer.error", error=str(exc))
+            return {}

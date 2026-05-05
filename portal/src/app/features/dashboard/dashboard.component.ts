@@ -70,7 +70,10 @@ export class DashboardComponent implements OnInit {
 
   crearProyecto(): void {
     const nombre = this.nuevoProyectoNombre().trim();
-    if (!nombre) return;
+    if (!nombre) {
+      this.toast.error('Validación', 'El nombre del proyecto es requerido');
+      return;
+    }
     this.proyectoSvc
       .crear({
         nombre,

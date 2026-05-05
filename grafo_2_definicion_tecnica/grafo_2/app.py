@@ -78,8 +78,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         await pool.open()
 
         saver = AsyncPostgresSaver(pool)
-        # Registrar TipoRespuestaHITL para deserialización segura desde checkpoint
-        saver.serde = saver.serde.with_msgpack_allowlist([("grafo_2.schemas", "TipoRespuestaHITL")])
         graph = compile_graph(saver)
         set_graph(graph)
 

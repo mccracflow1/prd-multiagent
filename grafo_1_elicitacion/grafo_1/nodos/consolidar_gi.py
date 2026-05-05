@@ -19,9 +19,11 @@ from langchain_openai import AzureChatOpenAI
 
 from grafo_1.config import get_settings
 from grafo_1.estado import Grafo1Estado
+from grafo_1.herramientas.mcp_contexto import leer_contexto_sesion
 from grafo_1.herramientas.mcp_gi import upsert_gi_borrador
 from grafo_1.herramientas.mcp_interrupt import crear_interrupt
 from grafo_1.prompts.agentes import CONSOLIDAR_GI_SYSTEM
+from grafo_1.schemas import GiBorrador
 from grafo_1.servicios.cliente_interno import señalizar_gi_borrador
 from grafo_1.transporte.evento_ws import TipoEventoWS, build_evento, payload_grafo_error
 from grafo_1.transporte.ws_manager import ws_manager
@@ -41,6 +43,30 @@ def _build_llm() -> AzureChatOpenAI:
     )
 
 
+# Claves canónicas que el sintetizador del Grafo 1 debe producir.
+# Si al menos una tiene contenido, el contexto en estado es válido.
+_CLAVES_RELEVANTES_GI = (
+    "reglasNegocio",
+    "casosDeUso",
+    "criteriosAceptacionPreliminares",
+    "stakeholdersIREB",
+    "flujosUX",
+    "entidadesDatos",
+)
+
+
+def _contexto_en_estado_util(ctx: dict[str, Any]) -> bool:
+    """Retorna True si el contexto acumulado en estado contiene al menos
+    una clave canónica del GI Borrador con datos reales (lista no vacía o dict no vacío).
+    """
+    if not ctx:
+        return False
+    return any(
+        bool(ctx.get(k))
+        for k in _CLAVES_RELEVANTES_GI
+    )
+
+
 async def consolidar_gi(estado: Grafo1Estado) -> dict[str, Any]:
     """Nodo: consolida el GI Borrador y crea el interrupt de revisión del PO."""
     feature_id = estado["feature_id"]
@@ -52,6 +78,13 @@ async def consolidar_gi(estado: Grafo1Estado) -> dict[str, Any]:
 
     log = logger.bind(feature_id=feature_id, ronda=ronda, nodo="consolidar_gi")
     log.info("consolidar_gi.INICIO", tiene_ajustes=ajustes_po is not None)
+
+    # --- Fallback a MCP si el contexto en estado está vacío ---
+    if not _contexto_en_estado_util(contexto_acumulado):
+        log.warning("consolidar_gi.CONTEXTO_VACIO_EN_ESTADO — leyendo desde MCP")
+        contexto_acumulado = await leer_contexto_sesion(feature_id)
+        if not contexto_acumulado:
+            log.error("consolidar_gi.CONTEXTO_NO_ENCONTRADO_EN_MCP")
 
     await ws_manager.broadcast(
         feature_id,
@@ -154,36 +187,61 @@ async def consolidar_gi(estado: Grafo1Estado) -> dict[str, Any]:
 
 
 def _parse_gi(raw: str, feature_id: str, log: structlog.stdlib.BoundLogger) -> dict[str, Any]:
-    """Parsea el JSON del GI Borrador."""
+    """Parsea y valida el JSON del GI Borrador con el modelo Pydantic GiBorrador.
+
+    Si el LLM omite campos opcionales, Pydantic los rellena con los defaults del schema.
+    Esto garantiza que el GI siempre tiene TODOS los campos aunque el LLM sea perezoso.
+    """
     text = raw.strip()
     if text.startswith("```"):
         lines = text.split("\n")
+        # Elimina la primera línea (```json) y la última (```)
         text = "\n".join(lines[1:-1]) if len(lines) > 2 else text
 
     try:
-        gi = json.loads(text)
-        if "featureId" not in gi:
-            gi["featureId"] = feature_id
-        if "version" not in gi:
-            gi["version"] = "BORRADOR"
-        return gi
+        raw_dict = json.loads(text)
+        if "featureId" not in raw_dict:
+            raw_dict["featureId"] = feature_id
+        if "version" not in raw_dict:
+            raw_dict["version"] = "BORRADOR"
+
+        # Validar y rellenar defaults con Pydantic
+        gi_model = GiBorrador.model_validate(raw_dict)
+        gi_dict = gi_model.model_dump()
+
+        # Log de secciones vacías para diagnóstico
+        secciones_vacias = [
+            k for k, v in gi_dict.items()
+            if isinstance(v, list) and len(v) == 0
+            and k not in ("itemsAbiertos",)  # itemsAbiertos puede ser vacío si todo OK
+        ]
+        if secciones_vacias:
+            log.warning("consolidar_gi.SECCIONES_VACIAS", secciones=secciones_vacias)
+
+        return gi_dict
+
     except json.JSONDecodeError as exc:
         log.error("consolidar_gi.JSON_PARSE_ERROR", error=str(exc))
-        return {
-            "featureId": feature_id,
-            "version": "BORRADOR",
-            "descripcionFuncional": "Error al parsear el GI Borrador — requiere revisión manual.",
-            "reglasNegocio": [],
-            "casosDeUso": [],
-            "criteriosAceptacionPreliminares": [],
-            "stakeholdersIREB": [],
-            "calidadRequisitos": [],
-            "requirementsSmells": [],
-            "flujosUX": [],
-            "entidadesDatos": [],
-            "impacto": {},
-            "requisitosLegales": [],
-            "alcanceMVP": "",
-            "dependenciasExternas": [],
-            "itemsAbiertos": [f"GI Borrador no pudo ser parseado. Raw: {raw[:200]}"],
-        }
+        return GiBorrador(
+            featureId=feature_id,
+            version="BORRADOR",
+            descripcionFuncional="Error al parsear el GI Borrador — requiere revisión manual.",
+            itemsAbiertos=[f"GI Borrador no pudo ser parseado. Raw: {raw[:200]}"],
+        ).model_dump()
+    except Exception as exc:
+        log.error("consolidar_gi.VALIDATION_ERROR", error=str(exc))
+        # Intentar retornar lo que se pudo parsear, con campos faltantes como defaults
+        try:
+            partial = json.loads(text) if text else {}
+            partial.setdefault("featureId", feature_id)
+            partial.setdefault("version", "BORRADOR")
+            partial.setdefault("itemsAbiertos", [f"Validación parcial: {exc}"])
+            gi_model = GiBorrador.model_validate(partial, strict=False)
+            return gi_model.model_dump()
+        except Exception:
+            return GiBorrador(
+                featureId=feature_id,
+                version="BORRADOR",
+                descripcionFuncional="Error de validación en el GI Borrador.",
+                itemsAbiertos=[str(exc)],
+            ).model_dump()

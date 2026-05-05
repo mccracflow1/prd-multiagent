@@ -38,8 +38,6 @@ class Settings(BaseSettings):
 
     # --- Loop de elicitación ---
     max_rondas_sin_progreso: int = 3  # Escala items sin progreso
-    max_rondas_total: int = 8         # Hard limit — consolida GI con lo disponible al llegar aquí
-    min_rondas_antes_cierre: int = 5  # El Sub Crítico NO puede declarar completitud antes de esta ronda
 
     # --- Actor PO (María García — usuario fijo del sistema) ---
     po_actor_id: str = "d0e1f4db-3d1c-4d48-a15d-511095073b92"

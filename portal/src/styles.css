@@ -20,6 +20,7 @@
   --tx-2nd:     #94a3b8;   /* texto secundario */
   --tx-muted:   #64748b;   /* texto silenciado */
   --tx-faint:   #475569;   /* texto casi invisible */
+  --sidebar-title-clr: #94a3b8; /* sidebar title — contraste ≥4.5:1 sobre --bg-deep */
 
   /* Semantic card backgrounds (CI cards) */
   --ci-blue:       #0a1f3d;
@@ -124,6 +125,7 @@ body.light {
   --tx-2nd:     #4b637a;
   --tx-muted:   #7a95ad;
   --tx-faint:   #a8bccc;
+  --sidebar-title-clr: #4b637a; /* sidebar title light mode */
 
   /* Semantic CI backgrounds */
   --ci-blue:       #eef5ff;

@@ -37,6 +37,7 @@ class LanzarGrafo2Request(BaseModel):
 
     feature_id: str
     proyecto_id: str = ""
+    repo_url: str | None = None
 
 
 class LanzarGrafo2Response(BaseModel):

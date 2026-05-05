@@ -45,14 +45,14 @@ async def _lanzar_grafo_1(feature_id: str, proyecto_id: str = "") -> None:
         logger.error("internal._lanzar_grafo_1.ERROR feature_id=%s error=%s", feature_id, exc)
 
 
-async def _lanzar_grafo_2(feature_id: str, proyecto_id: str = "") -> None:
+async def _lanzar_grafo_2(feature_id: str, proyecto_id: str = "", repo_url: str | None = None) -> None:
     """Llama al endpoint POST /features/{id}/lanzar del Grafo 2.
 
     Se ejecuta como BackgroundTask — disparado cuando el LT inicia la definición técnica
     y el estado transiciona a DEFINIENDO_REQ_TECNICOS.
     """
     url = f"{settings.GRAFO2_URL}/features/{feature_id}/lanzar"
-    payload = {"feature_id": feature_id, "proyecto_id": proyecto_id}
+    payload = {"feature_id": feature_id, "proyecto_id": proyecto_id, "repo_url": repo_url}
     headers = {"X-Service-Token": settings.SERVICE_TOKEN}
 
     try:
@@ -103,12 +103,14 @@ async def senal_interna_estado(
             db,
             obj_in={"feature_id": feature_id, "numero_rondas": 0},
         )
-        background_tasks.add_task(_lanzar_grafo_1, str(feature_id))
+        proyecto_id_g1 = str(feature.proyecto_id) if feature.proyecto_id else ""
+        background_tasks.add_task(_lanzar_grafo_1, str(feature_id), proyecto_id_g1)
 
     # DEFINIENDO_REQ_TECNICOS: disparar Grafo 2
     if nuevo_estado == EstadoFlujoFeature.DEFINIENDO_REQ_TECNICOS:
         proyecto_id = str(feature.proyecto_id) if feature.proyecto_id else ""
-        background_tasks.add_task(_lanzar_grafo_2, str(feature_id), proyecto_id)
+        repo_url = feature.repo_url or None
+        background_tasks.add_task(_lanzar_grafo_2, str(feature_id), proyecto_id, repo_url)
 
     # GI_FINAL_PENDIENTE: no dispara grafo, espera HITL del LT
     return feature

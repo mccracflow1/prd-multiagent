@@ -289,13 +289,22 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
         let totalPregs = 0;
         let maxRonda = 0;
 
+        // Track tanda_ids ya representadas en el chat para dedup de interrupt activo
+        const tandaIdsHidratadas = new Set<string>();
+
         for (const { tanda, respuesta } of tandas) {
           const ronda = Number(tanda['numero_ronda'] ?? 0);
           if (ronda > maxRonda) maxRonda = ronda;
 
+          const tandaId = String(tanda['id'] ?? '');
+          if (tandaId) tandaIdsHidratadas.add(tandaId);
+
+          // aportes_workers contiene { workers: [...], sub_critico: {...} } si fue persistido
+          const aportesWorkers = (tanda['aportes_workers'] ?? null) as Record<string, unknown> | null;
+          const workerAportes = (aportesWorkers?.['workers'] ?? []) as Array<Record<string, unknown>>;
+          const subCriticoAporte = (aportesWorkers?.['sub_critico'] ?? null) as Record<string, unknown> | null;
+
           // ── Rehidratar aportes de workers ──────────────────────────────────
-          // Por cada subagente en preguntas_por_worker, crear un mensaje worker
-          // con sus preguntas — equivale al WORKER_APORTE que llega por WS.
           const pwMap = (tanda['preguntas_por_worker'] ?? {}) as Record<string, unknown[]>;
 
           // Mensaje de sistema indicando inicio de ronda
@@ -305,7 +314,7 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
             timestamp: new Date(String(tanda['creada_en'] ?? '')),
           });
 
-          // Una WorkerCard por subagente
+          // Una WorkerCard por subagente — usa aportes_workers si está disponible
           for (const [worker, pArr] of Object.entries(pwMap)) {
             const pregsWorker = (pArr as Array<Record<string, unknown>>).map((p) => ({
               id: String(p['id'] ?? ''),
@@ -315,16 +324,56 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
             }));
             totalPregs += pregsWorker.length;
 
-            const itemAbierto = pregsWorker[0]?.itemAbierto || `Ronda ${ronda}`;
+            // Buscar el aporte persistido de este worker para obtener su analisis real
+            const workerAporte = workerAportes.find(
+              (a) => String(a['subagente'] ?? '').toLowerCase() === worker.toLowerCase()
+            );
+            const analisis = workerAporte
+              ? String(workerAporte['analisis'] ?? (pregsWorker[0]?.itemAbierto || `Ronda ${ronda}`))
+              : (pregsWorker[0]?.itemAbierto || `Ronda ${ronda}`);
+
             const card: WorkerCard = {
               subagente: worker,
-              analisis: itemAbierto,
+              analisis,
               preguntasGeneradas: pregsWorker,
+              itemsNuevos: workerAporte ? toArr(workerAporte['itemsNuevos']) : [],
+              itemsCerrados: workerAporte ? toArr(workerAporte['itemsCerrados']) : [],
             };
             msgs.push({
               tipo: 'worker',
               subagente: worker,
               workerCard: card,
+              timestamp: new Date(String(tanda['creada_en'] ?? '')),
+            });
+          }
+
+          // ── Card del Sub Crítico (si fue persistido) ───────────────────────
+          if (subCriticoAporte) {
+            const preguntasSubCritico = (subCriticoAporte['preguntasGeneradas'] ?? []) as Array<Record<string, unknown>>;
+            const itemsAbiertos = toArr(subCriticoAporte['itemsAbiertos']);
+            const itemsCerrados = toArr(subCriticoAporte['itemsCerrados']);
+            const completitud = Boolean(subCriticoAporte['completitudTotal']);
+            const analisis = String(subCriticoAporte['analisis'] ?? '');
+
+            const criticoCard: WorkerCard = {
+              subagente: 'SUB_CRITICO',
+              analisis: analisis || (itemsAbiertos.length
+                ? `${itemsAbiertos.length} ítem(s) pendiente(s) de cubrir.`
+                : 'Evaluación completada.'),
+              preguntasGeneradas: preguntasSubCritico.map((p) => ({
+                id: String(p['id'] ?? ''),
+                texto: String(p['texto'] ?? ''),
+                worker: String(p['worker'] ?? 'SUB_CRITICO'),
+                itemAbierto: String(p['itemAbierto'] ?? ''),
+              })),
+              itemsAbiertos,
+              itemsCerrados,
+              completitudTotal: completitud,
+            };
+            msgs.push({
+              tipo: 'critico',
+              subagente: 'SUB_CRITICO',
+              workerCard: criticoCard,
               timestamp: new Date(String(tanda['creada_en'] ?? '')),
             });
           }
@@ -383,8 +432,9 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
         this.totalRondas.set(maxRonda);
         this.totalPreguntas.set(totalPregs);
 
-        // Cargar interrupt activo DESPUÉS de hidratar historial
-        this.cargarInterruptActivo();
+        // Cargar interrupt activo DESPUÉS de hidratar historial,
+        // pasando los tanda_ids ya representados para dedup
+        this.cargarInterruptActivo(tandaIdsHidratadas);
       },
       error: (e) => {
         if (e) this.toast.fromHttpError(e, 'Error al cargar historial');
@@ -393,11 +443,17 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
     });
   }
 
-  private cargarInterruptActivo(): void {
+  private cargarInterruptActivo(tandaIdsHidratadas?: Set<string>): void {
     this.hitlSvc.getInterruptActivoGrafo1(this.featureId).subscribe({
       next: (interrupt) => {
         if (interrupt?.estado === 'ESPERANDO_RESPUESTA') {
-          this.recibirInterrupt(interrupt);
+          // Dedup: si el interrupt pertenece a una tanda ya hidratada,
+          // solo registrar el interrupt (para que el PO pueda responder)
+          // sin añadir un nuevo mensaje de tanda al chat.
+          const payload = (interrupt.payload ?? {}) as Record<string, unknown>;
+          const tandaId = String(payload['tanda_id'] ?? '');
+          const yaHidratada = tandaIdsHidratadas?.has(tandaId) ?? false;
+          this.recibirInterrupt(interrupt, undefined, undefined, yaHidratada);
         }
       },
       error: () => {},
@@ -429,9 +485,12 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
       // ── Plan de activación (inicio del grafo 1) ───────────────────────────
       case 'PLAN_ACTIVACION_LISTO': {
         const workers = toArr(payload['workers_activos']);
+        const workersStr = workers.length
+          ? `${workers.length} workers activados: ${workers.join(', ')}.`
+          : 'Workers activándose...';
         this.mensajes.update((l) => [...l, {
           tipo: 'sistema',
-          texto: `Sesión iniciada. ${workers.length} workers activados: ${workers.join(', ')}.`,
+          texto: `Sesión iniciada. ${workersStr}`,
           timestamp: new Date(),
         }]);
         break;
@@ -648,7 +707,7 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
     });
   }
 
-  private recibirInterrupt(interrupt: InterruptHITL, numero?: number, _preguntasOverride?: string[]): void {
+  private recibirInterrupt(interrupt: InterruptHITL, numero?: number, _preguntasOverride?: string[], yaHidratada = false): void {
     if (this.interrupt()?.id === interrupt.id) return;
     this.interrupt.set(interrupt);
 
@@ -671,6 +730,10 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
       this.tabActivo.set('gi');
       return;
     }
+
+    // Si la tanda ya fue hidratada desde el historial, solo registrar el interrupt
+    // sin añadir duplicado al chat — el PO verá el input de respuesta al pie.
+    if (yaHidratada) return;
 
     const preguntas = toPreguntasObj(payload['preguntas'] ?? payload['items']);
     const numTanda = numero ?? Number(payload['numero_tanda'] ?? payload['ronda'] ?? 1);
@@ -778,6 +841,13 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
 
   private postConfirmarCierre(): void {
     this.respondiendo.set(false);
+
+    // Actualizar el estado local de inmediato para que el template
+    // oculte los bloques de confirmación y checklist sin esperar al refresh HTTP.
+    this.feature.update((f) => f ? { ...f, estado_flujo_feature: 'GI_BORRADOR' } : f);
+    // Limpiar el interrupt activo para que no reaparezca el botón de confirmación.
+    this.interrupt.set(null);
+
     this.mensajes.update((l) => [...l, {
       tipo: 'po',
       texto: 'Confirmo el cierre.',
@@ -788,7 +858,7 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
       texto: '✓ Sesión cerrada. El estado avanza a GI_BORRADOR.',
       timestamp: new Date(),
     }]);
-    // Refrescar feature
+    // Refrescar feature desde el servidor para sincronizar otros campos (gi_artefacto_id, etc.)
     this.featureSvc.obtener(this.featureId).subscribe((f) => this.feature.set(f));
   }
 

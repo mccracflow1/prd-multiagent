@@ -317,15 +317,15 @@ async def iniciar_definicion_tecnica(
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e))
 
     proyecto_id = str(feature.proyecto_id) if feature.proyecto_id else ""
-    background_tasks.add_task(_lanzar_grafo_2_desde_features, str(feature_id), proyecto_id)
+    background_tasks.add_task(_lanzar_grafo_2_desde_features, str(feature_id), proyecto_id, feature.repo_url or None)
 
     return feature
 
 
-async def _lanzar_grafo_2_desde_features(feature_id: str, proyecto_id: str = "") -> None:
+async def _lanzar_grafo_2_desde_features(feature_id: str, proyecto_id: str = "", repo_url: str | None = None) -> None:
     """Llama al endpoint POST /features/{id}/lanzar del Grafo 2 como BackgroundTask."""
     url = f"{settings.GRAFO2_URL}/features/{feature_id}/lanzar"
-    payload = {"feature_id": feature_id, "proyecto_id": proyecto_id}
+    payload = {"feature_id": feature_id, "proyecto_id": proyecto_id, "repo_url": repo_url}
     headers = {"X-Service-Token": settings.SERVICE_TOKEN}
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:

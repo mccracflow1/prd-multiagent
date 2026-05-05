@@ -7,7 +7,7 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { FeatureService } from '../../core/services/feature.service';
 import { HitlService } from '../../core/services/hitl.service';
-import { WebSocketService } from '../../core/services/websocket.service';
+import { WebSocketService, WS_RECONECTADO } from '../../core/services/websocket.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { environment } from '../../../environments/environment';
@@ -326,7 +326,7 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
         if (estado === 'DEFINIENDO_REQ_TECNICOS' || estado === 'GI_FINAL_PENDIENTE') {
           this.cargarGiFinal();
           this.conectarWS();
-          this.cargarInterruptActivo();
+          this.cargarHistorial();
         } else if (estado === 'REQ_TECNICOS_APROBADOS') {
           this.grafoTerminado.set(true);
           this.cargarGiFinal();
@@ -374,10 +374,166 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
     });
   }
 
-  private cargarInterruptActivo(): void {
+  private cargarHistorial(): void {
+    this.hitlSvc.getSesionHistorialGrafo2(this.featureId).subscribe({
+      next: ({ tandas }) => {
+        if (!tandas.length) {
+          this.cargarInterruptActivo();
+          return;
+        }
+
+        const msgs: MensajeChat[] = [];
+        let maxRonda = 0;
+
+        // Track tanda_ids ya representadas en el chat para dedup de interrupt activo
+        const tandaIdsHidratadas = new Set<string>();
+
+        for (const { tanda, respuesta } of tandas) {
+          const ronda = Number(tanda['numero_ronda'] ?? 0);
+          if (ronda > maxRonda) maxRonda = ronda;
+
+          const tandaId = String(tanda['id'] ?? '');
+          if (tandaId) tandaIdsHidratadas.add(tandaId);
+
+          // aportes_workers contiene { workers: [...], sub_critico: {...} } si fue persistido
+          const aportesWorkers = (tanda['aportes_workers'] ?? null) as Record<string, unknown> | null;
+          const workerAportes = (aportesWorkers?.['workers'] ?? []) as Array<Record<string, unknown>>;
+          const subCriticoAporte = (aportesWorkers?.['sub_critico'] ?? null) as Record<string, unknown> | null;
+
+          msgs.push({
+            tipo: 'ronda',
+            rondaNum: ronda,
+            texto: `Ronda ${ronda} — workers en ejecución paralela`,
+            timestamp: new Date(String(tanda['creada_en'] ?? '')),
+          });
+
+          // ── Rehidratar aportes de workers ──────────────────────────────────
+          const pwMap = (tanda['preguntas_por_worker'] ?? {}) as Record<string, unknown[]>;
+          for (const [worker, pArr] of Object.entries(pwMap)) {
+            const pregsWorker = (pArr as Array<Record<string, unknown>>).map((p) => ({
+              id: String(p['id'] ?? ''),
+              texto: String(p['texto'] ?? ''),
+              itemAbierto: String(p['itemAbierto'] ?? ''),
+            }));
+
+            // Buscar el aporte persistido de este worker para obtener su analisis real
+            const workerAporte = workerAportes.find(
+              (a) => String(a['subagente'] ?? '').toLowerCase() === worker.toLowerCase()
+            );
+            const analisis = workerAporte
+              ? String(workerAporte['analisis'] ?? (pregsWorker[0]?.itemAbierto || `Ronda ${ronda}`))
+              : (pregsWorker[0]?.itemAbierto || `Ronda ${ronda}`);
+
+            const card: WorkerCard = {
+              subagente: worker,
+              ronda,
+              analisis,
+              preguntasLT: pregsWorker.map((p) => p.texto).filter(Boolean),
+            };
+            msgs.push({
+              tipo: 'worker',
+              subagente: worker,
+              workerCard: card,
+              timestamp: new Date(String(tanda['creada_en'] ?? '')),
+            });
+          }
+
+          // ── Card del Sub Crítico (si fue persistido) ───────────────────────
+          if (subCriticoAporte) {
+            const preguntasSubCritico = (subCriticoAporte['preguntasGeneradas'] ?? []) as Array<Record<string, unknown>>;
+            const itemsAbiertos = toArr(subCriticoAporte['itemsAbiertos']);
+            const itemsCerrados = toArr(subCriticoAporte['itemsCerrados']);
+            const completitud = Boolean(subCriticoAporte['completitudTotal']);
+            const analisis = String(subCriticoAporte['analisis'] ?? '');
+
+            const criticoCard: CriticoCard = {
+              ronda,
+              analisis: analisis || (itemsAbiertos.length
+                ? `${itemsAbiertos.length} ítem(s) técnico(s) pendiente(s).`
+                : 'Evaluación técnica completada.'),
+              itemsAbiertos,
+              itemsCerrados,
+              completitudTotal: completitud,
+              preguntasLT: preguntasSubCritico.length,
+            };
+            msgs.push({
+              tipo: 'critico',
+              subagente: 'SUB_CRITICO',
+              criticoCard,
+              timestamp: new Date(String(tanda['creada_en'] ?? '')),
+            });
+          }
+
+          // ── Interrupt card para la tanda ───────────────────────────────────
+          const todasPregs = Object.entries(pwMap).flatMap(([, pArr]) =>
+            (pArr as Array<Record<string, unknown>>).map((p) => ({
+              id: String(p['id'] ?? ''),
+              texto: String(p['texto'] ?? ''),
+              itemAbierto: String(p['itemAbierto'] ?? ''),
+            }))
+          );
+          msgs.push({
+            tipo: 'interrupt',
+            subagente: `Orquestador — Tanda ${ronda}`,
+            interruptCard: {
+              tipo: 'TANDA_PREGUNTAS',
+              interruptId: String(tanda['interrupt_id'] ?? tanda['id'] ?? ''),
+              preguntasLT: todasPregs.length ? todasPregs : undefined,
+              ronda,
+            },
+            timestamp: new Date(String(tanda['creada_en'] ?? '')),
+          });
+
+          if (respuesta) {
+            const respuestasDict = (respuesta as Record<string, unknown>)['respuestas'];
+            let texto = '';
+            if (respuestasDict && typeof respuestasDict === 'object') {
+              texto = Object.values(respuestasDict as Record<string, unknown>)[0] as string ?? '';
+            }
+            if (!texto) {
+              texto = String(
+                (respuesta as Record<string, unknown>)['respuesta'] ??
+                (respuesta as Record<string, unknown>)['contenido'] ?? ''
+              );
+            }
+            if (texto) {
+              msgs.push({
+                tipo: 'lt',
+                texto,
+                timestamp: new Date(String(
+                  (respuesta as Record<string, unknown>)['respondida_en'] ??
+                  (respuesta as Record<string, unknown>)['creada_en'] ?? ''
+                )),
+              });
+            }
+          }
+        }
+
+        this.mensajes.set(msgs);
+        this.totalRondas.set(maxRonda);
+
+        // Cargar interrupt activo DESPUÉS de hidratar historial,
+        // pasando los tanda_ids ya representados para dedup
+        this.cargarInterruptActivo(tandaIdsHidratadas);
+      },
+      error: () => {
+        this.cargarInterruptActivo();
+      },
+    });
+  }
+
+  private cargarInterruptActivo(tandaIdsHidratadas?: Set<string>): void {
     this.hitlSvc.getInterruptActivoGrafo2(this.featureId).subscribe({
       next: (interrupt) => {
-        if (interrupt?.estado === 'ESPERANDO_RESPUESTA') this.recibirInterrupt(interrupt);
+        if (interrupt?.estado === 'ESPERANDO_RESPUESTA') {
+          // Dedup: si el interrupt pertenece a una tanda ya hidratada,
+          // solo registrar el interrupt (para que el LT pueda responder)
+          // sin añadir un nuevo mensaje de tanda al chat.
+          const payload = (interrupt.payload ?? {}) as Record<string, unknown>;
+          const tandaId = String(payload['tanda_id'] ?? '');
+          const yaHidratada = tandaIdsHidratadas?.has(tandaId) ?? false;
+          this.recibirInterrupt(interrupt, yaHidratada);
+        }
       },
       error: () => {},
     });
@@ -418,6 +574,12 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
   private procesarMensajeWS(msg: Record<string, unknown>): void {
     const tipoEvento = msg['tipo_evento'] as string;
     const payload = (msg['payload'] ?? {}) as Record<string, unknown>;
+
+    // Reconexión WS — recargar interrupt activo para no perder el interrupt emitido durante la caída
+    if (tipoEvento === WS_RECONECTADO) {
+      this.cargarInterruptActivo();
+      return;
+    }
 
     switch (tipoEvento) {
 
@@ -646,13 +808,17 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
     }
   }
 
-  private recibirInterrupt(interrupt: InterruptHITL): void {
+  private recibirInterrupt(interrupt: InterruptHITL, yaHidratada = false): void {
     if (this.interrupt()?.id === interrupt.id) return;
     this.interrupt.set(interrupt);
 
     const payload = interrupt.payload as Record<string, unknown>;
     const esTanda = (interrupt.tipo as string) === 'TANDA_PREGUNTAS';
     const esRevision = (interrupt.tipo as string) === 'GI_REVISION';
+
+    // Si la tanda ya fue rehidratada desde el historial, no duplicamos el mensaje en el chat.
+    // Aún así registramos el interrupt (arriba) para que el LT pueda responder.
+    if (yaHidratada && esTanda) return;
 
     const preguntasRaw = payload['preguntas'] ?? payload['preguntas_lt'] ?? [];
     const preguntas = toPreguntas(preguntasRaw);

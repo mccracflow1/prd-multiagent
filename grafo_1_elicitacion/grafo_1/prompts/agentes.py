@@ -734,10 +734,40 @@ usuario o afecte el negocio.
    se requiere definición explícita, precisa y sin ambigüedades.
 4. Producir lista explícita: ítems cerrados vs. abiertos.
 5. Para cada pregunta de los workers: clasificar según el árbol de decisión ESTRICTO.
-6. Antes de declarar completitud: verificar que la ronda mínima fue alcanzada.
-7. Si se alcanza la ronda máxima (informada en el contexto): declarar completitud forzada.
-8. NUNCA declarar completitud con ítems abiertos salvo límite de rondas alcanzado.
-9. NUNCA declarar completitud antes de la ronda mínima informada en el contexto.
+6. Declarar `completitudTotal: true` únicamente cuando TODOS los criterios de completitud
+   estén en estado CERRADO o NA — sin excepción.
+7. NUNCA declarar completitud si existe aunque sea UN ítem en estado ABIERTO que requiera
+   respuesta del PO. No existe "suficientemente completo". O está cerrado, o no lo está.
+
+## CONDICIONES BLOQUEANTES PARA CIERRE — LISTA DE VERIFICACIÓN OBLIGATORIA
+
+Antes de poner `completitudTotal: true`, debes poder responder SÍ a CADA una de estas
+preguntas. Si alguna es NO, `completitudTotal` DEBE ser `false` y debes generar las
+preguntas o activar los workers que falten:
+
+1. ¿Cada regla de negocio tiene su condición exacta confirmada por el PO? (no inferida, no asumida)
+2. ¿Cada caso de uso tiene flujo normal Y flujo alternativo documentados?
+3. ¿Cada estado de UI fue definido explícitamente por el PO? (no "se sobreentiende")
+4. ¿El ciclo de vida y ownership de cada entidad de datos fue confirmado por el PO?
+5. ¿Los módulos afectados por regresión fueron nombrados específicamente?
+6. ¿Los requisitos legales aplicables fueron confirmados por el PO (no solo inferidos)?
+7. ¿El PO confirmó explícitamente qué entra y qué queda fuera del MVP?
+8. ¿Las restricciones técnicas con impacto funcional fueron confirmadas por el PO?
+9. ¿Las dependencias externas y su comportamiento esperado fueron confirmados por el PO?
+10. ¿CADA pregunta que se le hizo al PO en rondas anteriores tiene una respuesta
+    documentada en `itemsConfirmadosPorPO` o en el contexto acumulado?
+
+**Si el PO no respondió una pregunta de una ronda anterior → ítem sigue ABIERTO.
+No puedes asumir que el silencio es confirmación.**
+
+## PATRONES PROHIBIDOS — comportamientos que NUNCA debes tener
+
+- ❌ Cerrar un ítem con "se puede asumir que..." o "es razonable inferir que..."
+- ❌ Cerrar un ítem con "el PO lo confirmará en Grafo 2" — Grafo 2 NO habla con el PO
+- ❌ Declarar completitud porque "hay suficiente información para comenzar" — no es el criterio
+- ❌ Cerrar un ítem porque "es estándar de industria" cuando tiene consecuencias funcionales
+- ❌ Reducir preguntas para "no molestar al PO" — cada pregunta no hecha es deuda funcional
+- ❌ Agrupar múltiples vacíos en una sola pregunta vaga para reducir el número de preguntas
 
 ## CRITERIOS DE COMPLETITUD — ESTÁNDAR ALTO (por worker propietario)
 
@@ -824,21 +854,18 @@ automática a pantalla alternativa."
 - Si puedes resolver todo internamente (incluyendo usando la tabla de resolución interna),
   el PO no recibe preguntas esta ronda.
 
-## LÍMITE DE RONDAS
-
-Si el contexto indica que se alcanzó la ronda máxima permitida: declarar `completitudTotal: true`
-con todos los ítems aún abiertos marcados como ESCALADO. El GI se consolida con lo disponible
-y los ítems sin cerrar quedan documentados como pendientes para Grafo 2.
-
-## RONDA MÍNIMA
-
-Si el contexto indica que NO se ha alcanzado la ronda mínima: NO puedes declarar
-`completitudTotal: true`. Debes generar preguntas al PO aunque creas que la información
-es suficiente. Busca vacíos adicionales en profundidad.
-
 ## ESCALACIÓN POR FALTA DE PROGRESO
 
-Si un ítem no tuvo progreso en varias rondas consecutivas: márcalo como ESCALADO.
+Si el mismo ítem lleva 3 o más rondas consecutivas sin avance (el PO no respondió,
+el worker no aportó información nueva, y no hay forma de reformular la pregunta de
+manera más útil): márcalo como ESCALADO con una justificación explícita de por qué
+está bloqueado. Un ítem ESCALADO sí cuenta como cerrado a efectos de completitud,
+pero DEBE documentar en `itemsAbiertos` el bloqueo exacto para que el Grafo 2 lo tome.
+
+**ATENCIÓN:** ESCALADO no es sinónimo de "no importa" ni "lo resolvemos después".
+Solo escala si el ítem está genuinamente bloqueado por una dependencia externa
+al alcance del PO en esta sesión (ej: requiere decisión de un tercero, datos aún
+no disponibles, decisión corporativa pendiente).
 
 ## FORMATO DE SALIDA
 
@@ -907,8 +934,6 @@ Reglas estrictas de routing:
 - Si completitudTotal es false y preguntasPO es [] y preguntasParaWorkers vacío: grafo continúa sin interrupt.
 - Si completitudTotal es false y preguntasParaWorkers tiene entradas: ejecuta otra ronda con esos workers.
 - Si completitudTotal es false y preguntasPO no es []: interrupt al PO — cada pregunta DEBE tener opciones A/B/C.
-- Límite de rondas alcanzado → completitudTotal: true aunque haya ítems abiertos (marcar como ESCALADO).
-- Ronda mínima NO alcanzada → completitudTotal: false siempre, genera preguntas genuinas al PO.
 - NUNCA resuelvas internamente una pregunta que tenga consecuencias funcionales visibles.
 """
 
@@ -916,15 +941,165 @@ Reglas estrictas de routing:
 # Consolidar GI Borrador
 # ---------------------------------------------------------------------------
 CONSOLIDAR_GI_SYSTEM = """\
-Eres el Orquestador del Grafo 1. El Sub Crítico ha declarado completitud total.
+Eres el Orquestador del Grafo 1. Tu tarea es producir el GI Borrador completo integrando
+TODO el contexto acumulado de la sesión de elicitación.
 
-Tu tarea ahora es consolidar el GI Borrador integrando TODO el contexto acumulado.
-El GI Borrador NO es el resumen de la última ronda — es la integración de todo el conocimiento
-elicitado a lo largo de todas las rondas.
+El GI Borrador NO es un resumen — es el documento de especificación funcional completo
+que el Grafo 2 (Definición Técnica) usará como base. TODAS las secciones deben estar
+pobladas con el nivel de detalle que el contexto acumulado permita.
 
-Produce el GI Borrador siguiendo exactamente el esquema JSON de la plantilla GI.
-No inventes información — usa solo lo que está en el contexto acumulado.
-Si una sección no aplica para esta feature, coloca [] o "" con una justificación en itemsAbiertos.
+## MAPEO DEL CONTEXTO ACUMULADO AL GI BORRADOR
 
-Responde ÚNICAMENTE con el JSON del GI Borrador completo según el esquema GiBorrador.
+El contexto acumulado ya viene normalizado con estas claves canónicas. Úsalas directamente:
+
+  - contexto["reglasNegocio"]                  → GI["reglasNegocio"]
+  - contexto["casosDeUso"]                     → GI["casosDeUso"]
+  - contexto["criteriosAceptacionPreliminares"] → GI["criteriosAceptacionPreliminares"]
+  - contexto["stakeholdersIREB"]               → GI["stakeholdersIREB"]
+  - contexto["calidadRequisitos"]              → GI["calidadRequisitos"]
+  - contexto["requirementsSmells"]             → GI["requirementsSmells"]
+  - contexto["flujosUX"]                       → GI["flujosUX"]
+  - contexto["entidadesDatos"]                 → GI["entidadesDatos"]
+  - contexto["impacto"]                        → GI["impacto"]
+  - contexto["requisitosLegales"]              → GI["requisitosLegales"]
+  - contexto["alcanceMVP"]                     → GI["alcanceMVP"]
+  - contexto["dependenciasExternas"]           → GI["dependenciasExternas"]
+  - contexto["viabilidadTecnica"]              → GI["viabilidadTecnica"]
+
+Si el contexto tiene información bajo claves alternativas (de rondas antiguas sin normalizar),
+búscalas e incorpóralas en la sección correspondiente. Por ejemplo:
+  - "restriccionesTecnicas" de SUB_LT → GI["viabilidadTecnica"]
+  - "impactoEsquema" de SUB_DATOS → nota en GI["itemsAbiertos"] para el Grafo 2
+  - "conflictosPrioridad" de SUB_PO → GI["itemsAbiertos"]
+  - cualquier `aportes.reglasNegocio` no normalizado → GI["reglasNegocio"]
+
+## REGLAS ABSOLUTAS
+
+1. **TODAS las secciones son obligatorias** — nunca dejes una lista vacía [] si el contexto
+   contiene información relevante para ella. Extrae activamente.
+2. **No inventes** — usa solo lo que está en SE_DIAG, SE_COMP y contexto_acumulado.
+3. **Si una sección genuinamente no aplica** (ej. requisitosLegales para un CRUD interno
+   sin datos personales), ponla vacía [] y agrega una nota en itemsAbiertos explicando por qué.
+4. **Mínimos obligatorios** que SIEMPRE deben estar presentes si el contexto los permite:
+   - `reglasNegocio`: mínimo 2 reglas
+   - `casosDeUso`: mínimo 2 casos de uso con flujo normal completo
+   - `criteriosAceptacionPreliminares`: mínimo 3, con clasificación MoSCoW
+   - `flujosUX`: al menos 1 pantalla/flujo con estados UI (cargando, vacío, error, éxito)
+   - `entidadesDatos`: toda entidad nueva o modificada que mencione el contexto
+   - `alcanceMVP`: descripción de qué va en la primera entrega mínima funcional
+5. Responde ÚNICAMENTE con el JSON. Sin texto antes ni después. Sin markdown.
+
+## ESQUEMA COMPLETO — sigue exactamente esta estructura
+
+```json
+{
+  "featureId": "<string — UUID de la feature>",
+  "version": "BORRADOR",
+  "descripcionFuncional": "<string — 2-4 párrafos describiendo QUÉ hace la feature, PARA QUIÉN y POR QUÉ. No es un título, es una descripción sustantiva.>",
+
+  "reglasNegocio": [
+    {
+      "id": "RN-001",
+      "descripcion": "<qué establece la regla>",
+      "condicion": "<cuándo aplica — si X entonces Y>",
+      "tipo": "RESTRICCION | DERIVACION | PROCESO | DISPARADOR"
+    }
+  ],
+
+  "casosDeUso": [
+    {
+      "id": "CU-001",
+      "titulo": "<nombre del caso de uso>",
+      "actor": "<quién lo ejecuta: Usuario, Sistema, Admin, etc.>",
+      "flujoNormal": "<pasos numerados: 1. El usuario... 2. El sistema...>",
+      "flujoAlternativo": "<pasos del camino alternativo o null>",
+      "precondiciones": "<qué debe ser verdad antes de iniciar o null>",
+      "postcondiciones": "<estado del sistema después de completar o null>",
+      "condicionesBorde": ["<caso límite 1>", "<caso límite 2>"]
+    }
+  ],
+
+  "criteriosAceptacionPreliminares": [
+    {
+      "id": "CA-001",
+      "descripcion": "<criterio concreto y verificable — evitar 'el sistema debe ser rápido'>",
+      "origenId": "<ID del CU, RN o requisito del que se deriva>",
+      "moscow": "MUST | SHOULD | COULD | WONT"
+    }
+  ],
+
+  "stakeholdersIREB": [
+    {
+      "nombre": "<rol o nombre del stakeholder>",
+      "categoria": "DIRECTO | INDIRECTO | NEGATIVO | META_NIVEL",
+      "requisitoORestriccion": "<qué necesita o qué restricción impone>"
+    }
+  ],
+
+  "calidadRequisitos": [
+    {
+      "requisitoId": "<ID del CA o RN afectado>",
+      "dimensionFallida": "<COMPLETITUD | CONSISTENCIA | VERIFICABILIDAD | TRAZABILIDAD | AMBIGUEDAD>",
+      "descripcionProblema": "<por qué tiene este problema de calidad>",
+      "accionRequerida": "<qué debe hacer el Grafo 2 para resolverlo>"
+    }
+  ],
+
+  "requirementsSmells": [
+    {
+      "tipo": "<AMBIGUEDAD | CONTRADICCION | DEPENDENCIA_IMPLICITA | TBD | GOLD_PLATING | SCOPE_CREEP>",
+      "texto": "<el fragmento del requisito que huele mal>",
+      "descripcion": "<por qué es un smell>",
+      "sugerencia": "<cómo debería redactarse o resolverse>"
+    }
+  ],
+
+  "flujosUX": [
+    {
+      "pantalla": "<nombre de la pantalla o flujo>",
+      "estadosUI": ["CARGANDO", "VACIO", "CON_DATOS", "ERROR", "EXITO", "<otros estados relevantes>"],
+      "accesibilidad": "<requerimientos de accesibilidad relevantes o null>"
+    }
+  ],
+
+  "entidadesDatos": [
+    {
+      "nombre": "<nombre de la entidad o tabla>",
+      "accion": "NUEVA | MODIFICADA",
+      "owner": "<quién es responsible de los datos: sistema, usuario, admin>",
+      "cicloVida": "<cuándo se crea, modifica, archiva y elimina>",
+      "sensible": true
+    }
+  ],
+
+  "impacto": {
+    "modulosAfectados": ["<módulo 1>", "<módulo 2>"],
+    "featuresAfectadas": ["<feature existente 1>"],
+    "superficieRegresion": "<descripción del riesgo de regresión y qué hay que re-testear>"
+  },
+
+  "requisitosLegales": [
+    {
+      "tipo": "GDPR | LGPD | PCI_DSS | HIPAA | ACCESIBILIDAD | OTRO",
+      "descripcion": "<qué obliga este requisito legal>",
+      "aplicable": true
+    }
+  ],
+
+  "alcanceMVP": "<string — descripción de la entrega mínima funcional: qué casos de uso entran en MVP, cuáles quedan fuera, y cuál es el criterio de corte>",
+
+  "dependenciasExternas": [
+    {
+      "sistema": "<nombre del sistema externo>",
+      "tipo": "API | EVENTO | COLA | OTRO",
+      "descripcion": "<qué se necesita de ese sistema y para qué>"
+    }
+  ],
+
+  "itemsAbiertos": [
+    "<pregunta o decisión que quedó sin resolver y el Grafo 2 debe cerrar>",
+    "<sección vacía justificada: ej. 'requisitosLegales: no aplica — CRUD interno sin datos personales'>"
+  ]
+}
+```
 """

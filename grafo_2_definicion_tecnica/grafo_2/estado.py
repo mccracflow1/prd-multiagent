@@ -26,6 +26,8 @@ class Grafo2Estado(TypedDict):
     gi_borrador: dict[str, Any] | None  # GI Borrador del Grafo 1 (GI_BORRADOR)
     se_diag: dict[str, Any] | None     # SE_DIAG del Grafo 0 (referencia funcional)
     se_comp: dict[str, Any] | None     # SE_COMP del Grafo 0 (referencia funcional)
+    repo_url: str | None               # URL del repositorio existente (BROWNFIELD)
+    repo_context: dict[str, Any] | None  # Estructura del repo clonado (tree, manifests, README)
 
     # --- Clasificación del desarrollo ---
     tipo_desarrollo: str  # "GREENFIELD" | "BROWNFIELD" | "BROWNFIELD_PROBABLE"
@@ -47,10 +49,14 @@ class Grafo2Estado(TypedDict):
     rondas_sin_progreso: int              # Contador de rondas sin progreso
     preguntas_delegadas: dict[str, list[dict[str, Any]]]  # worker → preguntas delegadas
 
+    # --- Sesión de definición técnica (MCP) ---
+    sesion_id: str | None  # UUID de la SesionElicitacion registrada en MCP para el Grafo 2
+
     # --- HITL — tanda de preguntas técnicas ---
     interrupt_id_tanda: str | None  # UUID del InterruptHITL activo (TANDA_PREGUNTAS)
-    tanda_id: str | None            # UUID de la TandaPreguntas persistida en MCP
+    tanda_id: str | None            # UUID de la TandaPreguntas persistida en MCP (distinto de interrupt_id)
     respuesta_lt: dict[str, Any] | None  # Respuesta del LT al reanudar
+    items_confirmados_lt: list[str]      # Ítems cerrados explícitamente por el LT (acumulativo)
 
     # --- GI Final ---
     gi_final: dict[str, Any] | None        # GI Final consolidado
@@ -79,6 +85,7 @@ class Grafo2Estado(TypedDict):
 def estado_inicial(
     feature_id: str,
     proyecto_id: str = "",
+    repo_url: str | None = None,
 ) -> Grafo2Estado:
     """Retorna el estado inicial para lanzar el Grafo 2.
 
@@ -91,6 +98,8 @@ def estado_inicial(
         gi_borrador=None,
         se_diag=None,
         se_comp=None,
+        repo_url=repo_url,
+        repo_context=None,
         tipo_desarrollo="GREENFIELD",
         adrs_contexto=[],
         plan_activacion=[],
@@ -103,9 +112,11 @@ def estado_inicial(
         workers_con_items_abiertos=[],
         rondas_sin_progreso=0,
         preguntas_delegadas={},
+        sesion_id=None,
         interrupt_id_tanda=None,
         tanda_id=None,
         respuesta_lt=None,
+        items_confirmados_lt=[],
         gi_final=None,
         gi_final_artefacto_id=None,
         adrs_escritos=[],

@@ -30,5 +30,23 @@ class TandaPreguntasService(CRUDBase[TandaPreguntas]):
         await db.refresh(tanda)
         return tanda
 
+    async def actualizar_aportes(
+        self, db: AsyncSession, *, id: uuid.UUID, aportes_workers: dict
+    ) -> TandaPreguntas | None:
+        """Persiste los aportes de los workers y Sub Crítico para una tanda.
+
+        aportes_workers: {
+            "workers": [ { subagente, ronda, analisis, preguntasGeneradas, ... } ],
+            "sub_critico": { analisis, itemsAbiertos, itemsCerrados, completitudTotal, ... }
+        }
+        """
+        tanda = await self.get(db, id)
+        if tanda is None:
+            return None
+        tanda.aportes_workers = aportes_workers
+        await db.flush()
+        await db.refresh(tanda)
+        return tanda
+
 
 tanda_service = TandaPreguntasService(TandaPreguntas)

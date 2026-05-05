@@ -5,6 +5,11 @@ Lee desde el MCP Server:
   - SE_DIAG       via diagnostico_leer(feature_id)                   → opcional (enriquecedor)
   - SE_COMP       via comprension_leer(feature_id)                   → opcional (enriquecedor)
 
+Si la feature tiene repo_url configurada (BROWNFIELD con repositorio):
+  - Clona el repo con git clone --depth=1
+  - Extrae árbol de carpetas (3 niveles), archivos de manifiesto y README
+  - Guarda el resultado en repo_context del estado
+
 El GI Borrador es el artefacto central: contiene 14 secciones de la elicitación funcional
 completa (reglas de negocio, casos de uso, criterios de aceptación, viabilidad técnica, etc.)
 
@@ -25,6 +30,8 @@ import structlog
 from grafo_2.estado import Grafo2Estado
 from grafo_2.herramientas.mcp_diagnostico import leer_se_comp, leer_se_diag
 from grafo_2.herramientas.mcp_gi import leer_gi_borrador
+from grafo_2.herramientas.mcp_sesion import crear_sesion_tecnica
+from grafo_2.herramientas.repo_analyzer import analizar_repositorio
 from grafo_2.transporte.evento_ws import TipoEventoWS, build_evento
 from grafo_2.transporte.ws_manager import ws_manager
 
@@ -32,10 +39,15 @@ logger = structlog.get_logger(__name__)
 
 
 async def leer_contexto_inicial(estado: Grafo2Estado) -> dict[str, Any]:
-    """Nodo: carga el GI Borrador + SE_DIAG + SE_COMP desde el MCP Server."""
+    """Nodo: carga el GI Borrador + SE_DIAG + SE_COMP desde el MCP Server.
+
+    Si hay repo_url en el estado, también clona el repositorio y extrae
+    su estructura como repo_context para los workers.
+    """
     feature_id = estado["feature_id"]
+    repo_url = estado.get("repo_url")
     log = logger.bind(feature_id=feature_id, nodo="leer_contexto_inicial")
-    log.info("leer_contexto_inicial.INICIO")
+    log.info("leer_contexto_inicial.INICIO", repo_url=repo_url)
 
     await ws_manager.broadcast(
         feature_id,
@@ -103,11 +115,62 @@ async def leer_contexto_inicial(estado: Grafo2Estado) -> dict[str, Any]:
         return_exceptions=False,
     )
 
+    # ── 3. Clonar repositorio si hay repo_url (BROWNFIELD) ──────────────────
+    # Falla silenciosamente: no bloquea el Grafo 2 si el clone falla.
+    repo_context: dict[str, Any] | None = None
+    if repo_url:
+        await ws_manager.broadcast(
+            feature_id,
+            build_evento(
+                tipo=TipoEventoWS.ANALIZANDO,
+                feature_id=feature_id,
+                payload={
+                    "nodo": "leer_contexto_inicial",
+                    "mensaje": f"Clonando repositorio para análisis BROWNFIELD: {repo_url}",
+                },
+            ),
+        )
+        try:
+            repo_context = await analizar_repositorio(repo_url)
+            if repo_context:
+                log.info(
+                    "leer_contexto_inicial.REPO_CLONADO",
+                    tree_lines=len(repo_context.get("tree", [])),
+                    manifests=list(repo_context.get("manifests", {}).keys()),
+                )
+            else:
+                log.warning(
+                    "leer_contexto_inicial.REPO_CLONE_FALLO",
+                    repo_url=repo_url,
+                    detalle="Continuando sin contexto de repo",
+                )
+        except Exception as exc:
+            log.warning(
+                "leer_contexto_inicial.REPO_CLONE_ERROR",
+                error=str(exc),
+                detalle="Continuando sin contexto de repo",
+            )
+
+    # ── 4. Crear sesión de definición técnica en MCP ─────────────────────────
+    # Permite persistir tandas de preguntas + respuestas del LT como registros durables.
+    sesion_id: str | None = None
+    try:
+        sesion_id = await crear_sesion_tecnica(feature_id)
+        log.info("leer_contexto_inicial.SESION_TECNICA_CREADA", sesion_id=sesion_id)
+    except Exception as exc:
+        log.warning(
+            "leer_contexto_inicial.SESION_TECNICA_ERROR",
+            error=str(exc),
+            detalle="Continuando sin sesion_id — persistencia de tandas puede fallar",
+        )
+
     log.info(
         "leer_contexto_inicial.COMPLETADO",
         gi_borrador_ok=True,
         se_diag_ok=bool(se_diag),
         se_comp_ok=bool(se_comp),
+        repo_context_ok=bool(repo_context),
+        sesion_id=sesion_id,
         gi_secciones=list(gi_borrador.keys()) if isinstance(gi_borrador, dict) else [],
     )
 
@@ -115,5 +178,7 @@ async def leer_contexto_inicial(estado: Grafo2Estado) -> dict[str, Any]:
         "gi_borrador": gi_borrador,
         "se_diag": se_diag,
         "se_comp": se_comp,
+        "repo_context": repo_context,
+        "sesion_id": sesion_id,
         "fase_actual": "INICIANDO",
     }

@@ -234,3 +234,81 @@ async def respuesta_leer(
             db, tanda_id=uuid.UUID(tanda_id), limit=1
         )
         return _ser(resultados[0]) if resultados else None
+
+
+@mcp.tool()
+async def tanda_actualizar_aportes(
+    tanda_id: str,
+    aportes_workers: dict,
+) -> dict:
+    """
+    Grafo 1 — Persiste los aportes de workers y Sub Crítico para una tanda.
+
+    Debe llamarse tras acumular los aportes de la ronda, antes del interrupt HITL.
+    Permite rehidratar el historial del chat (worker cards + critico card) al recargar.
+
+    aportes_workers:
+      {
+        "workers": [
+          {
+            "subagente": str,
+            "ronda": int,
+            "analisis": str,
+            "preguntasGeneradas": [...],
+            "respuestasInternas": [...]
+          }
+        ],
+        "sub_critico": {
+          "analisis": str,
+          "itemsAbiertos": [...],
+          "itemsCerrados": [...],
+          "completitudTotal": bool,
+          "preguntasParaWorkers": {...}
+        }
+      }
+
+    Respuesta: TandaPreguntasRead (con aportes_workers actualizado)
+      { id, sesion_id, numero_ronda, preguntas_por_worker, aportes_workers, estado, creada_en }
+    """
+    async with get_session() as db:
+        tanda = await tanda_service.actualizar_aportes(
+            db,
+            id=uuid.UUID(tanda_id),
+            aportes_workers=aportes_workers,
+        )
+        if tanda is None:
+            raise ValueError(f"Tanda {tanda_id} no encontrada.")
+        return _ser(tanda)
+
+
+@mcp.tool()
+async def sesion_registrar_cierre(
+    sesion_id: str,
+    resumen_cierre: dict,
+) -> dict:
+    """
+    Grafo 1 — Persiste el resumen de cierre de la sesión de elicitación.
+
+    Debe llamarse en señalizar_completado cuando la elicitación termina exitosamente.
+    Permite rehidratar el critico card de cierre al recargar el historial.
+
+    resumen_cierre:
+      {
+        "rondas_completadas": int,
+        "items_cerrados": [...],
+        "workers_activos": [...],
+        "analisis_final": str
+      }
+
+    Respuesta: SesionElicitacionRead (con resumen_cierre actualizado)
+      { id, feature_id, estado, numero_rondas, iniciada_en, cerrada_en, resumen_cierre }
+    """
+    async with get_session() as db:
+        sesion = await sesion_service.registrar_cierre(
+            db,
+            id=uuid.UUID(sesion_id),
+            resumen_cierre=resumen_cierre,
+        )
+        if sesion is None:
+            raise ValueError(f"Sesión {sesion_id} no encontrada.")
+        return _ser(sesion)

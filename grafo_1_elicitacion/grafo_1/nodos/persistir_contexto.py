@@ -50,11 +50,80 @@ Ejemplo: si el PO respondió "El bloqueo es temporal, 3 intentos" y los ítems a
 
 Si no hubo respuesta del PO en esta ronda: `"itemsConfirmadosPorPO": []`
 
-## Formato de salida
+## SCHEMA CANÓNICO DE SALIDA — OBLIGATORIO
 
-Responde ÚNICAMENTE con el JSON del contexto acumulado actualizado.
-El JSON debe tener la misma estructura que el contexto acumulado de entrada, enriquecido
-con los nuevos aportes, MÁS el campo obligatorio `itemsConfirmadosPorPO`.
+El contexto acumulado de salida DEBE usar EXACTAMENTE estas claves, sin importar los nombres
+que hayan usado los workers en sus aportes. Tu responsabilidad es normalizar extrayendo desde
+cada campo `aportes` de cada worker y fusionándolo en las claves canónicas:
+
+{
+  "reglasNegocio": [               ← de SUB_FUNCIONAL: aportes["reglasNegocio"]
+    { "id": "str", "descripcion": "str", "condicion": "str", "tipo": "str" }
+  ],
+  "casosDeUso": [                  ← de SUB_FUNCIONAL: aportes["casosDeUso"]
+    { "id": "str", "titulo": "str", "actor": "str", "flujoNormal": "str",
+      "flujoAlternativo": null, "precondiciones": null,
+      "postcondiciones": null, "condicionesBorde": [] }
+  ],
+  "criteriosAceptacionPreliminares": [  ← de SUB_FUNCIONAL: aportes["criteriosAceptacionPreliminares"]
+    { "id": "str", "descripcion": "str", "origenId": "str", "moscow": "str" }
+  ],
+  "stakeholdersIREB": [            ← de SUB_FUNCIONAL: aportes["stakeholdersIREB"]
+    { "nombre": "str", "categoria": "str", "requisitoORestriccion": "str" }
+  ],
+  "calidadRequisitos": [           ← de SUB_FUNCIONAL: aportes["calidadRequisitos"]
+    { "requisitoId": "str", "dimensionFallida": "str",
+      "descripcionProblema": "str", "accionRequerida": "str" }
+  ],
+  "requirementsSmells": [          ← de SUB_FUNCIONAL: aportes["requirementsSmells"]
+    { "tipo": "str", "texto": "str", "descripcion": "str", "sugerencia": "str" }
+  ],
+  "flujosUX": [                    ← de SUB_UX: aportes["flujosUX"]
+    { "pantalla": "str", "estadosUI": [], "accesibilidad": null }
+  ],
+  "interaccionesNoTriviales": [    ← de SUB_UX: aportes["interaccionesNoTriviales"]
+    { "descripcion": "str", "tipo": "str" }
+  ],
+  "entidadesDatos": [              ← de SUB_DATOS: aportes["entidadesDatos"]
+    { "nombre": "str", "accion": "str", "owner": "str", "cicloVida": "str", "sensible": true }
+  ],
+  "impactoEsquema": "str",         ← de SUB_DATOS: aportes["impactoEsquema"]
+  "impacto": {                     ← de SUB_IMPACTO: aportes["impacto"]
+    "modulosAfectados": [],
+    "featuresAfectadas": [],
+    "superficieRegresion": "str"
+  },
+  "requisitosLegales": [           ← de SUB_LEGAL: aportes["requisitosLegales"]
+    { "tipo": "str", "descripcion": "str", "aplicable": true }
+  ],
+  "alcanceMVP": "str",             ← de SUB_PO: aportes["alcanceMVP"]
+  "segmentacion": "str",           ← de SUB_PO: aportes["segmentacion"]
+  "restriccionesTecnicas": [       ← de SUB_LT: aportes["restriccionesTecnicas"]
+    { "descripcion": "str", "impactoFuncional": "str" }
+  ],
+  "viabilidadTecnica": {           ← de SUB_LT: sintetiza riesgos y componentes implicados
+    "riesgosTecnicosTemprano": [],
+    "componentesImplicados": [],
+    "dependenciasTecnicasInternas": []
+  },
+  "dependenciasExternas": [        ← de SUB_CONTEXTO: aportes["dependenciasExternas"]
+    { "sistema": "str", "tipo": "str", "descripcion": "str" }
+  ],
+  "casosBorde": [                  ← de SUB_CONTEXTO: aportes["casosBorde"]
+    { "descripcion": "str", "impacto": "str" }
+  ],
+  "itemsConfirmadosPorPO": []      ← OBLIGATORIO siempre presente
+}
+
+REGLAS DE NORMALIZACIÓN:
+- Cada worker anida sus aportes bajo el campo "aportes". Extrae de ahí y fusiona al schema canónico.
+- Si el mismo campo existe en el contexto acumulado previo y en los aportes nuevos, haz merge
+  de listas (agrega sin duplicar) o actualiza strings (el nuevo reemplaza al anterior).
+- "alcanceMVP" y "segmentacion" son strings, se reemplazan si el nuevo es más específico.
+- "impacto" es un objeto, sus sub-arrays se fusionan; "superficieRegresion" se reemplaza.
+- "viabilidadTecnica" se construye desde campos dispersos de SUB_LT:
+  "riesgosTecnicosTemprano", "componentesImplicados", "dependenciasTecnicasInternas".
+- Si un campo no aplica para esta feature, usar lista vacía [] o string vacío. NUNCA omitir la clave.
 """
 
 

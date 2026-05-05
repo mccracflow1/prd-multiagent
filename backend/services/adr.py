@@ -1,4 +1,5 @@
 import uuid
+from typing import Any
 
 from sqlalchemy import select, or_, and_
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,6 +9,47 @@ from ..models.domain import ADR, AlcanceADR, EstadoADR, CapaADR
 
 
 class ADRService(CRUDBase[ADR]):
+
+    async def get_by_titulo(
+        self, db: AsyncSession, *, feature_id: uuid.UUID, titulo: str
+    ) -> ADR | None:
+        """Busca un ADR por (feature_id, titulo) — usado para dedup/upsert."""
+        result = await db.execute(
+            select(ADR).where(ADR.feature_id == feature_id, ADR.titulo == titulo)
+        )
+        return result.scalar_one_or_none()
+
+    async def upsert(self, db: AsyncSession, *, obj_in: dict[str, Any]) -> ADR:
+        """Crea o actualiza un ADR por (feature_id, titulo).
+
+        - Si ya existe un ADR con el mismo (feature_id, titulo): actualiza todos los
+          campos EXCEPTO 'estado' si el existente ya está APROBADO (no se degrada).
+        - Si no existe: crea uno nuevo.
+        Retorna el objeto resultante (nuevo o actualizado).
+        """
+        feature_id_val = obj_in.get("feature_id")
+        titulo_val = obj_in.get("titulo", "")
+
+        existente: ADR | None = None
+        if feature_id_val and titulo_val:
+            existente = await self.get_by_titulo(
+                db, feature_id=feature_id_val, titulo=titulo_val
+            )
+
+        if existente is not None:
+            # No degradar estado: si ya está APROBADO, ignorar el nuevo estado BORRADOR
+            campos_a_actualizar = {k: v for k, v in obj_in.items()}
+            if (
+                existente.estado == EstadoADR.APROBADO
+                and campos_a_actualizar.get("estado") == EstadoADR.BORRADOR
+            ):
+                campos_a_actualizar.pop("estado", None)
+            # No modificar feature_id / proyecto_id (integridad referencial)
+            campos_a_actualizar.pop("feature_id", None)
+            campos_a_actualizar.pop("proyecto_id", None)
+            return await self.update(db, id=existente.id, obj_in=campos_a_actualizar)
+
+        return await self.create(db, obj_in=obj_in)
 
     async def listar_por_feature(
         self, db: AsyncSession, *, feature_id: uuid.UUID

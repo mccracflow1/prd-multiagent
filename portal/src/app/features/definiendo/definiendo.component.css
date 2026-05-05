@@ -3,7 +3,7 @@
 
 /* ── Nav ───────────────────────────────────────────────────────────────────── */
 .nav { display: flex; align-items: center; height: 56px; padding: 0 24px; background: var(--nav-bg); border-bottom: 1px solid var(--nav-bdr-b); flex-shrink: 0; }
-.logo { color: #8b5cf6; font-size: 15px; font-weight: 700; white-space: nowrap; }
+.logo { color: #a78bfa; font-size: 15px; font-weight: 700; white-space: nowrap; }
 .nav-sp { flex: 1; display: flex; justify-content: center; }
 .nav-title { color: var(--nav-user-clr); font-size: 14px; }
 .nav-right { width: 220px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
@@ -18,9 +18,10 @@
 
 /* ── Stepper ───────────────────────────────────────────────────────────────── */
 .bc { display: flex; align-items: center; flex-wrap: nowrap; height: 40px; background: var(--bg-bc); border-bottom: 1px solid var(--bdr-sub); padding: 0 20px; gap: 0; overflow-x: auto; flex-shrink: 0; font-size: 12px; transition: background 0.25s; }
-.bc-done    { color: var(--tx-faint); white-space: nowrap; cursor: pointer; transition: color 0.15s; }
+.bc-done    { color: var(--tx-faint); white-space: nowrap; cursor: pointer; transition: color 0.15s; background: none; border: none; padding: 0; font: inherit; font-size: inherit; }
 .bc-done:hover { color: var(--tx-2nd); text-decoration: underline dotted; }
 .bc-pending { color: var(--tx-faint); white-space: nowrap; }
+.bc-sep     { color: var(--tx-faint); padding: 0 4px; user-select: none; }
 .bc-active  { display: inline-flex; align-items: center; gap: 6px; background: var(--tag-green-bg); border-radius: 20px; padding: 5px 14px; color: var(--tag-green-txt); font-weight: 600; white-space: nowrap; }
 .bc-dot     { width: 6px; height: 6px; border-radius: 3px; background: var(--tag-green-txt); flex-shrink: 0; }
 
@@ -398,3 +399,5 @@
 .dsr-item-ok   .dsr-check { color: #4ade80; }
 .dsr-item-fail .dsr-check { color: var(--tx-faint); }
 .dsr-label { font-size: 12px; color: var(--tx-2nd); line-height: 1.4; }
+/* Checklist inline dentro del area de input (revisión GI Final activa) */
+.dsr-checklist-inline { margin-bottom: 10px; padding: 10px; border-radius: 8px; background: var(--bg-sub); border: 1px solid var(--bdr-sub); }

@@ -86,4 +86,14 @@ export class HitlService {
       data
     );
   }
+
+  getSesionHistorialGrafo2(featureId: string): Observable<{
+    sesion: Record<string, unknown> | null;
+    tandas: Array<{ tanda: Record<string, unknown>; respuesta: Record<string, unknown> | null }>;
+  }> {
+    return this.http.get<{
+      sesion: Record<string, unknown> | null;
+      tandas: Array<{ tanda: Record<string, unknown>; respuesta: Record<string, unknown> | null }>;
+    }>(`${this.grafo2}/features/${featureId}/sesion-historial`);
+  }
 }

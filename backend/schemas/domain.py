@@ -97,6 +97,7 @@ class FeatureCreate(BaseModel):
     lt_responsable_id: uuid.UUID | None = None
     titulo_idea: str
     descripcion_idea: str
+    repo_url: str | None = None
 
 
 class FeatureUpdate(BaseModel):
@@ -104,6 +105,7 @@ class FeatureUpdate(BaseModel):
     titulo_idea: str | None = None
     descripcion_idea: str | None = None
     gi_artefacto_id: uuid.UUID | None = None
+    repo_url: str | None = None
 
 
 class FeatureEstadoUpdate(BaseModel):
@@ -151,6 +153,7 @@ class FeatureRead(_Base):
     descripcion_idea: str
     estado_flujo_feature: EstadoFlujoFeature
     gi_artefacto_id: uuid.UUID | None
+    repo_url: str | None
     creado_en: datetime
     actualizado_en: datetime
 
@@ -207,6 +210,7 @@ class SesionElicitacionUpdate(BaseModel):
     estado: EstadoSesion | None = None
     numero_rondas: int | None = None
     cerrada_en: datetime | None = None
+    resumen_cierre: dict | None = None
 
 
 class SesionElicitacionRead(_Base):
@@ -216,6 +220,7 @@ class SesionElicitacionRead(_Base):
     numero_rondas: int
     iniciada_en: datetime
     cerrada_en: datetime | None
+    resumen_cierre: dict | None = None
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -231,6 +236,7 @@ class TandaPreguntasCreate(BaseModel):
 
 class TandaPreguntasUpdate(BaseModel):
     preguntas_por_worker: dict | None = None
+    aportes_workers: dict | None = None
     estado: EstadoTanda | None = None
 
 
@@ -239,6 +245,7 @@ class TandaPreguntasRead(_Base):
     sesion_id: uuid.UUID
     numero_ronda: int
     preguntas_por_worker: dict
+    aportes_workers: dict | None = None
     estado: EstadoTanda
     creada_en: datetime
 

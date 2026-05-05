@@ -103,6 +103,7 @@ services:
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
+      PGPASSWORD: postgres
     volumes:
       - ./docker/init-dbs.sql:/init.sql:ro
     entrypoint: ["sh", "-c", "until pg_isready -h postgres -p 5432 -U postgres; do sleep 1; done && psql -v ON_ERROR_STOP=1 -h postgres -p 5432 -U postgres -d postgres -f /init.sql"]

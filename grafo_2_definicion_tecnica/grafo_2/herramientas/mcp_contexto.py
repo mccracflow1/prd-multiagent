@@ -48,3 +48,30 @@ async def upsert_contexto_tecnico(
             log.warning("mcp_contexto.upsert.error_ignorado", error=str(exc))
             # Fallo graceful — el contexto se sigue acumulando en estado en memoria
             return None
+
+
+@retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10), reraise=True)
+async def leer_contexto_tecnico(feature_id: str) -> dict[str, Any]:
+    """Lee el contexto técnico más reciente desde el MCP Server.
+
+    Fuente de verdad durable — no depende del estado LangGraph en memoria.
+    """
+    log = logger.bind(feature_id=feature_id)
+    try:
+        result = await mcp_client.call_tool(
+            "contexto_leer",
+            {
+                "grafo_id": _GRAFO_ID,
+                "feature_id": feature_id,
+            },
+        )
+        if result and isinstance(result, dict):
+            contenido = result.get("contenido") or result
+            if isinstance(contenido, dict) and contenido:
+                log.info("mcp_contexto.leido", n_keys=len(contenido))
+                return contenido
+        log.warning("mcp_contexto.leer.vacio")
+        return {}
+    except Exception as exc:
+        log.warning("mcp_contexto.leer.error", error=str(exc))
+        return {}

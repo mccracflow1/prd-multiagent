@@ -1,4 +1,4 @@
-import { Component, OnInit, signal, inject } from '@angular/core';
+import { Component, OnInit, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -29,8 +29,16 @@ export class FeatureCreateComponent implements OnInit {
   descripcion = signal('');
   proyectoId = signal('');
   ltId = signal('');
+  repoUrl = signal('');
 
   guardando = signal(false);
+
+  formValido = computed(() =>
+    this.nombre().trim().length > 0 &&
+    this.descripcion().trim().length > 0 &&
+    this.proyectoId().length > 0 &&
+    this.ltId().length > 0
+  );
 
   constructor(
     private proyectoSvc: ProyectoService,
@@ -70,6 +78,7 @@ export class FeatureCreateComponent implements OnInit {
         descripcion_idea: this.descripcion(),
         proyecto_id: this.proyectoId(),
         lt_responsable_id: this.ltId(),
+        repo_url: this.repoUrl().trim() || null,
       })
       .subscribe({
         next: () => {
@@ -93,6 +102,7 @@ export class FeatureCreateComponent implements OnInit {
         descripcion_idea: this.descripcion(),
         proyecto_id: this.proyectoId(),
         lt_responsable_id: this.ltId(),
+        repo_url: this.repoUrl().trim() || null,
       })
       .subscribe({
         next: (feature) => {

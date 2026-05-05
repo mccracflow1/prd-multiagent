@@ -8,6 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, status
 
 from grafo_2.herramientas.mcp_gi import leer_gi_final
 from grafo_2.herramientas.mcp_interrupt import leer_interrupt_activo
+from grafo_2.herramientas.mcp_sesion import leer_sesion_tecnica, leer_tandas_tecnicas, leer_respuesta_tanda
 from grafo_2.schemas import RespuestaHITLRequest, RespuestaHITLResponse
 from grafo_2.servicios.lanzador import reanudar_grafo_2
 from grafo_2.transporte.evento_ws import TipoEventoWS, build_evento
@@ -101,3 +102,35 @@ async def obtener_gi_final(feature_id: str) -> Any:
     """Retorna el GI Final actual para una feature, o {} si no existe aún."""
     gi = await leer_gi_final(feature_id)
     return gi or {}
+
+
+@router.get(
+    "/features/{feature_id}/sesion-historial",
+    response_model=dict,
+    status_code=status.HTTP_200_OK,
+)
+async def obtener_sesion_historial(feature_id: str) -> Any:
+    """Devuelve el historial completo de la sesión técnica: tandas ordenadas + respuestas del LT.
+
+    Usado por el portal para reconstruir el chat al recargar la pantalla S5.
+    Estructura de respuesta:
+      { sesion: dict|null, tandas: [{tanda, respuesta}] }
+    """
+    sesion = await leer_sesion_tecnica(feature_id)
+    if not sesion:
+        return {"sesion": None, "tandas": []}
+
+    sesion_id = str(sesion.get("id", ""))
+    tandas_raw = await leer_tandas_tecnicas(sesion_id)
+
+    # Ordenar por numero_ronda
+    tandas_raw.sort(key=lambda t: t.get("numero_ronda", 0))
+
+    # Para cada tanda, cargar su respuesta del LT
+    tandas = []
+    for tanda in tandas_raw:
+        tanda_id = str(tanda.get("id", ""))
+        respuesta = await leer_respuesta_tanda(tanda_id) if tanda_id else None
+        tandas.append({"tanda": tanda, "respuesta": respuesta})
+
+    return {"sesion": sesion, "tandas": tandas}

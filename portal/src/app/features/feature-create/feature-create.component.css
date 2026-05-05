@@ -2,7 +2,7 @@
 
 /* Nav */
 .nav { display: flex; align-items: center; height: 56px; padding: 0 24px; background: var(--nav-bg); border-bottom: 1px solid var(--nav-bdr-b); flex-shrink: 0; }
-.logo { color: #8b5cf6; font-size: 15px; font-weight: 700; white-space: nowrap; }
+.logo { color: #a78bfa; font-size: 15px; font-weight: 700; white-space: nowrap; }
 .nav-center { flex: 1; display: flex; justify-content: center; }
 .nav-title { color: var(--tx-muted); font-size: 14px; }
 .nav-right { width: 240px; display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
@@ -27,6 +27,7 @@
 /* Fields */
 .field { display: flex; flex-direction: column; gap: 8px; }
 .label { font-size: 13px; font-weight: 600; color: var(--tx-2nd); }
+.label-optional { font-size: 12px; font-weight: 400; color: var(--tx-faint); margin-left: 6px; }
 .input, .textarea, .select {
   background: var(--bg-input);
   border: 1px solid var(--bdr);

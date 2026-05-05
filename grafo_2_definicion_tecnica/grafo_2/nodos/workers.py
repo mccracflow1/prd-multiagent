@@ -94,6 +94,8 @@ async def ejecutar_worker(
     respuesta_lt: dict[str, Any] | None = None,
     preguntas_delegadas: list[dict[str, Any]] | None = None,
     secciones_ajustadas: list[str] | None = None,
+    titulos_adr_escritos: set[str] | None = None,
+    repo_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Ejecuta un worker técnico individual y retorna sus aportes."""
     log = logger.bind(feature_id=feature_id, worker=worker_name, ronda=ronda)
@@ -176,10 +178,22 @@ async def ejecutar_worker(
             user_content += "\n"
 
 
+    # --- Repositorio existente (BROWNFIELD) ---
+    if repo_context:
+        tree_lines = repo_context.get("tree", [])
+        manifests = repo_context.get("manifests", {})
+        readme = repo_context.get("readme_snippet", "")
+        user_content += "## Repositorio existente (contexto BROWNFIELD)\n"
+        if tree_lines:
+            tree_str = "\n".join(tree_lines[:150])  # máx 150 líneas de tree
+            user_content += f"### Árbol de directorios\n```\n{tree_str}\n```\n\n"
+        for fname, fcontent in manifests.items():
+            user_content += f"### {fname}\n```\n{fcontent}\n```\n\n"
+        if readme:
+            user_content += f"### README (extracto)\n{readme}\n\n"
+
     if contexto_acumulado:
         user_content += f"Contexto técnico acumulado de rondas previas:\n{json.dumps(contexto_acumulado, ensure_ascii=False, indent=2)}\n\n"
-
-    if items_abiertos_del_worker:
         user_content += (
             "Ítems técnicos abiertos asignados a tu worker para esta ronda:\n"
             + "\n".join(f"- {item}" for item in items_abiertos_del_worker)
@@ -237,6 +251,19 @@ async def ejecutar_worker(
         adrs_escritos: list[dict[str, Any]] = []
         adrs_propuestos: list[dict[str, Any]] = aporte.get("adrs", [])
         if adrs_propuestos:
+            # Dedup: filtrar ADRs cuyo título ya fue escrito en rondas previas
+            _titulos_ya_escritos = titulos_adr_escritos or set()
+            adrs_propuestos_filtrados = [
+                a for a in adrs_propuestos
+                if a.get("titulo", "").strip() not in _titulos_ya_escritos
+            ]
+            if len(adrs_propuestos) != len(adrs_propuestos_filtrados):
+                log.info(
+                    "ejecutar_worker.ADR_DEDUP_FILTRADO",
+                    total=len(adrs_propuestos),
+                    filtrados=len(adrs_propuestos_filtrados),
+                )
+            adrs_propuestos = adrs_propuestos_filtrados
             capa = _WORKER_CAPA.get(worker_name, "GENERAL")
             for adr_data in adrs_propuestos:
                 try:
@@ -362,6 +389,7 @@ async def ejecutar_workers_paralelo(estado: Grafo2Estado) -> dict[str, Any]:
     secciones_ajustadas = estado.get("secciones_ajustadas") or []
     se_diag = estado.get("se_diag") or {}
     se_comp = estado.get("se_comp") or {}
+    repo_context: dict[str, Any] | None = estado.get("repo_context")
 
     log = logger.bind(feature_id=feature_id, ronda=ronda, nodo="ejecutar_workers_paralelo")
     log.info("ejecutar_workers_paralelo.INICIO")
@@ -392,6 +420,14 @@ async def ejecutar_workers_paralelo(estado: Grafo2Estado) -> dict[str, Any]:
 
     log.info("ejecutar_workers_paralelo.WORKERS", workers=workers_a_ejecutar)
 
+    # Conjunto de títulos de ADRs ya escritos en rondas previas — para dedup
+    titulos_escritos: set[str] = {
+        a.get("titulo", "").strip()
+        for a in estado.get("adrs_escritos", [])
+        if a.get("titulo", "").strip()
+    }
+    log.info("ejecutar_workers_paralelo.ADR_DEDUP_SET", n_titulos_previos=len(titulos_escritos))
+
     tasks = [
         ejecutar_worker(
             worker_name=w,
@@ -408,6 +444,8 @@ async def ejecutar_workers_paralelo(estado: Grafo2Estado) -> dict[str, Any]:
             respuesta_lt=respuesta_lt,
             preguntas_delegadas=preguntas_delegadas_map.get(w) or [],
             secciones_ajustadas=secciones_ajustadas if w in _workers_para_secciones(secciones_ajustadas) else [],
+            titulos_adr_escritos=titulos_escritos,
+            repo_context=repo_context,
         )
         for w in workers_a_ejecutar
     ]
@@ -420,14 +458,8 @@ async def ejecutar_workers_paralelo(estado: Grafo2Estado) -> dict[str, Any]:
         if isinstance(aporte, dict):
             adrs_escritos_ronda.extend(aporte.pop("_adrs_escritos", []))
 
-    await ws_manager.broadcast(
-        feature_id,
-        build_evento(
-            tipo=TipoEventoWS.RONDA_COMPLETADA,
-            feature_id=feature_id,
-            payload={"ronda": ronda, "nAportes": len(aportes), "nAdrs": len(adrs_escritos_ronda)},
-        ),
-    )
+    # NOTA: NO emitimos RONDA_COMPLETADA aquí — lo hace persistir_contexto_tecnico
+    # después de sintetizar y persistir el contexto en MCP (único punto de emisión).
 
     from grafo_2.observabilidad.metricas import definicion_rondas_total
     definicion_rondas_total.labels(grafo="grafo_2").inc()

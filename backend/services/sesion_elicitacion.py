@@ -41,6 +41,26 @@ class SesionElicitacionService(CRUDBase[SesionElicitacion]):
         await db.refresh(sesion)
         return sesion
 
+    async def registrar_cierre(
+        self, db: AsyncSession, *, id: uuid.UUID, resumen_cierre: dict
+    ) -> SesionElicitacion | None:
+        """Persiste el resumen de cierre (datos del Sub Crítico) en la sesión.
+
+        resumen_cierre: {
+            "rondas_completadas": int,
+            "items_cerrados": [...],
+            "workers_activos": [...],
+            "analisis_final": str
+        }
+        """
+        sesion = await self.get(db, id)
+        if sesion is None:
+            return None
+        sesion.resumen_cierre = resumen_cierre
+        await db.flush()
+        await db.refresh(sesion)
+        return sesion
+
     async def listar_por_feature(
         self, db: AsyncSession, *, feature_id: uuid.UUID
     ) -> list[SesionElicitacion]:

@@ -41,6 +41,8 @@ async def adr_consulta_inicial(
          decision_elegida, consecuencias, tipo_adr, alcance, capa,
          grafo_origen, subagente, estado, creado_en }]
     """
+    if not proyecto_id or not proyecto_id.strip():
+        return []
     async with get_session() as db:
         adrs = await adr_service.consulta_inicial_grafo(
             db,
@@ -67,6 +69,8 @@ async def adr_consulta_por_capa(
     Respuesta: lista de ADRRead
       [{ id, titulo, tipo_adr, alcance, capa, estado, creado_en, ... }]
     """
+    if not proyecto_id or not proyecto_id.strip():
+        return []
     capa_list = [CapaADR(c) for c in capas]
     async with get_session() as db:
         adrs = await adr_service.consulta_por_capa(
@@ -136,7 +140,7 @@ async def adr_crear(
     }
 
     async with get_session() as db:
-        adr = await adr_service.create(db, obj_in=obj_in)
+        adr = await adr_service.upsert(db, obj_in=obj_in)
         return _ser(adr)
 
 

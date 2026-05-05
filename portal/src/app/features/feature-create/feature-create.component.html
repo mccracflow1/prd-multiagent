@@ -39,8 +39,10 @@
 
       <!-- Campo: Nombre -->
       <div class="field">
-        <label class="label">Nombre de la Feature *</label>
+        <label class="label" for="feature-nombre">Nombre de la Feature *</label>
         <input
+          id="feature-nombre"
+          name="feature-nombre"
           class="input"
           [class.input-focus]="nombre().length > 0"
           placeholder="Ej. Autenticación MFA con biometría"
@@ -51,14 +53,33 @@
 
       <!-- Campo: Descripción -->
       <div class="field">
-        <label class="label">Descripción / Idea inicial *</label>
+        <label class="label" for="feature-descripcion">Descripción / Idea inicial *</label>
         <textarea
+          id="feature-descripcion"
+          name="feature-descripcion"
           class="textarea"
           rows="4"
           placeholder="Describe la idea de la feature con suficiente contexto para el agente..."
           [value]="descripcion()"
           (input)="descripcion.set($any($event.target).value)"
         ></textarea>
+      </div>
+
+      <!-- Campo: URL del repositorio (opcional, BROWNFIELD) -->
+      <div class="field">
+        <label class="label" for="feature-repo-url">
+          URL del repositorio existente
+          <span class="label-optional">(opcional — para análisis BROWNFIELD)</span>
+        </label>
+        <input
+          id="feature-repo-url"
+          name="feature-repo-url"
+          class="input"
+          [class.input-focus]="repoUrl().length > 0"
+          placeholder="https://github.com/org/repo"
+          [value]="repoUrl()"
+          (input)="repoUrl.set($any($event.target).value)"
+        />
       </div>
 
       <!-- Fila: Proyecto + LT -->
@@ -97,10 +118,10 @@
       <!-- Botones -->
       <div class="btns">
         <button class="btn-cancel" (click)="cancelar()" [disabled]="guardando()">Cancelar</button>
-        <button class="btn-draft" (click)="guardarBorrador()" [disabled]="guardando()">
+        <button class="btn-draft" (click)="guardarBorrador()" [disabled]="guardando() || !formValido()">
           Guardar como Borrador
         </button>
-        <button class="btn-primary" (click)="crearEIniciarDiagnostico()" [disabled]="guardando()">
+        <button class="btn-primary" (click)="crearEIniciarDiagnostico()" [disabled]="guardando() || !formValido()">
           @if (guardando()) { Creando... } @else { Crear e Iniciar Diagnóstico → }
         </button>
       </div>

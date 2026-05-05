@@ -259,3 +259,66 @@ async def upsert_plan_activacion(feature_id: str, plan: list[dict[str, Any]]) ->
             span.set_attribute("mcp.duration_ms", round((time.monotonic() - t_start) * 1000, 2))
             log.error("mcp_sesion.plan_activacion.error", error=str(exc))
             raise
+
+
+async def actualizar_aportes_tanda(
+    tanda_id: str,
+    aportes_workers: dict[str, Any],
+) -> None:
+    """Persiste los aportes de workers y Sub Crítico para la tanda en MCP.
+
+    MCP tool: tanda_actualizar_aportes(tanda_id, aportes_workers) → dict
+
+    aportes_workers: {
+        "workers": [...],
+        "sub_critico": { analisis, itemsAbiertos, itemsCerrados, completitudTotal, ... }
+    }
+    Falla silenciosamente — no bloquea el flujo de elicitación.
+    """
+    log = logger.bind(tanda_id=tanda_id, mcp_tool="tanda_actualizar_aportes")
+    tracer = get_tracer()
+    with tracer.start_as_current_span("mcp.tanda_actualizar_aportes") as span:
+        span.set_attribute("mcp.tool", "tanda_actualizar_aportes")
+        t_start = time.monotonic()
+        try:
+            await mcp_client.call_tool(
+                tool_name="tanda_actualizar_aportes",
+                arguments={
+                    "tanda_id": tanda_id,
+                    "aportes_workers": aportes_workers,
+                },
+            )
+            span.set_attribute("mcp.duration_ms", round((time.monotonic() - t_start) * 1000, 2))
+            log.info("mcp_sesion.aportes_persistidos", tanda_id=tanda_id)
+        except Exception as exc:
+            span.set_attribute("mcp.duration_ms", round((time.monotonic() - t_start) * 1000, 2))
+            log.warning("mcp_sesion.aportes.error_silencioso", error=str(exc))
+
+
+async def registrar_cierre_sesion(
+    sesion_id: str,
+    resumen_cierre: dict[str, Any],
+) -> None:
+    """Persiste el resumen de cierre de la sesión en MCP.
+
+    MCP tool: sesion_registrar_cierre(sesion_id, resumen_cierre) → dict
+    Falla silenciosamente — no bloquea el cierre del grafo.
+    """
+    log = logger.bind(sesion_id=sesion_id, mcp_tool="sesion_registrar_cierre")
+    tracer = get_tracer()
+    with tracer.start_as_current_span("mcp.sesion_registrar_cierre") as span:
+        span.set_attribute("mcp.tool", "sesion_registrar_cierre")
+        t_start = time.monotonic()
+        try:
+            await mcp_client.call_tool(
+                tool_name="sesion_registrar_cierre",
+                arguments={
+                    "sesion_id": sesion_id,
+                    "resumen_cierre": resumen_cierre,
+                },
+            )
+            span.set_attribute("mcp.duration_ms", round((time.monotonic() - t_start) * 1000, 2))
+            log.info("mcp_sesion.cierre_registrado", sesion_id=sesion_id)
+        except Exception as exc:
+            span.set_attribute("mcp.duration_ms", round((time.monotonic() - t_start) * 1000, 2))
+            log.warning("mcp_sesion.cierre.error_silencioso", error=str(exc))
