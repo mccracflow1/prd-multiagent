@@ -22,6 +22,7 @@ ESTADOS_INTERNOS_PERMITIDOS = {
     EstadoFlujoFeature.GI_FINAL_PENDIENTE,
     EstadoFlujoFeature.ELICITACION_COMPLETADA,
     EstadoFlujoFeature.DEFINIENDO_REQ_TECNICOS,
+    EstadoFlujoFeature.HU_APROBADAS,          # Grafo 3: señalizar fin de generación HU
 }
 
 router = APIRouter(prefix="/internal", tags=["Internal (service token only)"])
