@@ -113,6 +113,7 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
 
   private featureId = '';
   private wsSub?: Subscription;
+  private pollTimer?: ReturnType<typeof setInterval>;
 
   constructor(
     private route: ActivatedRoute,
@@ -140,6 +141,7 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.wsSub?.unsubscribe();
     this.wsSvc.disconnect();
+    this.detenerPolling();
   }
 
   // ── Carga inicial ──────────────────────────────────────────────────────────
@@ -167,9 +169,10 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
             timestamp: new Date(),
           }]);
         } else {
-          // GENERANDO_HU: conectar WS + cargar interrupt activo
+          // GENERANDO_HU: conectar WS + cargar interrupt activo + polling defensivo
           this.conectarWS();
           this.cargarInterruptActivo();
+          this.iniciarPolling();
         }
       },
       error: (e) => {
@@ -219,6 +222,7 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
 
       case 'PLAN_APROBADO': {
         this.interrupt.set(null);
+        this.iniciarPolling(); // grafo sigue corriendo — reanudar sondeo
         this.mensajes.update((l) => [...l, {
           tipo: 'sistema',
           texto: 'Plan aprobado. Iniciando generacion paralela de Historias de Usuario...',
@@ -229,6 +233,7 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
 
       case 'PLAN_RECHAZADO': {
         this.interrupt.set(null);
+        this.iniciarPolling(); // grafo re-planifica — reanudar sondeo
         this.mensajes.update((l) => [...l, {
           tipo: 'sistema',
           texto: `Plan rechazado. Re-planificando... "${String(payload['motivo'] ?? '').slice(0, 80)}"`,
@@ -314,6 +319,7 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
         this.interrupt.set(null);
         this.grafoTerminado.set(true);
         this.husAprobadas.set(true);
+        this.detenerPolling();
         this.mensajes.update((l) => [...l, {
           tipo: 'sistema',
           texto: 'Historias de Usuario aprobadas por el PO. El equipo puede comenzar el desarrollo.',
@@ -328,6 +334,7 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
         this.interrupt.set(null);
         this.modoIteracion.set(false);
         this.iteracionTexto.set('');
+        this.iniciarPolling(); // grafo itera — reanudar sondeo
         this.mensajes.update((l) => [...l, {
           tipo: 'sistema',
           texto: 'Iteracion solicitada. Los workers refinaran las Historias de Usuario...',
@@ -340,6 +347,7 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
         this.interrupt.set(null);
         this.grafoTerminado.set(true);
         this.husAprobadas.set(true);
+        this.detenerPolling();
         this.mensajes.update((l) => [...l, {
           tipo: 'sistema',
           texto: 'Grafo 3 completado. Historias de Usuario listas.',
@@ -388,9 +396,30 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
     });
   }
 
+  // ── Polling defensivo ──────────────────────────────────────────────────────
+  // Corre cada 15 s mientras el grafo está activo y no hay interrupt visible.
+  // Cubre el caso borde donde el WS pierde el evento PLAN_REVISION_INTERRUPT.
+
+  private iniciarPolling(): void {
+    this.detenerPolling();
+    this.pollTimer = setInterval(() => {
+      if (!this.interrupt() && !this.grafoTerminado()) {
+        this.cargarInterruptActivo();
+      }
+    }, 15_000);
+  }
+
+  private detenerPolling(): void {
+    if (this.pollTimer !== undefined) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = undefined;
+    }
+  }
+
   private recibirInterrupt(interrupt: InterruptHITL): void {
     if (this.interrupt()?.id === interrupt.id) return;
     this.interrupt.set(interrupt);
+    this.detenerPolling(); // el PO ya tiene la card — no seguir sondeando
 
     const payload = (interrupt.payload ?? {}) as Record<string, unknown>;
     const esPlan = (interrupt.tipo as string) === 'PLAN_REVISION';

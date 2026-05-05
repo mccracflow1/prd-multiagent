@@ -1,6 +1,6 @@
 """app.py — FastAPI application del Grafo 3: Generación de HU.
 
-Puerto: 8005
+Puerto: 8005 (container) / 8006 (host — el host 8005 está reservado por Windows HTTP.SYS)
 DB:     botsquad_grafo3
 """
 from __future__ import annotations
@@ -32,7 +32,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     configure_logging(settings.log_level, settings.log_format)
     configure_tracing(otlp_endpoint=settings.otel_exporter_otlp_endpoint)
 
-    logger.info("grafo_3_generacion_hu.iniciando", puerto=8005)
+    logger.info("grafo_3_generacion_hu.iniciando", puerto_container=8005, puerto_host=8006)
 
     # MCP Client
     from grafo_3.herramientas.mcp_cliente import mcp_client

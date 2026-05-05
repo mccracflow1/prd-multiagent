@@ -242,8 +242,9 @@
 
   # ────────────────────────────────────────────────────────────────────────────
   # ────────────────────────────────────────────────────────────────────────────
-  # Grafo 3 — Generacion de Historias de Usuario (puerto 8005)
-  # WebSocket: ws://localhost:8005/ws/{feature_id}
+  # Grafo 3 — Generacion de Historias de Usuario (host:8006 → container:8005)
+  # WebSocket: ws://localhost:8006/ws/{feature_id}
+  # Nota: puerto host 8005 está reservado por Windows HTTP.SYS (Microsoft-HTTPAPI)
   # ────────────────────────────────────────────────────────────────────────────
   grafo3:
     build:
@@ -251,7 +252,7 @@
       dockerfile: Dockerfile
     restart: unless-stopped
     ports:
-      - "8005:8005"
+      - "8006:8005"
     environment:
       PYTHONUNBUFFERED: "1"
       LOG_FORMAT: "console"

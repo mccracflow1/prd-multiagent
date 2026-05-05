@@ -4,5 +4,5 @@
   grafo0Url: 'http://localhost:8002',
   grafo1Url: 'http://localhost:8003',
   grafo2Url: 'http://localhost:8004',
-  grafo3Url: 'http://localhost:8005',
+  grafo3Url: 'http://localhost:8006',
 };
