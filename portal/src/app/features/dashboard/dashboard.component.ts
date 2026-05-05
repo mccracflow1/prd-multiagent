@@ -152,8 +152,12 @@ export class DashboardComponent implements OnInit {
         this.features.update((list) => list.filter((x) => x.id !== f.id));
         this.featureAEliminar.set(null);
         this.eliminando.set(false);
+        this.toast.success('Feature eliminada', f.titulo_idea);
       },
-      error: () => this.eliminando.set(false),
+      error: () => {
+        this.toast.error('No se pudo eliminar la feature', 'Intenta de nuevo o recarga la página.');
+        this.eliminando.set(false);
+      },
     });
   }
 

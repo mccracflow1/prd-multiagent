@@ -411,6 +411,7 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
             timestamp: new Date() },
         ]);
         this.tabActivo.set('artefacto');
+        this.toast.info('Diagnóstico generado', 'El análisis inicial está listo para revisión.');
         if (interruptId) this.cargarInterruptPorId(interruptId);
         break;
       }
@@ -441,6 +442,7 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
         this.comprension.set({ contenido: seComp } as any);
         this.faseActiva.set('fase1');
         this.tabActivo.set('comprension');
+        this.toast.info('Comprensión generada', 'El artefacto de comprensión está listo para revisión.');
         this.mensajes.update((l) => [
           ...l,
           { tipo: 'agente', subagente: 'Orquestador — Grafo 0',
@@ -476,6 +478,7 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
         // El interrupt real se gestiona via DIAGNOSTICO_LISTO / COMPRENSION_LISTA.
         const interruptId = payload['interrupt_id'] as string | undefined;
         if (interruptId) this.cargarInterruptPorId(interruptId);
+        this.toast.info('Nueva pregunta disponible', 'El agente requiere tu respuesta.');
         break;
       }
 
@@ -600,6 +603,7 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
             texto: tipo === 'APROBACION' ? '✓ Comprensión aprobada.' : '✓ Diagnóstico confirmado.',
             timestamp: new Date(),
           }]);
+          this.toast.info('Aprobación enviada', 'Esperando confirmación del agente.');
           this.interrupt.set(null);
           this.respondiendo.set(false);
         },
@@ -643,6 +647,7 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
         this.mensajes.update((l) => [...l, {
           tipo: 'po', texto: `Corrección enviada: "${texto}"`, timestamp: new Date(),
         }]);
+        this.toast.info('Ajuste solicitado', 'El agente procesará las correcciones.');
         this.interrupt.set(null);
         this.modoCorreccion.set(false);
         this.correccionTexto.set('');

@@ -597,6 +597,7 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
           texto: 'Definición técnica iniciada. El Grafo 2 está arrancando con 8 workers especializados...',
           timestamp: new Date(),
         }]);
+        this.toast.info('Definición técnica iniciada', 'El Grafo 2 está arrancando con 8 workers especializados.');
         // Asegurar que no hay WS previo antes de reconectar
         this.wsSub?.unsubscribe();
         this.wsSvc.disconnect();
@@ -743,6 +744,7 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
           texto: `ADR registrado: "${titulo}" [${tipo}]`,
           timestamp: new Date(),
         }]);
+        this.toast.info('ADR registrado', `"${titulo}" [${tipo}]`);
         break;
       }
 
@@ -755,6 +757,7 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
             error: () => {},
           });
         }
+        this.toast.info('Nueva pregunta disponible', 'El agente requiere tu respuesta.');
         break;
       }
 
@@ -764,6 +767,7 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
           next: (i) => { if (i?.estado === 'ESPERANDO_RESPUESTA') this.recibirInterrupt(i); },
           error: () => {},
         });
+        this.toast.info('GI Final listo para revisión', 'Por favor revisa el documento antes de aprobar.');
         break;
       }
 
@@ -776,6 +780,7 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
           texto: 'GI Final consolidado. Esperando revisión del LT.',
           timestamp: new Date(),
         }]);
+        this.toast.info('GI Final consolidado', 'Listo para revisión del LT.');
         break;
       }
 
@@ -788,6 +793,7 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
           texto: 'GI Final actualizado con los ajustes del LT. Esperando revisión.',
           timestamp: new Date(),
         }]);
+        this.toast.info('GI Final actualizado', 'Los ajustes han sido incorporados.');
         break;
       }
 
@@ -814,6 +820,7 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
           texto: 'GI Final aprobado. El Grafo 2 está finalizando...',
           timestamp: new Date(),
         }]);
+        this.toast.success('GI Final aprobado', 'El Grafo 2 está finalizando.');
         break;
       }
 
@@ -842,6 +849,7 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
         }]);
         this.cargarGiFinal();
         this.featureSvc.obtener(this.featureId).subscribe((f) => this.feature.set(f));
+        this.toast.success('Grafo 2 completado', 'El GI Final está listo para aprobación.');
         break;
       }
 
@@ -853,6 +861,7 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
           texto: `Error en el Grafo 2: ${payload['error'] ?? payload['mensaje'] ?? 'sin detalle'}`,
           timestamp: new Date(),
         }]);
+        this.toast.error('Error en el Grafo 2', String(payload['error'] ?? payload['mensaje'] ?? 'sin detalle'));
         break;
       }
     }
@@ -920,6 +929,7 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
         this.mensajes.update((l) => [...l, {
           tipo: 'lt', texto, timestamp: new Date(),
         }]);
+        this.toast.info('Respuesta enviada', 'El agente procesará tu respuesta.');
         this.interrupt.set(null);
         this.respuestaTexto.set('');
         this.respondiendo.set(false);
@@ -965,6 +975,7 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
         this.mensajes.update((l) => [...l, {
           tipo: 'lt', texto: 'GI Final aprobado. Requisitos Técnicos aprobados.', timestamp: new Date(),
         }]);
+        this.toast.success('GI Final aprobado', 'Los requisitos técnicos han sido aprobados.');
         this.interrupt.set(null);
         this.respondiendo.set(false);
         this.grafoTerminado.set(true);
@@ -990,6 +1001,7 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
         this.mensajes.update((l) => [...l, {
           tipo: 'lt', texto: `Ajuste solicitado: ${texto}`, timestamp: new Date(),
         }]);
+        this.toast.info('Ajuste solicitado', 'El agente incorporará los cambios.');
         this.interrupt.set(null);
         this.modoAjuste.set(false);
         this.ajusteTexto.set('');
@@ -1008,6 +1020,7 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
       next: (f) => {
         this.feature.set(f);
         this.iniciando.set(false);
+        this.toast.info('Generación de HUs iniciada', 'Redirigiendo al generador...');
         this.router.navigate(['/generando-hu', this.featureId]);
       },
       error: (e) => {

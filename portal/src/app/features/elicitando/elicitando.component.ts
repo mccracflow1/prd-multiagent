@@ -553,6 +553,7 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
         if (interruptId) {
           this.cargarInterruptPorId(interruptId, numero, preguntas);
         }
+        this.toast.info('Nueva pregunta disponible', 'El agente requiere tu respuesta.');
         break;
       }
 
@@ -584,6 +585,7 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
           timestamp: new Date(),
         }]);
         this.tabActivo.set('gi');
+        this.toast.success('GI Borrador listo', 'Revisa el borrador del GI antes de confirmar el cierre.');
         break;
       }
 
@@ -599,6 +601,7 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
           texto: `GI Borrador actualizado — ${gi?.estado === 'BORRADOR' ? 'completo' : 'en construcción'}.`,
           timestamp: new Date(),
         }]);
+        this.toast.info('GI Borrador actualizado', '');
         break;
       }
 
@@ -645,6 +648,7 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
         }]);
         // Recargar feature para obtener estado actualizado
         this.featureSvc.obtener(this.featureId).subscribe((f) => this.feature.set(f));
+        this.toast.success('Cierre confirmado', 'El agente ha procesado el cierre de la sesión.');
         break;
       }
 
@@ -669,6 +673,7 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
         // Cargar el GI generado para mostrarlo en el panel derecho
         this.cargarGiBorrador();
         this.featureSvc.obtener(this.featureId).subscribe((f) => this.feature.set(f));
+        this.toast.success('Elicitación completada', 'El GI Borrador está listo para revisión.');
         break;
       }
 
@@ -680,6 +685,7 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
           texto: `✗ Error en el agente: ${error ?? 'sin detalle'}`,
           timestamp: new Date(),
         }]);
+        this.toast.error('Error en el agente', error ?? 'sin detalle');
         break;
       }
     }
@@ -768,6 +774,7 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
         this.mensajes.update((l) => [...l, {
           tipo: 'po', texto, timestamp: new Date(),
         }]);
+        this.toast.info('Respuesta enviada', 'El agente procesará tu respuesta.');
         this.interrupt.set(null);
         this.respuestaTexto.set('');
         this.respondiendo.set(false);
@@ -858,6 +865,7 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
       texto: '✓ Sesión cerrada. El estado avanza a GI_BORRADOR.',
       timestamp: new Date(),
     }]);
+    this.toast.success('Sesión cerrada', 'El estado avanza a GI Borrador.');
     // Refrescar feature desde el servidor para sincronizar otros campos (gi_artefacto_id, etc.)
     this.featureSvc.obtener(this.featureId).subscribe((f) => this.feature.set(f));
 
