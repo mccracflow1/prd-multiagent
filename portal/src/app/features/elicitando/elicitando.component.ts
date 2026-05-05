@@ -860,6 +860,9 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
     }]);
     // Refrescar feature desde el servidor para sincronizar otros campos (gi_artefacto_id, etc.)
     this.featureSvc.obtener(this.featureId).subscribe((f) => this.feature.set(f));
+
+    // Redirigir al dashboard principal para que el PO vea el estado actualizado
+    setTimeout(() => this.router.navigate(['/']), 2000);
   }
 
   toggleChecklist(i: number): void {
