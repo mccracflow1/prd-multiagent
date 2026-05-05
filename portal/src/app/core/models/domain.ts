@@ -73,7 +73,9 @@ export type TipoInterrupt =
   | 'COMPRENSION_REVISION'
   | 'TANDA_PREGUNTAS'
   | 'GI_BORRADOR_REVISION'
-  | 'GI_REVISION';
+  | 'GI_REVISION'
+  | 'PLAN_REVISION'
+  | 'HU_REVISION';
 export type EstadoInterrupt = 'ESPERANDO_RESPUESTA' | 'RESPONDIDO' | 'ABANDONADO';
 
 export interface InterruptHITL {

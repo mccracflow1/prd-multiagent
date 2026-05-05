@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+﻿import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -9,6 +9,7 @@ export class HitlService {
   private readonly grafo0 = environment.grafo0Url;
   private readonly grafo1 = environment.grafo1Url;
   private readonly grafo2 = environment.grafo2Url;
+  private readonly grafo3 = environment.grafo3Url;
 
   constructor(private http: HttpClient) {}
 
@@ -96,4 +97,24 @@ export class HitlService {
       tandas: Array<{ tanda: Record<string, unknown>; respuesta: Record<string, unknown> | null }>;
     }>(`${this.grafo2}/features/${featureId}/sesion-historial`);
   }
+
+  // ── Grafo 3 ────────────────────────────────────────────────────────────────
+
+  getInterruptActivoGrafo3(featureId: string): Observable<InterruptHITL | null> {
+    return this.http.get<InterruptHITL | null>(
+      `${this.grafo3}/features/${featureId}/hitl/activo`
+    );
+  }
+
+  responderGrafo3(featureId: string, data: {
+    interrupt_id: string;
+    tipo: 'APROBAR_PLAN' | 'RECHAZAR_PLAN' | 'SOLICITAR_ITERACION' | 'APROBAR_HUS';
+    payload: Record<string, unknown>;
+  }): Observable<{ status: string }> {
+    return this.http.post<{ status: string }>(
+      `${this.grafo3}/features/${featureId}/hitl/responder`,
+      data
+    );
+  }
 }
+
