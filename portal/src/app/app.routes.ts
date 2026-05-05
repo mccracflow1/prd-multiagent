@@ -1,4 +1,4 @@
-import { Routes } from '@angular/router';
+﻿import { Routes } from '@angular/router';
 
 export const routes: Routes = [
   {
@@ -27,6 +27,11 @@ export const routes: Routes = [
     path: 'definiendo/:id',
     loadComponent: () =>
       import('./features/definiendo/definiendo.component').then((m) => m.DefiniendoComponent),
+  },
+  {
+    path: 'generando-hu/:id',
+    loadComponent: () =>
+      import('./features/generando-hu/generando-hu.component').then((m) => m.GenerandoHuComponent),
   },
   { path: '**', redirectTo: '' },
 ];

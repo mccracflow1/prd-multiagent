@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     GRAFO0_URL: str = "http://localhost:8002"
     GRAFO1_URL: str = "http://localhost:8003"
     GRAFO2_URL: str = "http://localhost:8004"
+    GRAFO3_URL: str = "http://localhost:8005"
 
     # CORS
     CORS_ORIGINS: str = '["http://localhost:4200","http://localhost:3000"]'
@@ -41,3 +42,4 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+

@@ -1,0 +1,194 @@
+﻿<div class="shell">
+
+  <!-- ── NAV ──────────────────────────────────────────────────────────────────── -->
+  <nav class="nav">
+    <span class="logo">botsquad·studio</span>
+    <div class="nav-sp">
+      @if (feature(); as f) {
+        <span class="nav-title">{{ f.titulo_idea }}</span>
+      }
+    </div>
+    <div class="nav-right">
+      <button class="btn-theme" (click)="themeSvc.toggle()"
+        [title]="themeSvc.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
+        {{ themeSvc.isDark() ? '&#9788;' : '&#9790;' }}
+      </button>
+      <span class="rol-pill rol-pill-po">PO</span>
+      <span class="nav-user">Product Owner</span>
+    </div>
+  </nav>
+
+  <!-- ── STEPPER ───────────────────────────────────────────────────────────── -->
+  <div class="bc">
+    @for (step of steps; track step.estado; let i = $index) {
+      @if (i < currentStepIndex()) {
+        <button class="bc-done" (click)="irAStep(step)">&#10003; {{ step.label }}</button><span class="bc-sep" aria-hidden="true">——</span>
+      } @else if (i === currentStepIndex()) {
+        <span class="bc-active"><span class="bc-dot"></span>{{ step.label }}</span>
+      } @else {
+        <span class="bc-sep" aria-hidden="true">——</span><span class="bc-pending">{{ step.label }}</span>
+      }
+    }
+  </div>
+
+  <!-- ── BODY ─────────────────────────────────────────────────────────────── -->
+  @if (cargando()) {
+    <div class="loading-full">Cargando...</div>
+  } @else {
+    <div class="main">
+
+      <!-- ── PANEL PRINCIPAL ──────────────────────────────────────────────── -->
+      <div class="left">
+        <div class="lhdr">
+          @if (husAprobadas()) {
+            <span class="lhdr-title">Generacion de HUs — Completada</span>
+            <div class="lhdr-meta"><span class="meta-verde">HUs aprobadas</span></div>
+          } @else {
+            <span class="lhdr-title">Generando Historias de Usuario</span>
+            <div class="lhdr-meta">
+              <span class="meta-badge-id">Grafo 3</span>
+              <span class="meta-azul"><span class="meta-dot"></span>6 workers especializados</span>
+            </div>
+          }
+        </div>
+
+        <!-- Chat -->
+        <div class="chat" #chatEl>
+          @if (mensajes().length === 0) {
+            <div class="chat-empty">
+              <p>Iniciando generacion de Historias de Usuario...</p>
+              <p class="chat-empty-sub">Los aportes de los workers aparecen aqui automaticamente.</p>
+            </div>
+          }
+          @for (msg of mensajes(); track msg.timestamp.getTime()) {
+
+            @if (msg.tipo === 'worker') {
+              <div class="msg-worker">
+                <span class="chip {{ chipClase(msg.subagente ?? '') }}">{{ msg.subagente }}</span>
+                @if (msg.workerCard; as wc) {
+                  <div class="bubble bubble-worker">
+                    @if (wc.analisis) { <p class="msg-text">{{ wc.analisis }}</p> }
+                    @if (wc.husGeneradas) {
+                      <div class="worker-qs">
+                        <span class="worker-items-lbl">HUs generadas: {{ wc.husGeneradas }}</span>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+
+            } @else if (msg.tipo === 'ronda') {
+              <div class="sistema-msg" style="border-color:#4b5563;color:var(--tx-muted)">
+                &#9839; {{ msg.texto }}
+              </div>
+
+            } @else if (msg.tipo === 'critico') {
+              <div class="msg-worker">
+                <span class="chip chip-critico">{{ msg.subagente ?? 'Sub Critico HU' }}</span>
+                @if (msg.criticoCard; as cc) {
+                  <div class="bubble bubble-critico">
+                    @if (cc.analisis) { <p class="msg-text">{{ cc.analisis }}</p> }
+                    @if (cc.husValidas) {
+                      <div class="worker-qs">
+                        <span class="worker-items-lbl">HUs validas: {{ cc.husValidas }}</span>
+                        @if (cc.husPendientes) {
+                          <span class="worker-items-lbl worker-items-amber">HUs pendientes: {{ cc.husPendientes }}</span>
+                        }
+                      </div>
+                    }
+                    @if (cc.completitudTotal) {
+                      <div class="sistema-msg" style="margin-top:6px;background:rgba(34,197,94,.12);color:#4ade80;border-color:#4ade80">&#10003; Todas las HUs revisadas — Listas para aprobacion del PO</div>
+                    }
+                  </div>
+                }
+              </div>
+
+            } @else if (msg.tipo === 'interrupt' && msg.interruptCard) {
+              <div class="interrupt-card-po">
+                @if (msg.interruptCard.tipo === 'PLAN_REVISION') {
+                  <span class="interrupt-lbl interrupt-lbl-blue">REVISION PLAN HU — PO</span>
+                  @if (msg.interruptCard.resumen) { <p class="interrupt-resumen">{{ msg.interruptCard.resumen }}</p> }
+                  <p class="interrupt-sub">Revise el plan de Historias de Usuario y apruebe o rechace.</p>
+                } @else {
+                  <span class="interrupt-lbl interrupt-lbl-green">REVISION HUs — PO</span>
+                  @if (msg.interruptCard.resumen) { <p class="interrupt-resumen">{{ msg.interruptCard.resumen }}</p> }
+                  <p class="interrupt-sub">Revise las Historias de Usuario generadas y apruebe o solicite iteracion.</p>
+                }
+              </div>
+
+            } @else if (msg.tipo === 'po') {
+              <div class="msg-po">
+                <span class="chip chip-po-actor">PO</span>
+                <div class="bubble bubble-po"><p class="msg-text">{{ msg.texto }}</p></div>
+              </div>
+
+            } @else if (msg.tipo === 'sistema') {
+              <div class="sistema-msg">{{ msg.texto }}</div>
+            }
+
+          }
+        </div>
+
+        <!-- ── ZONA INFERIOR ──────────────────────────────────────────────── -->
+        @if (husAprobadas()) {
+          <div class="action-zone action-zone-done">
+            <span class="az-label">&#10003; Historias de Usuario aprobadas</span>
+            <p class="az-sub">Las HUs estan disponibles para el equipo de desarrollo. El sprint puede comenzar.</p>
+            <button class="btn-gray-sm" (click)="volver()">&#8592; Dashboard</button>
+          </div>
+
+        } @else if (tieneInterruptActivo && esInterruptPlanRevision) {
+          <div class="input-area">
+            @if (modoRechazoPlan()) {
+              <div class="input-row">
+                <textarea class="input-box input-box-ta" placeholder="Motivo del rechazo del plan..."
+                  [value]="rechazoPlanTexto()" (input)="rechazoPlanTexto.set($any($event.target).value)" rows="3"></textarea>
+              </div>
+              <div class="input-row">
+                <button class="btn-enviar btn-rechazar" [disabled]="respondiendo() || !rechazoPlanTexto().trim()" (click)="rechazarPlan()">Rechazar plan &#10005;</button>
+                <button class="btn-gray-sm" (click)="modoRechazoPlan.set(false)">Cancelar</button>
+              </div>
+            } @else {
+              <div class="input-row">
+                <button class="btn-confirmar-cierre" [disabled]="respondiendo()" (click)="aprobarPlan()">&#10003; Aprobar Plan HU</button>
+                <button class="btn-gray-sm btn-ajuste" [disabled]="respondiendo()" (click)="modoRechazoPlan.set(true)">Rechazar plan</button>
+              </div>
+            }
+          </div>
+
+        } @else if (tieneInterruptActivo && esInterruptHuRevision) {
+          <div class="input-area">
+            @if (modoIteracion()) {
+              <div class="input-row">
+                <textarea class="input-box input-box-ta" placeholder="Instrucciones para la iteracion..."
+                  [value]="iteracionTexto()" (input)="iteracionTexto.set($any($event.target).value)" rows="3"></textarea>
+              </div>
+              <div class="input-row">
+                <button class="btn-enviar" [disabled]="respondiendo() || !iteracionTexto().trim()" (click)="solicitarIteracion()">Solicitar iteracion &#8635;</button>
+                <button class="btn-gray-sm" (click)="modoIteracion.set(false)">Cancelar</button>
+              </div>
+            } @else {
+              <div class="input-row">
+                <button class="btn-confirmar-cierre" [disabled]="respondiendo()" (click)="aprobarHUs()">&#10003; Aprobar Historias de Usuario</button>
+                <button class="btn-gray-sm btn-ajuste" [disabled]="respondiendo()" (click)="modoIteracion.set(true)">Solicitar iteracion</button>
+              </div>
+            }
+          </div>
+
+        } @else {
+          <div class="input-area">
+            <div class="input-row">
+              <div class="input-box-ph">
+                <span class="waiting-dot"></span>
+                <span class="waiting-text">Workers generando Historias de Usuario...</span>
+              </div>
+              <button class="btn-gray-sm" (click)="volver()">&#8592; Dashboard</button>
+            </div>
+          </div>
+        }
+      </div>
+
+    </div>
+  }
+
+</div>

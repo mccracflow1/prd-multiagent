@@ -120,6 +120,11 @@ export class DashboardComponent implements OnInit {
       case 'REQ_TECNICOS_APROBADOS':
         this.router.navigate(['/definiendo', f.id]);
         break;
+      case 'GENERANDO_HU':
+      case 'HU_APROBADAS':
+      case 'LISTA_PARA_DESARROLLO':
+        this.router.navigate(['/generando-hu', f.id]);
+        break;
       default:
         // Estados futuros aún sin pantalla implementada
         this.toast.info(

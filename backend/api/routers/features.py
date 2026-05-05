@@ -1,4 +1,4 @@
-"""
+﻿"""
 CRUD + transiciones de estado para /features.
 Implementa la máquina de estados descrita en docs/dominio/maquina-estados.mmd.
 """
@@ -336,17 +336,33 @@ async def _lanzar_grafo_2_desde_features(feature_id: str, proyecto_id: str = "",
         logging.getLogger(__name__).error("iniciar_definicion_tecnica._lanzar_grafo_2.ERROR feature_id=%s error=%s", feature_id, exc)
 
 
+
+
+async def _lanzar_grafo_3_desde_features(feature_id: str, proyecto_id: str = "") -> None:
+    """Llama al endpoint POST /features/{id}/lanzar del Grafo 3 como BackgroundTask."""
+    url = f"{settings.GRAFO3_URL}/features/{feature_id}/lanzar"
+    payload = {"feature_id": feature_id, "proyecto_id": proyecto_id}
+    headers = {"X-Service-Token": settings.SERVICE_TOKEN}
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.post(url, json=payload, headers=headers)
+            resp.raise_for_status()
+    except Exception as exc:
+        import logging
+        logging.getLogger(__name__).error("iniciar_generacion_hu._lanzar_grafo_3.ERROR feature_id=%s error=%s", feature_id, exc)
+
 # ── INICIAR GENERACIÓN HU (PO) ────────────────────────────────────────────────
 
 @router.post("/{feature_id}/iniciar-generacion-hu", response_model=FeatureRead)
 async def iniciar_generacion_hu(
     feature_id: uuid.UUID,
+    background_tasks: BackgroundTasks,
     db: DbSession,
 ):
     """El PO inicia la generación de Historias de Usuario (activa Grafo 3).
 
     Requiere que la feature esté en REQ_TECNICOS_APROBADOS.
-    Transiciona a GENERANDO_HU. El Grafo 3 no existe aún — el estado queda
+    Transiciona a GENERANDO_HU y lanza el Grafo 3 en background.
     en GENERANDO_HU para que la pantalla S8 lo recoja cuando esté implementado.
     """
     feature = await feature_service.get(db, feature_id)
@@ -366,5 +382,8 @@ async def iniciar_generacion_hu(
         )
     except ValueError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e))
+
+    proyecto_id = str(feature.proyecto_id) if feature.proyecto_id else ""
+    background_tasks.add_task(_lanzar_grafo_3_desde_features, str(feature_id), proyecto_id)
 
     return feature
