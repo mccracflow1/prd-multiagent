@@ -137,11 +137,13 @@ async def transicionar_estado(
 async def aprobar_gi_final(
     feature_id: uuid.UUID,
     data: FeatureAprobacionGI,
+    background_tasks: BackgroundTasks,
     db: DbSession,
 ):
     """
-    GI_FINAL_PENDIENTE → REQ_TECNICOS_APROBADOS.
+    GI_FINAL_PENDIENTE → REQ_TECNICOS_APROBADOS → GENERANDO_HU (auto).
     Requiere DSR checklist completo (6 ítems).
+    Tras aprobar el GI Final lanza el Grafo 3 automáticamente.
     """
     if data.estado_flujo_feature != EstadoFlujoFeature.REQ_TECNICOS_APROBADOS:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "estadoFlujo debe ser REQ_TECNICOS_APROBADOS")
@@ -161,6 +163,16 @@ async def aprobar_gi_final(
         )
     except ValueError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e))
+
+    # Auto-avance REQ_TECNICOS_APROBADOS → GENERANDO_HU + lanzar Grafo 3
+    try:
+        feature = await feature_service.transicionar(
+            db, id=feature_id, nuevo_estado=EstadoFlujoFeature.GENERANDO_HU
+        )
+        proyecto_id = str(feature.proyecto_id) if feature.proyecto_id else ""
+        background_tasks.add_task(_lanzar_grafo_3_desde_features, str(feature_id), proyecto_id)
+    except ValueError:
+        pass  # ya estaba en GENERANDO_HU o posterior
 
     return feature
 

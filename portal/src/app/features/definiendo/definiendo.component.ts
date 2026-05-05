@@ -972,13 +972,12 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
     ).subscribe({
       next: (feature) => {
         this.feature.set(feature);
-        this.mensajes.update((l) => [...l, {
-          tipo: 'lt', texto: 'GI Final aprobado. Requisitos Técnicos aprobados.', timestamp: new Date(),
-        }]);
-        this.toast.success('GI Final aprobado', 'Los requisitos técnicos han sido aprobados.');
         this.interrupt.set(null);
         this.respondiendo.set(false);
         this.grafoTerminado.set(true);
+        this.toast.success('GI Final aprobado', 'Iniciando generación de Historias de Usuario...');
+        // El backend auto-avanza a GENERANDO_HU y lanza Grafo 3 — navegamos directo
+        this.router.navigate(['/generando-hu', this.featureId]);
       },
       error: (e) => {
         this.toast.error('Error al aprobar GI Final', e?.error?.detail ?? e?.message);
