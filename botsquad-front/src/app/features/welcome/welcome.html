@@ -1,0 +1,70 @@
+<div class="welcome-container">
+
+  <!-- Header -->
+  <header class="main-header">
+    <div class="header-left">
+      <span class="header-title">BotSquad</span>
+    </div>
+    <div class="header-right">
+      @if (userName) {
+        <span class="user-greeting">Hola, {{ userName }}</span>
+      }
+      <button class="user-icon-btn" (click)="logout()" aria-label="Cerrar sesión">
+        <svg class="user-icon" width="28" height="28" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="8" r="4"/>
+          <path d="M16 21v-2a4 4 0 0 0-8 0v2"/>
+          <path d="M18 8v8m0 0l3-3m-3 3l-3-3"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Carta de bienvenida -->
+  @if (showWelcomeCard) {
+    <div class="welcome-overlay">
+      <div class="welcome-card">
+
+        <div class="welcome-header">
+          <div class="welcome-icon">
+            <svg width="64" height="64" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2L2 7v10c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-10-5z"/>
+              <path d="M10 17l-3-3 1.41-1.41L10 14.17l5.59-5.59L17 10l-7 7z"/>
+            </svg>
+          </div>
+          <h1 class="welcome-title">¡Bienvenido!</h1>
+        </div>
+
+        <p class="welcome-description">
+          Tu autenticación fue exitosa. Accede a BotSquad Studio para comenzar.
+        </p>
+
+        @if (errorMessage) {
+          <p class="error-text">{{ errorMessage }}</p>
+        }
+
+        <button class="welcome-button" (click)="enterStudio()">
+          <span>Ir a BotSquad Studio</span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12h14M12 5l7 7-7 7"/>
+          </svg>
+        </button>
+
+      </div>
+    </div>
+  }
+
+  <!-- iframe de BotSquad Studio -->
+  @if (showIframe) {
+    <iframe
+      #iframeRef
+      class="studio-iframe"
+      [src]="studioUrl"
+      title="BotSquad Studio"
+      sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox">
+    </iframe>
+  }
+
+</div>

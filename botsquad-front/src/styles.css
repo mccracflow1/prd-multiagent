@@ -1,0 +1,13 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Base styles */
+body {
+  @apply bg-background text-white;
+}
+
+/* Design tokens (optional runtime overrides) */
+:root {
+  color-scheme: dark;
+}
