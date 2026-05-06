@@ -5,4 +5,6 @@
   grafo1Url: 'http://localhost:8003',
   grafo2Url: 'http://localhost:8004',
   grafo3Url: 'http://localhost:8005',
+  apiGatewayUrl: 'http://localhost:5000',
+  botsquadFrontUrl: 'http://localhost:4200',
 };

@@ -36,7 +36,7 @@
       API_PORT: "8000"
       SECRET_KEY: ${SECRET_KEY:-changeme-use-a-real-secret-in-production}
       SERVICE_TOKEN: ${SERVICE_TOKEN:-changeme-internal-service-token}
-      CORS_ORIGINS: '["http://localhost:4200","http://localhost:3000"]'
+      CORS_ORIGINS: '["http://localhost:4200","http://localhost:4201","http://localhost:3000"]'
       GRAFO0_URL: http://grafo0:8002
       GRAFO1_URL: http://grafo1:8003
       GRAFO2_URL: http://grafo2:8004

@@ -391,3 +391,19 @@ export const STEPS: StepInfo[] = [
   { label: '10 · HU Aprobadas',  estado: 'HU_APROBADAS',              index: 9 },
   { label: '11 · Lista Dev',     estado: 'LISTA_PARA_DESARROLLO',     index: 10 },
 ];
+
+// ── Sesión de autenticación cross-app ─────────────────────────────────────────
+
+/** Representa la sesión validada con el security-apigateway. */
+export interface AuthSession {
+  /** Token JWT emitido por security-apigateway (BotSquad JWT). */
+  token: string;
+  /** Nombre de usuario (campo `username` del payload JWT). */
+  username: string;
+  /** Nombre de pila del usuario. */
+  firstName: string;
+  /** Apellido del usuario. */
+  lastName: string;
+  /** Roles/grupos asignados al usuario en el gateway. */
+  roles: string[];
+}

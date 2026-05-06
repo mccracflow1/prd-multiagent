@@ -40,7 +40,7 @@ export class DashboardComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.proyectoSvc.listar(this.auth.usuarioActual().id).subscribe({
+    this.proyectoSvc.listar(this.auth.session()?.username ?? '').subscribe({
       next: (data) => {
         this.proyectos.set(data);
         if (data.length > 0) this.seleccionarProyecto(data[0]);
@@ -78,7 +78,7 @@ export class DashboardComponent implements OnInit {
       .crear({
         nombre,
         descripcion: this.nuevoProyectoDesc().trim() || undefined,
-        propietario_id: this.auth.usuarioActual().id,
+        propietario_id: this.auth.session()?.username ?? '',
       })
       .subscribe({
         next: (p) => {
