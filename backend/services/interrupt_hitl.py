@@ -11,14 +11,21 @@ from ..models.domain import InterruptHITL, EstadoInterruptHITL
 class InterruptHITLService(CRUDBase[InterruptHITL]):
 
     async def get_activo(
-        self, db: AsyncSession, *, feature_id: uuid.UUID
+        self,
+        db: AsyncSession,
+        *,
+        feature_id: uuid.UUID,
+        grafo_id: str | None = None,
     ) -> InterruptHITL | None:
+        conditions = [
+            InterruptHITL.feature_id == feature_id,
+            InterruptHITL.estado == EstadoInterruptHITL.ESPERANDO_RESPUESTA,
+        ]
+        if grafo_id is not None:
+            conditions.append(InterruptHITL.grafo_id == grafo_id)
         result = await db.execute(
             select(InterruptHITL)
-            .where(
-                InterruptHITL.feature_id == feature_id,
-                InterruptHITL.estado == EstadoInterruptHITL.ESPERANDO_RESPUESTA,
-            )
+            .where(*conditions)
             .order_by(InterruptHITL.creado_en.desc())
             .limit(1)
         )

@@ -480,6 +480,13 @@ class HistoriaUsuarioCreate(BaseModel):
     worker_responsable: str | None = None
     componente_desarrollo: str | None = None
     estado: EstadoHU = EstadoHU.BORRADOR
+    # ── Campos enriquecidos ────────────────────────────────────────────────────
+    pasos_flujo: list[str] | None = None
+    notas_tecnicas: list[str] | None = None
+    story_points: int | None = None
+    dependencias: list[str] | None = None
+    modulos_impactados: list[str] | None = None
+    orden: int | None = None
 
 
 class HistoriaUsuarioUpdate(BaseModel):
@@ -489,6 +496,12 @@ class HistoriaUsuarioUpdate(BaseModel):
     componente_desarrollo: str | None = None
     estado: EstadoHU | None = None
     comentario_po: str | None = None
+    pasos_flujo: list[str] | None = None
+    notas_tecnicas: list[str] | None = None
+    story_points: int | None = None
+    dependencias: list[str] | None = None
+    modulos_impactados: list[str] | None = None
+    orden: int | None = None
 
 
 class HistoriaUsuarioRead(_Base):
@@ -501,6 +514,14 @@ class HistoriaUsuarioRead(_Base):
     estado: EstadoHU
     comentario_po: str | None
     creada_en: datetime
+    # ── Campos enriquecidos ────────────────────────────────────────────────────
+    pasos_flujo: list[str] | None = None
+    notas_tecnicas: list[str] | None = None
+    story_points: int | None = None
+    dependencias: list[str] | None = None
+    modulos_impactados: list[str] | None = None
+    orden: int | None = None
+    criterios: list["CriterioGherkinRead"] = []
 
 
 # ─────────────────────────────────────────────────────────────────────────────

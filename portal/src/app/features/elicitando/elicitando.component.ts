@@ -250,6 +250,10 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
     } else if (['ELICITANDO', 'ELICITACION_COMPLETADA', 'GI_BORRADOR'].includes(step.estado)) {
       // Mismo componente — navegación relativa para que queryParamMap emita
       this.router.navigate([], { relativeTo: this.route, queryParams: { historial: 'true' } });
+    } else if (['DEFINIENDO_REQ_TECNICOS', 'GI_FINAL_PENDIENTE', 'REQ_TECNICOS_APROBADOS'].includes(step.estado)) {
+      this.router.navigate(['/definiendo', this.featureId], { queryParams: { historial: 'true' } });
+    } else if (['GENERANDO_HU', 'HU_APROBADAS', 'LISTA_PARA_DESARROLLO'].includes(step.estado)) {
+      this.router.navigate(['/generando-hu', this.featureId], { queryParams: { historial: 'true' } });
     }
     // BORRADOR sin pantalla de vista previa — no navegar
   }
@@ -265,11 +269,17 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
     } else if (['ELICITANDO', 'ELICITACION_COMPLETADA', 'GI_BORRADOR'].includes(estado)) {
       // Mismo componente — quitar query param reactivamente
       this.router.navigate([], { relativeTo: this.route, queryParams: {} });
-    } else if (['DEFINIENDO_REQ_TECNICOS', 'GI_FINAL_PENDIENTE'].includes(estado)) {
+    } else if (['DEFINIENDO_REQ_TECNICOS', 'GI_FINAL_PENDIENTE', 'REQ_TECNICOS_APROBADOS'].includes(estado)) {
       this.router.navigate(['/definiendo', this.featureId]);
+    } else if (['GENERANDO_HU', 'HU_APROBADAS', 'LISTA_PARA_DESARROLLO'].includes(estado)) {
+      this.router.navigate(['/generando-hu', this.featureId]);
     } else {
       this.router.navigate(['/']);
     }
+  }
+
+  onFutureStepClick(step: StepInfo): void {
+    this.toast.info('Paso futuro', `Esta feature aún no ha llegado al estado "${step.label}".`);
   }
 
   /** Hidrata el historial de mensajes desde el MCP al cargar la página */

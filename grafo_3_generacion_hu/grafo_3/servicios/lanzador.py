@@ -110,6 +110,53 @@ def lanzar_grafo_3(feature_id: str, proyecto_id: str = "") -> asyncio.Task:  # t
     )
 
 
+async def _continuar_desde_checkpoint(feature_id: str) -> None:
+    """Reanuda el Grafo 3 desde el último checkpoint guardado (sin Command).
+
+    Útil para reintentar la ejecución tras un error en un nodo, sin resetear
+    el estado ni requerir un Command de HITL.
+    """
+    graph = get_graph()
+    config = {"configurable": {"thread_id": feature_id}}
+
+    log = logger.bind(feature_id=feature_id, grafo="grafo_3")
+    start_time = time.monotonic()
+    log.info("lanzador.CONTINUANDO_DESDE_CHECKPOINT")
+
+    try:
+        async for event in graph.astream_events(None, config, version="v2"):
+            await _procesar_evento_langgraph(feature_id, event)
+
+        total_s = time.monotonic() - start_time
+        grafo_duracion_segundos.labels(grafo="grafo_3", resultado="continuado").observe(total_s)
+        log.info("lanzador.CONTINUADO_COMPLETADO", total_elapsed_ms=round(total_s * 1000, 2))
+
+    except Exception as exc:
+        total_s = time.monotonic() - start_time
+        grafo_duracion_segundos.labels(grafo="grafo_3", resultado="continuado_error").observe(total_s)
+        log.error("lanzador.CONTINUADO_ERROR", error=str(exc), exc_info=True)
+        await ws_manager.broadcast(
+            feature_id,
+            build_evento(
+                tipo=TipoEventoWS.GRAFO_ERROR,
+                feature_id=feature_id,
+                payload=payload_grafo_error(
+                    nodo="lanzador.continuar",
+                    error=str(exc),
+                    reintentos=0,
+                ),
+            ),
+        )
+
+
+def continuar_grafo_3(feature_id: str) -> asyncio.Task:  # type: ignore[type-arg]
+    """Retoma el Grafo 3 desde el último checkpoint guardado, como tarea no bloqueante."""
+    return asyncio.create_task(
+        _continuar_desde_checkpoint(feature_id=feature_id),
+        name=f"grafo_3_continuar_{feature_id}",
+    )
+
+
 async def reanudar_grafo_3(
     feature_id: str,
     interrupt_id: str,

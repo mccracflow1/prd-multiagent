@@ -26,7 +26,7 @@
       } @else if (i === currentStepIndex()) {
         <span class="bc-active"><span class="bc-dot"></span>{{ step.label }}</span>
       } @else {
-        <span class="bc-sep" aria-hidden="true">——</span><span class="bc-pending">{{ step.label }}</span>
+        <span class="bc-sep" aria-hidden="true">——</span><button class="bc-pending" (click)="onFutureStepClick(step)">{{ step.label }}</button>
       }
     }
   </div>
@@ -35,35 +35,53 @@
   @if (cargando()) {
     <div class="loading-full">Cargando...</div>
   } @else {
-    <div class="main">
 
-      <!-- ── PANEL PRINCIPAL ──────────────────────────────────────────────── -->
-      <div class="left">
-        <div class="lhdr">
+    <!-- ── BANNER HISTORIAL ──────────────────────────────────────────────── -->
+    @if (modoHistorial()) {
+      <div class="historial-banner">
+        <span class="historial-badge">MODO HISTORIAL</span>
+        <span class="historial-label">Vista de lectura — estado actual:
+          <strong>{{ feature()?.estado_flujo_feature }}</strong>
+        </span>
+        <button class="historial-volver" (click)="volverAlEstadoActual()">Estado actual →</button>
+      </div>
+    }
+
+    <!-- ── WORKSPACE (2 columnas) ─────────────────────────────────────────── -->
+    <div class="workspace">
+
+      <!-- ── PANEL IZQUIERDO: log de actividad ─────────────────────────────── -->
+      <div class="panel-log">
+        <!-- ── Panel header: log ──────────────────────────────────────────── -->
+        <div class="rhdr">
+          <span class="rtab rtab-active" style="cursor:default">Actividad</span>
+          <div style="flex:1"></div>
+          @if (rondaActual() > 0 && !grafoTerminado()) {
+            <span class="ronda-badge">Ronda {{ rondaActual() }}</span>
+          }
           @if (husAprobadas()) {
-            <span class="lhdr-title">Generacion de HUs — Completada</span>
-            <div class="lhdr-meta"><span class="meta-verde">HUs aprobadas</span></div>
-          } @else {
-            <span class="lhdr-title">Generando Historias de Usuario</span>
-            <div class="lhdr-meta">
-              <span class="meta-badge-id">Grafo 3</span>
-              <span class="meta-azul"><span class="meta-dot"></span>6 workers especializados</span>
-            </div>
+            <span class="rtab-badge rtab-badge-green" style="margin-right:12px">HUs aprobadas</span>
+          } @else if (tieneInterruptActivo) {
+            <span class="rtab-badge rtab-badge-amber" style="margin-right:12px">Esperando PO</span>
+          } @else if (!grafoTerminado()) {
+            <span class="rtab-badge rtab-badge-live" style="margin-right:12px">
+              <span class="status-dot"></span>Generando
+            </span>
           }
         </div>
 
-        <!-- Chat -->
-        <div class="chat" #chatEl>
+        <div class="log-scroll" #logEl>
           @if (mensajes().length === 0) {
-            <div class="chat-empty">
-              <p>Iniciando generacion de Historias de Usuario...</p>
-              <p class="chat-empty-sub">Los aportes de los workers aparecen aqui automaticamente.</p>
+            <div class="log-empty">
+              <p>Iniciando Grafo 3...</p>
+              <p class="log-empty-sub">Los aportes de los workers apareceran aqui automaticamente.</p>
             </div>
           }
+
           @for (msg of mensajes(); track msg.timestamp.getTime()) {
 
             @if (msg.tipo === 'worker') {
-              <div class="msg-worker">
+              <div class="log-msg log-msg-worker">
                 <span class="chip {{ chipClase(msg.subagente ?? '') }}">{{ msg.subagente }}</span>
                 @if (msg.workerCard; as wc) {
                   <div class="bubble bubble-worker">
@@ -78,46 +96,27 @@
               </div>
 
             } @else if (msg.tipo === 'ronda') {
-              <div class="sistema-msg" style="border-color:#4b5563;color:var(--tx-muted)">
+              <div class="sistema-msg sistema-ronda">
                 &#9839; {{ msg.texto }}
               </div>
 
             } @else if (msg.tipo === 'critico') {
-              <div class="msg-worker">
+              <div class="log-msg log-msg-worker">
                 <span class="chip chip-critico">{{ msg.subagente ?? 'Sub Critico HU' }}</span>
                 @if (msg.criticoCard; as cc) {
                   <div class="bubble bubble-critico">
                     @if (cc.analisis) { <p class="msg-text">{{ cc.analisis }}</p> }
-                    @if (cc.husValidas) {
-                      <div class="worker-qs">
-                        <span class="worker-items-lbl">HUs validas: {{ cc.husValidas }}</span>
-                        @if (cc.husPendientes) {
-                          <span class="worker-items-lbl worker-items-amber">HUs pendientes: {{ cc.husPendientes }}</span>
-                        }
-                      </div>
-                    }
                     @if (cc.completitudTotal) {
-                      <div class="sistema-msg" style="margin-top:6px;background:rgba(34,197,94,.12);color:#4ade80;border-color:#4ade80">&#10003; Todas las HUs revisadas — Listas para aprobacion del PO</div>
+                      <div class="sistema-msg" style="margin-top:6px;background:rgba(34,197,94,.12);color:#4ade80;border-color:#4ade80">
+                        &#10003; Todas las HUs revisadas — Listas para aprobacion del PO
+                      </div>
                     }
                   </div>
                 }
               </div>
 
-            } @else if (msg.tipo === 'interrupt' && msg.interruptCard) {
-              <div class="interrupt-card-po">
-                @if (msg.interruptCard.tipo === 'PLAN_REVISION') {
-                  <span class="interrupt-lbl interrupt-lbl-blue">REVISION PLAN HU — PO</span>
-                  @if (msg.interruptCard.resumen) { <p class="interrupt-resumen">{{ msg.interruptCard.resumen }}</p> }
-                  <p class="interrupt-sub">Revise el plan de Historias de Usuario y apruebe o rechace.</p>
-                } @else {
-                  <span class="interrupt-lbl interrupt-lbl-green">REVISION HUs — PO</span>
-                  @if (msg.interruptCard.resumen) { <p class="interrupt-resumen">{{ msg.interruptCard.resumen }}</p> }
-                  <p class="interrupt-sub">Revise las Historias de Usuario generadas y apruebe o solicite iteracion.</p>
-                }
-              </div>
-
             } @else if (msg.tipo === 'po') {
-              <div class="msg-po">
+              <div class="log-msg log-msg-po">
                 <span class="chip chip-po-actor">PO</span>
                 <div class="bubble bubble-po"><p class="msg-text">{{ msg.texto }}</p></div>
               </div>
@@ -128,67 +127,275 @@
 
           }
         </div>
+      </div>
 
-        <!-- ── ZONA INFERIOR ──────────────────────────────────────────────── -->
-        @if (husAprobadas()) {
-          <div class="action-zone action-zone-done">
+      <!-- ── PANEL DERECHO: pestañas Plan | HUs ────────────────────────────── -->
+      <div class="panel-content">
+
+        <!-- Tab bar -->
+        <div class="rhdr">
+          <button class="rtab" [class.rtab-active]="tabDer() === 'plan'" (click)="tabDer.set('plan')">
+            Plan de Desarrollo
+            @if (planTotalHus() > 0) {
+              <span class="rtab-badge">{{ planTotalHus() }} HUs est.</span>
+            }
+            @if (tieneInterruptActivo && esInterruptPlanRevision) {
+              <span class="rtab-badge rtab-badge-amber">revision pendiente</span>
+            }
+          </button>
+          <button class="rtab" [class.rtab-active]="tabDer() === 'hus'" (click)="tabDer.set('hus')">
+            Historias de Usuario
+            @if (husDetalles().length > 0) {
+              <span class="rtab-badge rtab-badge-green">{{ husDetalles().length }}</span>
+            } @else if (husLista().length > 0) {
+              <span class="rtab-badge rtab-badge-live">{{ husLista().length }} &#11044;</span>
+            }
+            @if (tieneInterruptActivo && esInterruptHuRevision) {
+              <span class="rtab-badge rtab-badge-amber">revision pendiente</span>
+            }
+          </button>
+        </div>
+
+        <!-- ── Pestaña: Plan de Desarrollo ─────────────────────────────────── -->
+        @if (tabDer() === 'plan') {
+          @if (planActual(); as plan) {
+            <div class="content-scroll">
+              @if (plan.objetivos.length > 0) {
+                <div class="plan-section">
+                  <span class="plan-section-lbl">Objetivos</span>
+                  <ul class="plan-objetivos">
+                    @for (obj of plan.objetivos; track obj) {
+                      <li>{{ obj }}</li>
+                    }
+                  </ul>
+                </div>
+              }
+
+              @if (plan.componentes.length > 0) {
+                <div class="plan-section">
+                  <span class="plan-section-lbl">Componentes ({{ plan.componentes.length }})</span>
+                  <div class="plan-componentes">
+                    @for (comp of plan.componentes; track comp.nombre) {
+                      <div class="plan-comp-card">
+                        <div class="plan-comp-header">
+                          <span class="chip {{ chipClase(comp.worker) }}">{{ comp.worker }}</span>
+                          <span class="plan-comp-nombre">{{ comp.nombre }}</span>
+                          <span class="plan-comp-hus">{{ comp.hus_estimadas }} HUs</span>
+                        </div>
+                        <p class="plan-comp-desc">{{ comp.descripcion }}</p>
+                        @if (comp.areas_funcionales.length > 0) {
+                          <div class="plan-comp-areas">
+                            @for (area of comp.areas_funcionales; track area) {
+                              <span class="plan-area-tag">{{ area }}</span>
+                            }
+                          </div>
+                        }
+                      </div>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          } @else {
+            <div class="content-empty">
+              <div class="content-empty-inner">
+                <span class="waiting-dot"></span>
+                <p class="waiting-text">El plan de desarrollo aparecer aqui.</p>
+              </div>
+            </div>
+          }
+        }
+
+        <!-- ── Pestaña: Historias de Usuario ────────────────────────────────── -->
+        @if (tabDer() === 'hus') {
+          @if (husDetalles().length > 0) {
+            <div class="content-scroll">
+              @if (cargandoHUs()) {
+                <div class="content-empty"><div class="content-empty-inner"><span class="waiting-dot"></span><p class="waiting-text">Cargando HUs...</p></div></div>
+              }
+              @for (grupo of husAgrupadas(); track grupo.componente) {
+                <div class="hu-group">
+                  <div class="hu-group-hdr">
+                    <span class="chip {{ chipClase(grupo.worker) }}">{{ grupo.worker }}</span>
+                    <span class="hu-group-nombre">{{ grupo.componente }}</span>
+                    <span class="hu-group-count">{{ grupo.hus.length }}</span>
+                  </div>
+                  @for (hu of grupo.hus; track hu.id) {
+                    <div class="hu-card">
+                      <div class="hu-card-hdr">
+                        <span class="hu-id">{{ hu.id.slice(-6).toUpperCase() }}</span>
+                        @if (globalIndexMap().get(hu.id); as idx) {
+                          <span class="hu-orden-badge">#{{ idx }}</span>
+                        }
+                        @if (hu.story_points) {
+                          <span class="hu-sp-badge">{{ hu.story_points }} SP</span>
+                        }
+                        @if (hu.estado === 'APROBADA') {
+                          <span class="hu-estado hu-aprobada">&#10003; Aprobada</span>
+                        }
+                      </div>
+                      <p class="hu-titulo">{{ hu.titulo }}</p>
+                      @if (hu.descripcion) {
+                        <p class="hu-desc">{{ hu.descripcion }}</p>
+                      }
+
+                      @if (hu.modulos_impactados?.length) {
+                        <div class="hu-modulos-chips">
+                          @for (mod of hu.modulos_impactados; track mod) {
+                            <span class="hu-modulo-tag">{{ mod }}</span>
+                          }
+                        </div>
+                      }
+
+                      @if (hu.pasos_flujo?.length) {
+                        <div class="hu-section">
+                          <span class="hu-section-lbl">Flujo</span>
+                          <ol class="hu-flujo-list">
+                            @for (paso of hu.pasos_flujo; track $index) {
+                              <li>{{ paso }}</li>
+                            }
+                          </ol>
+                        </div>
+                      }
+
+                      @if (hu.notas_tecnicas?.length) {
+                        <div class="hu-section">
+                          <span class="hu-section-lbl">Notas tecnicas</span>
+                          <ul class="hu-notas-list">
+                            @for (nota of hu.notas_tecnicas; track $index) {
+                              <li>{{ nota }}</li>
+                            }
+                          </ul>
+                        </div>
+                      }
+
+                      @if (hu.dependencias?.length) {
+                        <div class="hu-section">
+                          <span class="hu-section-lbl">Depende de</span>
+                          <div class="hu-deps">
+                            @for (dep of hu.dependencias; track dep) {
+                              <span class="hu-dep-ref">{{ dep }}</span>
+                            }
+                          </div>
+                        </div>
+                      }
+
+                      @if (hu.criterios; as criterios) {
+                        @if (criterios.length) {
+                          <div class="hu-section">
+                            <span class="hu-section-lbl">Criterios de aceptacion ({{ criterios.length }})</span>
+                            <div class="hu-criterios">
+                              @for (c of criterios; track c.id) {
+                                <div class="hu-criterio-card">
+                                  <span class="hu-criterio-escenario hu-criterio-{{ c.escenario.toLowerCase() }}">{{ c.escenario }}</span>
+                                  <div class="gherkin-rows">
+                                    <p class="gherkin-row"><span class="gherkin-kw">Dado</span> {{ c.dado }}</p>
+                                    <p class="gherkin-row"><span class="gherkin-kw">Cuando</span> {{ c.cuando }}</p>
+                                    <p class="gherkin-row"><span class="gherkin-kw">Entonces</span> {{ c.entonces }}</p>
+                                  </div>
+                                </div>
+                              }
+                            </div>
+                          </div>
+                        }
+                      }
+
+                      @if (hu.comentario_po) {
+                        <p class="hu-comentario-po">&#128100; {{ hu.comentario_po }}</p>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          } @else if (husLista().length > 0) {
+            <!-- Tiles en vivo durante generacion -->
+            <div class="content-scroll">
+              <div class="hu-tiles-grid">
+                @for (tile of husLista(); track tile.hu_id) {
+                  <div class="hu-tile">
+                    <span class="chip {{ chipClase(tile.worker) }}">{{ tile.worker }}</span>
+                    <p class="hu-tile-titulo">{{ tile.titulo }}</p>
+                  </div>
+                }
+              </div>
+            </div>
+          } @else {
+            <div class="content-empty">
+              <div class="content-empty-inner">
+                <span class="waiting-dot"></span>
+                <p class="waiting-text">Las Historias de Usuario apareceran aqui cuando sean generadas.</p>
+              </div>
+            </div>
+          }
+        }
+
+      </div><!-- /panel-content -->
+
+    </div><!-- /workspace -->
+
+    <!-- ── ACTION BAR ────────────────────────────────────────────────────────── -->
+    <div class="action-bar">
+      @if (husAprobadas()) {
+        <div class="action-row">
+          <div class="action-status">
             <span class="az-label">&#10003; Historias de Usuario aprobadas</span>
             <p class="az-sub">Las HUs estan disponibles para el equipo de desarrollo. El sprint puede comenzar.</p>
-            <button class="btn-gray-sm" (click)="volver()">&#8592; Dashboard</button>
           </div>
+          <button class="btn-gray-sm" (click)="volver()">&#8592; Dashboard</button>
+        </div>
 
-        } @else if (tieneInterruptActivo && esInterruptPlanRevision) {
-          <div class="input-area">
-            @if (modoRechazoPlan()) {
-              <div class="input-row">
-                <textarea class="input-box input-box-ta" placeholder="Motivo del rechazo del plan..."
-                  [value]="rechazoPlanTexto()" (input)="rechazoPlanTexto.set($any($event.target).value)" rows="3"></textarea>
-              </div>
-              <div class="input-row">
-                <button class="btn-enviar btn-rechazar" [disabled]="respondiendo() || !rechazoPlanTexto().trim()" (click)="rechazarPlan()">Rechazar plan &#10005;</button>
-                <button class="btn-gray-sm" (click)="modoRechazoPlan.set(false)">Cancelar</button>
-              </div>
-            } @else {
-              <div class="input-row">
-                <button class="btn-confirmar-cierre" [disabled]="respondiendo()" (click)="aprobarPlan()">&#10003; Aprobar Plan HU</button>
-                <button class="btn-gray-sm btn-ajuste" [disabled]="respondiendo()" (click)="modoRechazoPlan.set(true)">Rechazar plan</button>
-              </div>
-            }
+      } @else if (tieneInterruptActivo && esInterruptPlanRevision) {
+        @if (modoRechazoPlan()) {
+          <div class="action-row action-row-col">
+            <textarea class="input-box input-box-ta" placeholder="Motivo del rechazo del plan..."
+              [value]="rechazoPlanTexto()" (input)="rechazoPlanTexto.set($any($event.target).value)" rows="2"></textarea>
+            <div class="action-btns">
+              <button class="btn-rechazar" [disabled]="respondiendo() || !rechazoPlanTexto().trim()" (click)="rechazarPlan()">Rechazar plan &#10005;</button>
+              <button class="btn-gray-sm" (click)="modoRechazoPlan.set(false)">Cancelar</button>
+            </div>
           </div>
-
-        } @else if (tieneInterruptActivo && esInterruptHuRevision) {
-          <div class="input-area">
-            @if (modoIteracion()) {
-              <div class="input-row">
-                <textarea class="input-box input-box-ta" placeholder="Instrucciones para la iteracion..."
-                  [value]="iteracionTexto()" (input)="iteracionTexto.set($any($event.target).value)" rows="3"></textarea>
-              </div>
-              <div class="input-row">
-                <button class="btn-enviar" [disabled]="respondiendo() || !iteracionTexto().trim()" (click)="solicitarIteracion()">Solicitar iteracion &#8635;</button>
-                <button class="btn-gray-sm" (click)="modoIteracion.set(false)">Cancelar</button>
-              </div>
-            } @else {
-              <div class="input-row">
-                <button class="btn-confirmar-cierre" [disabled]="respondiendo()" (click)="aprobarHUs()">&#10003; Aprobar Historias de Usuario</button>
-                <button class="btn-gray-sm btn-ajuste" [disabled]="respondiendo()" (click)="modoIteracion.set(true)">Solicitar iteracion</button>
-              </div>
-            }
-          </div>
-
         } @else {
-          <div class="input-area">
-            <div class="input-row">
-              <div class="input-box-ph">
-                <span class="waiting-dot"></span>
-                <span class="waiting-text">Workers generando Historias de Usuario...</span>
-              </div>
-              <button class="btn-gray-sm" (click)="volver()">&#8592; Dashboard</button>
+          <div class="action-row">
+            <span class="action-hint">&#8595; Revise el Plan de HUs (panel derecho) antes de aprobar.</span>
+            <div class="action-btns">
+              <button class="btn-aprobar" [disabled]="respondiendo()" (click)="aprobarPlan()">&#10003; Aprobar Plan</button>
+              <button class="btn-gray-sm" [disabled]="respondiendo()" (click)="modoRechazoPlan.set(true)">Rechazar plan</button>
             </div>
           </div>
         }
-      </div>
 
-    </div>
+      } @else if (tieneInterruptActivo && esInterruptHuRevision) {
+        @if (modoIteracion()) {
+          <div class="action-row action-row-col">
+            <textarea class="input-box input-box-ta" placeholder="Instrucciones para la iteracion de HUs..."
+              [value]="iteracionTexto()" (input)="iteracionTexto.set($any($event.target).value)" rows="2"></textarea>
+            <div class="action-btns">
+              <button class="btn-enviar" [disabled]="respondiendo() || !iteracionTexto().trim()" (click)="solicitarIteracion()">Solicitar iteracion &#8635;</button>
+              <button class="btn-gray-sm" (click)="modoIteracion.set(false)">Cancelar</button>
+            </div>
+          </div>
+        } @else {
+          <div class="action-row">
+            <span class="action-hint">&#8595; Revise las Historias de Usuario (panel derecho) antes de aprobar.</span>
+            <div class="action-btns">
+              <button class="btn-aprobar" [disabled]="respondiendo()" (click)="aprobarHUs()">&#10003; Aprobar HUs</button>
+              <button class="btn-gray-sm" [disabled]="respondiendo()" (click)="modoIteracion.set(true)">Solicitar iteracion</button>
+            </div>
+          </div>
+        }
+
+      } @else {
+        <div class="action-row">
+          <div class="waiting-indicator">
+            <span class="waiting-dot"></span>
+            <span class="waiting-text">Workers generando Historias de Usuario...</span>
+          </div>
+          <button class="btn-gray-sm" (click)="volver()">&#8592; Dashboard</button>
+        </div>
+      }
+    </div><!-- /action-bar -->
+
   }
 
 </div>

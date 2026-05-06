@@ -37,7 +37,7 @@ class Settings(BaseSettings):
 
     # --- Loop de generación de HUs ---
     max_rondas_sin_progreso: int = 2   # Escala HUs sin cobertura al PO
-    max_rondas_total: int = 4          # Hard limit — finaliza con lo disponible
+    max_rondas_total: int = 1          # Hard limit — 1 ronda produce exactamente las HUs planificadas
     min_rondas_antes_cierre: int = 1   # El Sub Crítico puede declarar completitud desde ronda 1
 
     # --- Actor PO (usuario fijo del sistema) ---

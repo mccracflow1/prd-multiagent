@@ -155,6 +155,9 @@ class EscenarioGherkin(str, enum.Enum):
     EXITOSO = "EXITOSO"
     ERROR = "ERROR"
     REGLA_NEGOCIO = "REGLA_NEGOCIO"
+    PERFORMANCE = "PERFORMANCE"
+    SEGURIDAD = "SEGURIDAD"
+    CONCURRENCIA = "CONCURRENCIA"
 
 
 class EstadoPRD(str, enum.Enum):
@@ -427,6 +430,13 @@ class HistoriaUsuario(Base):
     estado: Mapped[EstadoHU] = mapped_column(Enum(EstadoHU, name="estado_hu"), default=EstadoHU.BORRADOR, nullable=False)
     comentario_po: Mapped[str | None] = mapped_column(Text, nullable=True)
     creada_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # ── Campos enriquecidos ────────────────────────────────────────────────────
+    pasos_flujo: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    notas_tecnicas: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    story_points: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    dependencias: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    modulos_impactados: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    orden: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     plan_desarrollo: Mapped["PlanDesarrollo"] = relationship("PlanDesarrollo", back_populates="historias")
     criterios: Mapped[list["CriterioGherkin"]] = relationship("CriterioGherkin", back_populates="historia_usuario", cascade="all, delete-orphan")

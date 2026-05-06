@@ -26,7 +26,7 @@
       } @else if (i === currentStepIndex()) {
         <span class="bc-active"><span class="bc-dot"></span>{{ step.label }}</span>
       } @else {
-        <span class="bc-sep" aria-hidden="true">——</span><span class="bc-pending">{{ step.label }}</span>
+        <span class="bc-sep" aria-hidden="true">——</span><button class="bc-pending" (click)="onFutureStepClick(step)">{{ step.label }}</button>
       }
     }
   </div>
@@ -39,8 +39,11 @@
     <!-- ── BANNER HISTORIAL ──────────────────────────────────────────────── -->
     @if (modoHistorial()) {
       <div class="historial-banner">
-        <span class="historial-banner-ico">📋</span>
-        <span>Modo historial — vista de solo lectura. Las acciones de respuesta están deshabilitadas.</span>
+        <span class="historial-badge">MODO HISTORIAL</span>
+        <span class="historial-label">Vista de lectura — estado actual:
+          <strong>{{ feature()?.estado_flujo_feature }}</strong>
+        </span>
+        <button class="historial-volver" (click)="volverAlEstadoActual()">Estado actual →</button>
       </div>
     }
 

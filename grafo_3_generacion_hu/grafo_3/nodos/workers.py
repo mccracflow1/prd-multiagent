@@ -20,7 +20,7 @@ from langchain_openai import AzureChatOpenAI
 
 from grafo_3.config import get_settings
 from grafo_3.estado import Grafo3Estado
-from grafo_3.herramientas.mcp_hu import crear_hus_batch
+from grafo_3.herramientas.mcp_hu import crear_hus_batch, limpiar_hus_plan
 from grafo_3.observabilidad.metricas import generacion_workers_ejecutados_total, hus_generadas_total
 from grafo_3.prompts.agentes import (
     SUB_BACKEND_SYSTEM,
@@ -83,9 +83,10 @@ async def ejecutar_worker(
         log.error("ejecutar_worker.SISTEMA_PROMPT_NO_ENCONTRADO")
         return {"worker": worker_name, "ronda": ronda, "error": "Sistema prompt no encontrado", "historias": []}
 
-    system_prompt = system_template.format(
-        componente_nombre=componente_nombre,
-        componente_descripcion=componente_descripcion,
+    system_prompt = (
+        system_template
+        .replace("{componente_nombre}", componente_nombre)
+        .replace("{componente_descripcion}", componente_descripcion)
     )
 
     log.info("ejecutar_worker.INICIO", componente=componente_nombre)
@@ -155,14 +156,15 @@ async def ejecutar_worker(
         hus_creadas: list[dict[str, Any]] = []
         if plan_id and historias_raw:
             try:
-                # Enriquecer cada historia con worker y componente
+                # Enriquecer cada historia con worker, componente y orden fallback
                 historias_enriquecidas = [
                     {
                         **h,
                         "worker_responsable": worker_name,
                         "componente_desarrollo": componente_nombre,
+                        "orden": h.get("orden") or (i + 1),  # fallback posicional si el LLM omite el campo
                     }
-                    for h in historias_raw
+                    for i, h in enumerate(historias_raw)
                 ]
                 hus_creadas = await crear_hus_batch(
                     plan_desarrollo_id=plan_id,
@@ -259,6 +261,13 @@ async def ejecutar_workers_paralelo(estado: Grafo3Estado) -> dict[str, Any]:
     log = logger.bind(feature_id=feature_id, ronda=ronda, nodo="ejecutar_workers_paralelo")
     log.info("ejecutar_workers_paralelo.INICIO")
 
+    # Limpieza MANDATORIA antes de generar: si falla tras los 3 reintentos de tenacity,
+    # la excepción propaga y los workers NO corren, evitando HUs duplicadas en DB.
+    if not plan_id:
+        raise ValueError("ejecutar_workers_paralelo: plan_id vacío, no se puede garantizar limpieza previa")
+    eliminadas = await limpiar_hus_plan(plan_id)
+    log.info("ejecutar_workers_paralelo.PLAN_LIMPIADO", eliminadas=eliminadas, ronda=ronda)
+
     await ws_manager.broadcast(
         feature_id,
         build_evento(
@@ -307,10 +316,14 @@ async def ejecutar_workers_paralelo(estado: Grafo3Estado) -> dict[str, Any]:
     from grafo_3.observabilidad.metricas import generacion_rondas_total
     generacion_rondas_total.labels(grafo="grafo_3").inc()
 
+    # Siempre usar solo hus_ronda: la DB fue limpiada antes de generar,
+    # así que hus_previas en estado es obsoleto.
+    hus_acumuladas = hus_ronda
+
     return {
         "ronda_actual": ronda,
         "aportes_ronda": aportes,
-        "hus_generadas": hus_previas + hus_ronda,
+        "hus_generadas": hus_acumuladas,
         "hus_en_iteracion": [],      # Reset
         "comentarios_po": {},        # Reset
         "po_solicito_iteracion": False,

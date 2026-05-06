@@ -77,22 +77,22 @@ async def leer_plan(feature_id: str) -> dict[str, Any] | None:
 
 
 @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10), reraise=True)
-async def aprobar_plan(plan_id: str, aprobado_por: str) -> dict[str, Any]:
+async def aprobar_plan(plan_id: str, aprobado_por: str | None = None) -> dict[str, Any]:
     """Marca el PlanDesarrollo como APROBADO en MCP.
 
     Returns:
         PlanDesarrolloRead actualizado.
     """
-    log = logger.bind(plan_id=plan_id, aprobado_por=aprobado_por)
+    log = logger.bind(plan_id=plan_id)
     tracer = get_tracer()
     with tracer.start_as_current_span("mcp.plan_aprobar") as span:
         span.set_attribute("mcp.tool", "plan_aprobar")
         t = time.monotonic()
         try:
-            result = await mcp_client.call_tool(
-                "plan_aprobar",
-                {"plan_id": plan_id, "aprobado_por": aprobado_por},
-            )
+            args: dict[str, Any] = {"plan_id": plan_id}
+            if aprobado_por:
+                args["aprobado_por"] = aprobado_por
+            result = await mcp_client.call_tool("plan_aprobar", args)
             span.set_attribute("mcp.duration_ms", round((time.monotonic() - t) * 1000, 2))
             log.info("mcp_plan.aprobado")
             return result  # type: ignore[no-any-return]

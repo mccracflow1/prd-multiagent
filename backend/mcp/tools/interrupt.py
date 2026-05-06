@@ -74,12 +74,17 @@ async def interrupt_crear(
 @mcp.tool()
 async def interrupt_leer_activo(
     feature_id: str,
+    grafo_id: str | None = None,
 ) -> dict | None:
     """
-    Lee el InterruptHITL activo (ESPERANDO_RESPUESTA) o RESPONDIDO para una feature.
+    Lee el InterruptHITL activo (ESPERANDO_RESPUESTA) para una feature.
 
-    El grafo llama esto tras reanudar (Command resume) para obtener la respuesta
-    del humano y continuar la ejecución.
+    El grafo llama esto para verificar si hay un interrupt activo antes de
+    procesar una respuesta del humano.
+
+    grafo_id: si se proporciona, filtra sólo los interrupts de ese grafo.
+      Recomendado para evitar colisiones entre grafos en la misma feature.
+      Valores válidos: "GRAFO_0", "GRAFO_1", "GRAFO_2", "GRAFO_3", "GRAFO_4".
 
     Retorna None si no hay interrupt activo o pendiente de procesar.
 
@@ -90,6 +95,8 @@ async def interrupt_leer_activo(
     """
     async with get_session() as db:
         interrupt = await interrupt_service.get_activo(
-            db, feature_id=uuid.UUID(feature_id)
+            db,
+            feature_id=uuid.UUID(feature_id),
+            grafo_id=grafo_id,
         )
         return _ser(interrupt)

@@ -29,7 +29,7 @@
           <span class="bc-dot"></span>{{ step.label }}
         </span>
       } @else {
-        <span class="bc-sep" aria-hidden="true">——</span><span class="bc-pending">{{ step.label }}</span>
+        <span class="bc-sep" aria-hidden="true">——</span><button class="bc-pending" (click)="onFutureStepClick(step)">{{ step.label }}</button>
       }
     }
   </div>

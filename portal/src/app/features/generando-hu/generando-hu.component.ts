@@ -3,6 +3,7 @@
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { HitlService } from '../../core/services/hitl.service';
@@ -21,7 +22,6 @@ interface MensajeChat {
   texto?: string;
   workerCard?: WorkerCard;
   criticoCard?: CriticoCard;
-  interruptCard?: InterruptCard;
   rondaNum?: number;
   timestamp: Date;
 }
@@ -37,15 +37,60 @@ interface CriticoCard {
   ronda: number;
   analisis: string;
   completitudTotal: boolean;
-  husValidas?: number;
-  husPendientes?: number;
 }
 
-interface InterruptCard {
-  tipo: 'PLAN_REVISION' | 'HU_REVISION';
-  interruptId: string;
-  resumen?: string;
-  ronda?: number;
+interface ComponentePlan {
+  nombre: string;
+  worker: string;
+  descripcion: string;
+  hus_estimadas: number;
+  areas_funcionales: string[];
+}
+
+interface PlanDesarrollo {
+  objetivos: string[];
+  componentes: ComponentePlan[];
+}
+
+interface HuTile {
+  hu_id: string;
+  titulo: string;
+  worker: string;
+  componente: string;
+}
+
+interface HuDetalle {
+  id: string;
+  plan_desarrollo_id: string;
+  titulo: string;
+  descripcion: string;
+  worker_responsable: string;
+  componente_desarrollo: string;
+  estado: string;
+  comentario_po?: string;
+  // ── Campos enriquecidos ──────────────────────────────────────────
+  pasos_flujo?: string[];
+  notas_tecnicas?: string[];
+  story_points?: number;
+  dependencias?: string[];
+  modulos_impactados?: string[];
+  orden?: number;
+  criterios?: CriterioGherkin[];
+}
+
+interface CriterioGherkin {
+  id: string;
+  hu_id: string;
+  escenario: 'EXITOSO' | 'ERROR' | 'REGLA_NEGOCIO' | 'PERFORMANCE' | 'SEGURIDAD' | 'CONCURRENCIA';
+  dado: string;
+  cuando: string;
+  entonces: string;
+}
+
+interface HuGroup {
+  componente: string;
+  worker: string;
+  hus: HuDetalle[];
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -73,9 +118,10 @@ function chipClasePor(subagente: string): string {
 })
 export class GenerandoHuComponent implements OnInit, OnDestroy {
   readonly themeSvc = inject(ThemeService);
+  private http = inject(HttpClient);
   steps = STEPS;
 
-  @ViewChild('chatEl') chatEl!: ElementRef<HTMLDivElement>;
+  @ViewChild('logEl') logEl!: ElementRef<HTMLDivElement>;
 
   feature      = signal<Feature | null>(null);
   interrupt    = signal<InterruptHITL | null>(null);
@@ -83,16 +129,77 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
   cargando     = signal(true);
   respondiendo = signal(false);
 
+  // Plan y HUs
+  planActual     = signal<PlanDesarrollo | null>(null);
+  planId         = signal<string>('');
+  planTotalHus   = signal<number>(0);
+  husLista       = signal<HuTile[]>([]);       // tiles en vivo desde WS
+  husDetalles    = signal<HuDetalle[]>([]);    // detalle completo desde API
+  cargandoHUs    = signal(false);
+
   // Estado en tiempo real
   rondaActual    = signal<number>(0);
   grafoTerminado = signal(false);
   husAprobadas   = signal(false);
+
+  // Historial mode — read-only, loaded from ?historial=true
+  modoHistorial  = signal(false);
+
+  // Pestaña activa del panel derecho
+  tabDer = signal<'plan' | 'hus'>('plan');
 
   // HITL
   rechazoPlanTexto = signal('');
   iteracionTexto   = signal('');
   modoRechazoPlan  = signal(false);
   modoIteracion    = signal(false);
+
+  // Computed: HUs agrupadas por componente, ordenadas según plan
+  husAgrupadas = computed<HuGroup[]>(() => {
+    const plan = this.planActual();
+    const componentOrder = new Map<string, number>();
+    if (plan) {
+      plan.componentes.forEach((c, i) => componentOrder.set(c.nombre, i));
+    }
+    const sortedHus = [...this.husDetalles()].sort((a, b) => {
+      const ai = (componentOrder.get(a.componente_desarrollo) ?? 999) * 1000 + (a.orden ?? 999);
+      const bi = (componentOrder.get(b.componente_desarrollo) ?? 999) * 1000 + (b.orden ?? 999);
+      return ai - bi;
+    });
+    const grupos = new Map<string, HuGroup>();
+    for (const hu of sortedHus) {
+      const key = hu.componente_desarrollo || 'General';
+      if (!grupos.has(key)) {
+        grupos.set(key, { componente: key, worker: hu.worker_responsable || '', hus: [] });
+      }
+      grupos.get(key)!.hus.push(hu);
+    }
+    return Array.from(grupos.values()).sort((a, b) =>
+      (componentOrder.get(a.componente) ?? 999) - (componentOrder.get(b.componente) ?? 999)
+    );
+  });
+
+  // Computed: lista plana de HUs ordenadas globalmente (componente_index * 1000 + orden)
+  husOrdenadas = computed<HuDetalle[]>(() => {
+    const plan = this.planActual();
+    const componentOrder = new Map<string, number>();
+    if (plan) {
+      plan.componentes.forEach((c, i) => componentOrder.set(c.nombre, i));
+    }
+    return [...this.husDetalles()].sort((a, b) => {
+      const ai = (componentOrder.get(a.componente_desarrollo) ?? 999) * 1000 + (a.orden ?? 999);
+      const bi = (componentOrder.get(b.componente_desarrollo) ?? 999) * 1000 + (b.orden ?? 999);
+      return ai - bi;
+    });
+  });
+
+  // Computed: mapa hu.id → posición global (1-based) según ordenación global.
+  // Garantiza que cada HU tenga un número único aunque varios workers usen el mismo orden interno.
+  globalIndexMap = computed<Map<string, number>>(() => {
+    const map = new Map<string, number>();
+    this.husOrdenadas().forEach((hu, i) => map.set(hu.id, i + 1));
+    return map;
+  });
 
   currentStepIndex = computed(() => {
     const estado = this.feature()?.estado_flujo_feature;
@@ -113,6 +220,7 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
 
   private featureId = '';
   private wsSub?: Subscription;
+  private queryParamSub?: Subscription;
   private pollTimer?: ReturnType<typeof setInterval>;
 
   constructor(
@@ -126,8 +234,8 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
     effect(() => {
       this.mensajes();
       setTimeout(() => {
-        if (this.chatEl?.nativeElement) {
-          this.chatEl.nativeElement.scrollTop = this.chatEl.nativeElement.scrollHeight;
+        if (this.logEl?.nativeElement) {
+          this.logEl.nativeElement.scrollTop = this.logEl.nativeElement.scrollHeight;
         }
       }, 50);
     });
@@ -135,11 +243,27 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.featureId = this.route.snapshot.paramMap.get('id') ?? '';
+    this.queryParamSub = this.route.queryParamMap.subscribe(params => {
+      const historial = params.get('historial') === 'true';
+      const wasHistorial = this.modoHistorial();
+      this.modoHistorial.set(historial);
+      // When exiting historial mode on the same component instance, reconnect WS
+      if (wasHistorial && !historial && this.feature()) {
+        const estado = this.feature()!.estado_flujo_feature;
+        if (estado === 'GENERANDO_HU') {
+          this.wsSub?.unsubscribe();
+          this.wsSvc.disconnect();
+          this.conectarWS();
+          this.cargarInterruptActivo();
+        }
+      }
+    });
     this.cargarFeature();
   }
 
   ngOnDestroy(): void {
     this.wsSub?.unsubscribe();
+    this.queryParamSub?.unsubscribe();
     this.wsSvc.disconnect();
     this.detenerPolling();
   }
@@ -160,25 +284,78 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
         }
         this.cargando.set(false);
 
+        // Siempre intentar cargar plan (puede existir aunque estemos en GENERANDO_HU)
+        this.cargarPlanYHUs();
+
         if (estado === 'HU_APROBADAS' || estado === 'LISTA_PARA_DESARROLLO') {
           this.grafoTerminado.set(true);
           this.husAprobadas.set(true);
-          this.mensajes.set([{
-            tipo: 'sistema',
-            texto: 'Historias de Usuario aprobadas. El equipo puede comenzar el desarrollo.',
-            timestamp: new Date(),
-          }]);
         } else {
           // GENERANDO_HU: conectar WS + cargar interrupt activo + polling defensivo
-          this.conectarWS();
-          this.cargarInterruptActivo();
-          this.iniciarPolling();
+          if (!this.modoHistorial()) {
+            this.conectarWS();
+            this.cargarInterruptActivo();
+            this.iniciarPolling();
+          }
         }
       },
       error: (e) => {
         this.toast.fromHttpError(e, 'Error al cargar feature');
         this.cargando.set(false);
       },
+    });
+  }
+
+  // ── Plan y HUs desde API ───────────────────────────────────────────────────
+
+  private cargarPlanYHUs(): void {
+    this.http.get<{ id: string; componentes_desarrollo: Record<string, unknown>; total_hus_estimadas: number }[]>(
+      `${environment.apiUrl}/planes-desarrollo/?feature_id=${this.featureId}`
+    ).subscribe({
+      next: (plans) => {
+        if (plans.length > 0) {
+          const plan = plans[0];
+          this.planId.set(plan.id);
+          this.planTotalHus.set(plan.total_hus_estimadas ?? 0);
+          const planData = plan.componentes_desarrollo;
+          if (planData) {
+            this.planActual.set({
+              objetivos: (planData['objetivos'] as string[] | undefined) ?? [],
+              componentes: ((planData['componentes'] as Record<string, unknown>[] | undefined) ?? []).map((c) => ({
+                nombre: String(c['nombre'] ?? ''),
+                worker: String(c['worker'] ?? ''),
+                descripcion: String(c['descripcion'] ?? ''),
+                hus_estimadas: Number(c['hus_estimadas'] ?? 0),
+                areas_funcionales: (c['areas_funcionales'] as string[] | undefined) ?? [],
+              })),
+            });
+          }
+          this.fetchHUsByPlanId(plan.id);
+        }
+      },
+      error: () => {},
+    });
+  }
+
+  private fetchHUs(): void {
+    const planIdVal = this.planId();
+    if (planIdVal) {
+      this.fetchHUsByPlanId(planIdVal);
+    } else {
+      this.cargarPlanYHUs();
+    }
+  }
+
+  private fetchHUsByPlanId(planId: string): void {
+    this.cargandoHUs.set(true);
+    this.http.get<HuDetalle[]>(
+      `${environment.apiUrl}/historias-usuario/?plan_desarrollo_id=${planId}`
+    ).subscribe({
+      next: (hus) => {
+        this.husDetalles.set(hus);
+        this.cargandoHUs.set(false);
+      },
+      error: () => this.cargandoHUs.set(false),
     });
   }
 
@@ -205,7 +382,7 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
       case 'PLAN_HU_LISTO': {
         this.mensajes.update((l) => [...l, {
           tipo: 'sistema',
-          texto: 'Plan de Historias de Usuario generado. Esperando revision del PO.',
+          texto: 'Plan de Historias de Usuario generado.',
           timestamp: new Date(),
         }]);
         break;
@@ -216,13 +393,14 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
           next: (i) => { if (i?.estado === 'ESPERANDO_RESPUESTA') this.recibirInterrupt(i); },
           error: () => {},
         });
+        this.tabDer.set('plan');
         this.toast.info('Plan listo para revision', 'Por favor revisa el Plan de HUs antes de aprobar.');
         break;
       }
 
       case 'PLAN_APROBADO': {
         this.interrupt.set(null);
-        this.iniciarPolling(); // grafo sigue corriendo — reanudar sondeo
+        this.iniciarPolling();
         this.mensajes.update((l) => [...l, {
           tipo: 'sistema',
           texto: 'Plan aprobado. Iniciando generacion paralela de Historias de Usuario...',
@@ -233,10 +411,12 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
 
       case 'PLAN_RECHAZADO': {
         this.interrupt.set(null);
-        this.iniciarPolling(); // grafo re-planifica — reanudar sondeo
+        this.planActual.set(null);
+        this.husLista.set([]);
+        this.iniciarPolling();
         this.mensajes.update((l) => [...l, {
           tipo: 'sistema',
-          texto: `Plan rechazado. Re-planificando... "${String(payload['motivo'] ?? '').slice(0, 80)}"`,
+          texto: `Plan rechazado. Re-planificando...`,
           timestamp: new Date(),
         }]);
         break;
@@ -248,7 +428,7 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
         this.mensajes.update((l) => [...l, {
           tipo: 'ronda',
           rondaNum: ronda,
-          texto: `Ronda ${ronda} — Workers generando Historias de Usuario en paralelo`,
+          texto: `Ronda ${ronda} — Workers generando HUs en paralelo`,
           timestamp: new Date(),
         }]);
         break;
@@ -258,7 +438,7 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
         const sub = String(payload['subagente'] ?? 'Worker');
         const ronda = Number(payload['ronda'] ?? this.rondaActual());
         const analisis = String(payload['analisis'] ?? '');
-        const husGeneradas = Number(payload['husGeneradas'] ?? payload['hus_generadas'] ?? 0);
+        const husGeneradas = Number(payload['n_hus'] ?? payload['husGeneradas'] ?? payload['hus_generadas'] ?? 0);
         const card: WorkerCard = { subagente: sub, ronda, analisis, husGeneradas: husGeneradas || undefined };
         this.mensajes.update((l) => [...l, {
           tipo: 'worker', subagente: sub, workerCard: card, timestamp: new Date(),
@@ -267,12 +447,13 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
       }
 
       case 'HU_GENERADA': {
+        const hu_id = String(payload['hu_id'] ?? '');
         const titulo = String(payload['titulo'] ?? 'HU');
-        this.mensajes.update((l) => [...l, {
-          tipo: 'sistema',
-          texto: `HU generada: "${titulo}"`,
-          timestamp: new Date(),
-        }]);
+        const worker = String(payload['worker'] ?? '');
+        const componente = String(payload['componente'] ?? '');
+        this.husLista.update((l) => [...l, { hu_id, titulo, worker, componente }]);
+        // Cambiar a pestaña HUs cuando empieza la generacion
+        if (this.tabDer() === 'plan') this.tabDer.set('hus');
         break;
       }
 
@@ -288,11 +469,9 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
           ronda,
           analisis: String(payload['analisis'] ?? ''),
           completitudTotal: Boolean(payload['completitudTotal']),
-          husValidas: Number(payload['husValidas'] ?? 0) || undefined,
-          husPendientes: Number(payload['husPendientes'] ?? 0) || undefined,
         };
         this.mensajes.update((l) => [...l, {
-          tipo: 'critico', subagente: 'Sub Critico HU', criticoCard: card, timestamp: new Date(),
+          tipo: 'critico', subagente: 'Sub Critico', criticoCard: card, timestamp: new Date(),
         }]);
         break;
       }
@@ -311,6 +490,8 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
           next: (i) => { if (i?.estado === 'ESPERANDO_RESPUESTA') this.recibirInterrupt(i); },
           error: () => {},
         });
+        this.fetchHUs();
+        this.tabDer.set('hus');
         this.toast.info('HUs listas para revision', 'Por favor revisa las Historias de Usuario.');
         break;
       }
@@ -320,9 +501,10 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
         this.grafoTerminado.set(true);
         this.husAprobadas.set(true);
         this.detenerPolling();
+        this.fetchHUs();
         this.mensajes.update((l) => [...l, {
           tipo: 'sistema',
-          texto: 'Historias de Usuario aprobadas por el PO. El equipo puede comenzar el desarrollo.',
+          texto: 'Historias de Usuario aprobadas por el PO.',
           timestamp: new Date(),
         }]);
         this.featureSvc.obtener(this.featureId).subscribe((f) => this.feature.set(f));
@@ -334,7 +516,9 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
         this.interrupt.set(null);
         this.modoIteracion.set(false);
         this.iteracionTexto.set('');
-        this.iniciarPolling(); // grafo itera — reanudar sondeo
+        this.husLista.set([]);
+        this.husDetalles.set([]);
+        this.iniciarPolling();
         this.mensajes.update((l) => [...l, {
           tipo: 'sistema',
           texto: 'Iteracion solicitada. Los workers refinaran las Historias de Usuario...',
@@ -348,6 +532,7 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
         this.grafoTerminado.set(true);
         this.husAprobadas.set(true);
         this.detenerPolling();
+        this.fetchHUs();
         this.mensajes.update((l) => [...l, {
           tipo: 'sistema',
           texto: 'Grafo 3 completado. Historias de Usuario listas.',
@@ -397,8 +582,6 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
   }
 
   // ── Polling defensivo ──────────────────────────────────────────────────────
-  // Corre cada 15 s mientras el grafo está activo y no hay interrupt visible.
-  // Cubre el caso borde donde el WS pierde el evento PLAN_REVISION_INTERRUPT.
 
   private iniciarPolling(): void {
     this.detenerPolling();
@@ -419,25 +602,44 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
   private recibirInterrupt(interrupt: InterruptHITL): void {
     if (this.interrupt()?.id === interrupt.id) return;
     this.interrupt.set(interrupt);
-    this.detenerPolling(); // el PO ya tiene la card — no seguir sondeando
+    this.detenerPolling();
 
     const payload = (interrupt.payload ?? {}) as Record<string, unknown>;
     const esPlan = (interrupt.tipo as string) === 'PLAN_REVISION';
-    const esHu   = (interrupt.tipo as string) === 'HU_REVISION';
+
+    // Auto-switch de pestaña según tipo de interrupt
+    this.tabDer.set(esPlan ? 'plan' : 'hus');
+
+    if (esPlan) {
+      // Extraer plan para el panel izquierdo
+      const planRaw = payload['plan_desarrollo'] as Record<string, unknown> | undefined;
+      const totalHus = Number(payload['total_hus_estimadas'] ?? 0);
+      const pId = String(payload['plan_id'] ?? '');
+      if (pId) this.planId.set(pId);
+      if (totalHus) this.planTotalHus.set(totalHus);
+      if (planRaw) {
+        const objetivos = (planRaw['objetivos'] as string[] | undefined) ?? [];
+        const compRaw = (planRaw['componentes'] as Record<string, unknown>[] | undefined) ?? [];
+        this.planActual.set({
+          objetivos,
+          componentes: compRaw.map((c) => ({
+            nombre: String(c['nombre'] ?? ''),
+            worker: String(c['worker'] ?? ''),
+            descripcion: String(c['descripcion'] ?? ''),
+            hus_estimadas: Number(c['hus_estimadas'] ?? 0),
+            areas_funcionales: (c['areas_funcionales'] as string[] | undefined) ?? [],
+          })),
+        });
+      }
+    }
+
+    // Agregar al log de actividad (tipo interrupt simplificado)
     const resumen = String(payload['resumen'] ?? payload['mensaje_al_po'] ?? '');
-    const ronda = Number(payload['ronda'] ?? 0);
-
-    const card: InterruptCard = {
-      tipo: esPlan ? 'PLAN_REVISION' : 'HU_REVISION',
-      interruptId: interrupt.id,
-      resumen: resumen || undefined,
-      ronda: ronda || undefined,
-    };
-
     this.mensajes.update((l) => [...l, {
-      tipo: 'interrupt',
-      subagente: esPlan ? 'Orquestador — Revision Plan HU' : `Orquestador — Revision HUs Ronda ${ronda}`,
-      interruptCard: card,
+      tipo: 'sistema',
+      texto: esPlan
+        ? `Plan listo para revision: ${resumen.slice(0, 80)}`
+        : `HUs listas para revision del PO`,
       timestamp: new Date(),
     }]);
   }
@@ -453,12 +655,18 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
       tipo: 'APROBAR_PLAN',
       payload: {},
     }).subscribe({
-      next: () => {
+      next: (resp) => {
+        if ((resp as { status?: string }).status === 'DUPLICADO_IGNORADO') {
+          this.toast.error('Error al aprobar plan', 'La respuesta fue ignorada (estado duplicado).');
+          this.respondiendo.set(false);
+          return;
+        }
         this.mensajes.update((l) => [...l, { tipo: 'po', texto: 'Plan aprobado.', timestamp: new Date() }]);
         this.interrupt.set(null);
         this.modoRechazoPlan.set(false);
         this.rechazoPlanTexto.set('');
         this.respondiendo.set(false);
+        this.iniciarPolling();
         this.toast.info('Plan aprobado', 'Los workers comenzaran a generar HUs.');
       },
       error: (e) => {
@@ -476,14 +684,20 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
     this.hitlSvc.responderGrafo3(this.featureId, {
       interrupt_id: interrupt.id,
       tipo: 'RECHAZAR_PLAN',
-      payload: { motivo },
+      payload: { feedback: motivo },
     }).subscribe({
-      next: () => {
+      next: (resp) => {
+        if ((resp as { status?: string }).status === 'DUPLICADO_IGNORADO') {
+          this.toast.error('Error al rechazar plan', 'La respuesta fue ignorada (estado duplicado).');
+          this.respondiendo.set(false);
+          return;
+        }
         this.mensajes.update((l) => [...l, { tipo: 'po', texto: `Plan rechazado: ${motivo}`, timestamp: new Date() }]);
         this.interrupt.set(null);
         this.modoRechazoPlan.set(false);
         this.rechazoPlanTexto.set('');
         this.respondiendo.set(false);
+        this.iniciarPolling();
         this.toast.info('Plan rechazado', 'El agente re-planificara.');
       },
       error: (e) => {
@@ -533,6 +747,10 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
         this.interrupt.set(null);
         this.modoIteracion.set(false);
         this.iteracionTexto.set('');
+        // Limpiar listas inmediatamente — no esperar al evento WS HU_EN_ITERACION,
+        // que puede llegar tarde o perderse en una reconexión.
+        this.husLista.set([]);
+        this.husDetalles.set([]);
         this.respondiendo.set(false);
         this.toast.info('Iteracion solicitada', 'Los workers refinaran las HUs.');
       },
@@ -556,7 +774,26 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
       this.router.navigate(['/elicitando', this.featureId], { queryParams: { historial: 'true' } });
     } else if (['DEFINIENDO_REQ_TECNICOS', 'GI_FINAL_PENDIENTE', 'REQ_TECNICOS_APROBADOS'].includes(step.estado)) {
       this.router.navigate(['/definiendo', this.featureId], { queryParams: { historial: 'true' } });
+    } else if (['GENERANDO_HU', 'HU_APROBADAS'].includes(step.estado)) {
+      // Same component — use relative nav so queryParamMap emits
+      this.router.navigate([], { relativeTo: this.route, queryParams: { historial: 'true' } });
     }
+  }
+
+  volverAlEstadoActual(): void {
+    const f = this.feature();
+    if (!f) { this.router.navigate(['/']); return; }
+    const estado = f.estado_flujo_feature;
+    if (['GENERANDO_HU', 'HU_APROBADAS', 'LISTA_PARA_DESARROLLO'].includes(estado)) {
+      // Same component — strip query params reactively
+      this.router.navigate([], { relativeTo: this.route, queryParams: {} });
+    } else {
+      this.router.navigate(['/']);
+    }
+  }
+
+  onFutureStepClick(step: StepInfo): void {
+    this.toast.info('Paso futuro', `Esta feature aún no ha llegado al estado "${step.label}".`);
   }
 
   chipClase(subagente: string): string { return chipClasePor(subagente); }
