@@ -2,14 +2,24 @@
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { InterruptHITL, InterruptResponder } from '../models/domain';
+import {
+  InterruptHITL,
+  InterruptResponder,
+  HITLPRDRequest,
+  HITLPRDResponse,
+  LanzarPRDRequest,
+  LanzarPRDResponse,
+  PRD,
+} from '../models/domain';
 
 @Injectable({ providedIn: 'root' })
 export class HitlService {
+  private readonly apiUrl = environment.apiUrl;
   private readonly grafo0 = environment.grafo0Url;
   private readonly grafo1 = environment.grafo1Url;
   private readonly grafo2 = environment.grafo2Url;
   private readonly grafo3 = environment.grafo3Url;
+  private readonly grafo4 = environment.grafo4Url;
 
   constructor(private http: HttpClient) {}
 
@@ -115,6 +125,52 @@ export class HitlService {
       `${this.grafo3}/features/${featureId}/hitl/responder`,
       data
     );
+  }
+
+  // ── Grafo 4 ────────────────────────────────────────────────────────────────
+
+  /** Lanza el Grafo 4 a través del backend central.
+   *  El backend central transiciona la feature a GENERANDO_PRD y delega
+   *  el arranque al Grafo 4; devuelve el prd_id generado por el grafo.
+   */
+  lanzarPRD(body: LanzarPRDRequest): Observable<LanzarPRDResponse> {
+    return this.http.post<LanzarPRDResponse>(
+      `${this.apiUrl}/features/${body.feature_id}/iniciar-generacion-prd`,
+      { hu_ids: body.hu_ids },
+    );
+  }
+
+  /** Retorna el interrupt activo (PRD_REVISION) para un PRD. */
+  getInterruptActivoGrafo4(prdId: string): Observable<InterruptHITL | null> {
+    return this.http.get<InterruptHITL | null>(
+      `${this.grafo4}/prds/${prdId}/hitl/activo`
+    );
+  }
+
+  /** LT responde al interrupt PRD_REVISION. */
+  responderGrafo4(prdId: string, data: HITLPRDRequest): Observable<HITLPRDResponse> {
+    return this.http.post<HITLPRDResponse>(
+      `${this.grafo4}/prds/${prdId}/hitl/responder`,
+      data
+    );
+  }
+
+  /** Retoma el Grafo 4 desde el último checkpoint (sin resetear estado). */
+  continuarGrafo4(prdId: string): Observable<{ status: string; prd_id: string; mensaje: string }> {
+    return this.http.post<{ status: string; prd_id: string; mensaje: string }>(
+      `${this.grafo4}/prds/${prdId}/continuar`,
+      {}
+    );
+  }
+
+  /** Retorna los PRDs asociados a una feature, ordenados del más reciente al más antiguo. */
+  getPrdsPorFeature(featureId: string): Observable<PRD[]> {
+    return this.http.get<PRD[]>(`${this.apiUrl}/prds/?feature_id=${featureId}`);
+  }
+
+  /** Retorna un PRD por su ID. */
+  getPRD(prdId: string): Observable<PRD> {
+    return this.http.get<PRD>(`${this.apiUrl}/prds/${prdId}`);
   }
 }
 

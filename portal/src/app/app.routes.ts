@@ -33,5 +33,15 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/generando-hu/generando-hu.component').then((m) => m.GenerandoHuComponent),
   },
+  {
+    path: 'hu-aprobadas/:id',
+    loadComponent: () =>
+      import('./features/hu-aprobadas/hu-aprobadas.component').then((m) => m.HuAprobadasComponent),
+  },
+  {
+    path: 'generando-prd/:id',
+    loadComponent: () =>
+      import('./features/generando-prd/generando-prd.component').then((m) => m.GenerandoPrdComponent),
+  },
   { path: '**', redirectTo: '' },
 ];
