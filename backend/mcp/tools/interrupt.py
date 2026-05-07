@@ -73,15 +73,19 @@ async def interrupt_crear(
 
 @mcp.tool()
 async def interrupt_leer_activo(
-    feature_id: str,
+    feature_id: str | None = None,
     grafo_id: str | None = None,
+    thread_id: str | None = None,
 ) -> dict | None:
     """
-    Lee el InterruptHITL activo (ESPERANDO_RESPUESTA) para una feature.
+    Lee el InterruptHITL activo (ESPERANDO_RESPUESTA) para una feature o thread.
 
     El grafo llama esto para verificar si hay un interrupt activo antes de
     procesar una respuesta del humano.
 
+    feature_id: UUID de la feature (Grafos 0-3, donde thread_id == feature_id).
+    thread_id:  ID del thread LangGraph (Grafo 4, donde thread_id == prd_id).
+      Usar thread_id cuando feature_id y thread_id difieren (p.ej. Grafo 4).
     grafo_id: si se proporciona, filtra sólo los interrupts de ese grafo.
       Recomendado para evitar colisiones entre grafos en la misma feature.
       Valores válidos: "GRAFO_0", "GRAFO_1", "GRAFO_2", "GRAFO_3", "GRAFO_4".
@@ -94,9 +98,18 @@ async def interrupt_leer_activo(
       null si no existe interrupt activo.
     """
     async with get_session() as db:
-        interrupt = await interrupt_service.get_activo(
-            db,
-            feature_id=uuid.UUID(feature_id),
-            grafo_id=grafo_id,
-        )
+        if thread_id is not None:
+            interrupt = await interrupt_service.get_activo_por_thread(
+                db,
+                thread_id=thread_id,
+                grafo_id=grafo_id,
+            )
+        else:
+            if feature_id is None:
+                return None
+            interrupt = await interrupt_service.get_activo(
+                db,
+                feature_id=uuid.UUID(feature_id),
+                grafo_id=grafo_id,
+            )
         return _ser(interrupt)

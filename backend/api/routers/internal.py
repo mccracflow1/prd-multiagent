@@ -8,8 +8,10 @@ import logging
 import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
+from pydantic import BaseModel
+
 from ..dependencies import DbSession, verify_service_token
-from ...services import feature_service, sesion_service
+from ...services import feature_service, sesion_service, prd_service
 from ...models.domain import EstadoFlujoFeature
 from ...schemas.domain import FeatureEstadoInternoUpdate, FeatureIdeaUpdate, FeatureRead
 from ...config import settings
@@ -181,3 +183,49 @@ async def senal_interna_estado_patch(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e))
 
     return feature
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Grafo 4 — notificación PRD aprobado
+# ─────────────────────────────────────────────────────────────────────────────
+
+class PrdAprobadoPayload(BaseModel):
+    prd_id: str
+
+
+@router.patch(
+    "/features/{feature_id}/prd-aprobado",
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(verify_service_token)],
+    summary="Grafo 4 notifica que el PRD fue aprobado por el LT",
+)
+async def prd_aprobado(
+    feature_id: uuid.UUID,
+    data: PrdAprobadoPayload,
+    db: DbSession,
+):
+    """
+    Grafo 4 llama este endpoint después de que el LT aprueba el PRD (FR-040).
+
+    Acciones:
+      - Verifica que el PRD existe y pertenece al feature.
+      - Registra el evento (log). No cambia el estado de la feature —
+        la transición a LISTA_PARA_DESARROLLO es manual desde el portal.
+    """
+    import uuid as _uuid
+
+    prd = await prd_service.get(db, _uuid.UUID(data.prd_id))
+    if not prd:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"PRD {data.prd_id} no encontrado")
+    if prd.feature_id != feature_id:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            f"PRD {data.prd_id} no pertenece a la feature {feature_id}",
+        )
+
+    logger.info(
+        "internal.prd_aprobado feature_id=%s prd_id=%s",
+        feature_id,
+        data.prd_id,
+    )
+    return {"ok": True, "prd_id": data.prd_id, "feature_id": str(feature_id)}

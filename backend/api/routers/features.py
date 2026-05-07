@@ -4,9 +4,11 @@ Implementa la máquina de estados descrita en docs/dominio/maquina-estados.mmd.
 """
 import uuid
 from datetime import datetime, timezone
+import logging
 
 import httpx
 from fastapi import APIRouter, BackgroundTasks, HTTPException, status
+from pydantic import BaseModel
 
 from ..dependencies import DbSession
 from ...services import feature_service, sesion_service, artefacto_service, nfr_service, componente_service, adr_service, plan_service
@@ -399,3 +401,87 @@ async def iniciar_generacion_hu(
     background_tasks.add_task(_lanzar_grafo_3_desde_features, str(feature_id), proyecto_id)
 
     return feature
+
+
+# ── INICIAR GENERACIÓN PRD (PO/LT) ───────────────────────────────────────────
+
+
+class IniciarGeneracionPRDRequest(BaseModel):
+    hu_ids: list[uuid.UUID]
+
+
+@router.post("/{feature_id}/iniciar-generacion-prd")
+async def iniciar_generacion_prd(
+    feature_id: uuid.UUID,
+    data: IniciarGeneracionPRDRequest,
+    db: DbSession,
+):
+    """PO o LT lanza la generación del PRD a partir de HUs aprobadas.
+
+    Requiere que la feature esté en HU_APROBADAS.
+    Llama al Grafo 4 de forma síncrona para obtener el prd_id, luego
+    transiciona la feature a GENERANDO_PRD y devuelve el prd_id al portal.
+    Si el Grafo 4 falla, la feature permanece en HU_APROBADAS (idempotente).
+    """
+    feature = await feature_service.get(db, feature_id)
+    if not feature:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Feature no encontrada")
+
+    if feature.estado_flujo_feature != EstadoFlujoFeature.HU_APROBADAS:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            f"La feature debe estar en HU_APROBADAS "
+            f"(estado actual: {feature.estado_flujo_feature})",
+        )
+
+    proyecto_id = str(feature.proyecto_id) if feature.proyecto_id else ""
+    hu_ids_str = [str(h) for h in data.hu_ids]
+
+    # Llamar al Grafo 4 de forma síncrona — necesitamos prd_id en la respuesta.
+    prd_id = await _lanzar_grafo_4_desde_features(
+        feature_id=str(feature_id),
+        hu_ids=hu_ids_str,
+        proyecto_id=proyecto_id,
+    )
+
+    # Solo transicionamos si el grafo arrancó sin error.
+    try:
+        await feature_service.transicionar(
+            db, id=feature_id, nuevo_estado=EstadoFlujoFeature.GENERANDO_PRD
+        )
+    except ValueError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e))
+
+    return {"status": "LANZADO", "prd_id": prd_id}
+
+
+async def _lanzar_grafo_4_desde_features(
+    feature_id: str,
+    hu_ids: list[str],
+    proyecto_id: str = "",
+) -> str:
+    """Llama al endpoint POST /prds/generar del Grafo 4 y devuelve el prd_id.
+
+    A diferencia de los grafos 2 y 3 (fire-and-forget), esta función es
+    síncrona porque el prd_id generado internamente por el Grafo 4 debe
+    devolverse al portal para que pueda navegar a /generando-prd/{prd_id}.
+    """
+    url = f"{settings.GRAFO4_URL}/prds/generar"
+    payload = {"feature_id": feature_id, "hu_ids": hu_ids, "proyecto_id": proyecto_id}
+    headers = {"X-Service-Token": settings.SERVICE_TOKEN}
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.post(url, json=payload, headers=headers)
+            resp.raise_for_status()
+            data = resp.json()
+            return data["prd_id"]
+    except Exception as exc:
+        logging.getLogger(__name__).error(
+            "iniciar_generacion_prd._lanzar_grafo_4.ERROR feature_id=%s error=%s",
+            feature_id,
+            exc,
+        )
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            f"Error al lanzar el Grafo 4: {exc}",
+        )

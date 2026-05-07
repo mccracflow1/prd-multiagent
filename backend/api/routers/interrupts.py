@@ -2,7 +2,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from ..dependencies import DbSession, verify_service_token
 from ...services import interrupt_service
@@ -31,7 +31,6 @@ async def get_interrupt_activo(feature_id: uuid.UUID, db: DbSession):
 async def responder_interrupt(
     feature_id: uuid.UUID,
     data: InterruptResponder,
-    background_tasks: BackgroundTasks,
     db: DbSession,
 ):
     interrupt = await interrupt_service.get(db, data.interrupt_id)
@@ -45,7 +44,8 @@ async def responder_interrupt(
         interrupt_id=data.interrupt_id,
         respuesta={"texto": data.respuesta, "rol": data.rol, "respondido_en": datetime.now(timezone.utc).isoformat()},
     )
-    # TODO: background_tasks.add_task(reanudar_grafo, thread_id=interrupt.thread_id, respuesta=data.respuesta)
+    # Cada grafo LangGraph gestiona su propia reanudación vía su propio endpoint.
+    # El backend central solo persiste el registro del interrupt para trazabilidad.
     return resultado
 
 

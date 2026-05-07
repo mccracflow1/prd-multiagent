@@ -2,7 +2,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, status
+from fastapi import APIRouter, HTTPException, status
 
 from ..dependencies import DbSession
 from ...services import prd_service, historia_service
@@ -49,7 +49,6 @@ async def actualizar_prd(prd_id: uuid.UUID, data: PRDUpdate, db: DbSession):
 async def aprobar_prd(
     prd_id: uuid.UUID,
     aprobado_por: uuid.UUID,
-    background_tasks: BackgroundTasks,
     db: DbSession,
 ):
     """LT aprueba el PRD → HUs asociadas pasan a CON_PRD."""
@@ -66,7 +65,8 @@ async def aprobar_prd(
     if hu_ids:
         await historia_service.marcar_con_prd(db, hu_ids=hu_ids)
 
-    # TODO: background_tasks.add_task(reanudar_grafo_4, prd_id=prd_id, aprobado=True)
+    # HITL del PRD se gestiona directamente entre el portal y el Grafo 4.
+    # El backend central no intermedia las reanudaciones del grafo.
     return prd
 
 
@@ -74,7 +74,6 @@ async def aprobar_prd(
 async def feedback_prd(
     prd_id: uuid.UUID,
     data: PRDFeedback,
-    background_tasks: BackgroundTasks,
     db: DbSession,
 ):
     """LT envía feedback al PRD (REVISION_PUNTUAL | RECONSTRUIR)."""
@@ -85,7 +84,8 @@ async def feedback_prd(
     prd = await prd_service.registrar_feedback(
         db, id=prd_id, tipo=data.tipo, comentarios=data.comentarios
     )
-    # TODO: background_tasks.add_task(reanudar_grafo_4, prd_id=prd_id, feedback=data)
+    # HITL del PRD se gestiona directamente entre el portal y el Grafo 4.
+    # El backend central no intermedia las reanudaciones del grafo.
     return prd
 
 

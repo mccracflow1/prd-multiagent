@@ -1,8 +1,23 @@
 """Factory de la aplicación FastAPI."""
+import logging
+import re
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
+
+class _SuppressAccessNoise(logging.Filter):
+    """Elimina del log de acceso las peticiones de bajo interés:
+    - GET /health  → healthcheck de docker-compose (cada 10 s)
+    """
+    _SKIP = re.compile(r'"GET /health HTTP')
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return not self._SKIP.search(record.getMessage())
+
+
+logging.getLogger("uvicorn.access").addFilter(_SuppressAccessNoise())
 
 from ..config import settings
 from ..database import engine
