@@ -1,4 +1,4 @@
-﻿import {
+import {
   Component, OnInit, OnDestroy, signal, computed, ViewChild, ElementRef, effect, inject,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -12,7 +12,8 @@ import { ToastService } from '../../core/services/toast.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { FeatureService } from '../../core/services/feature.service';
 import { environment } from '../../../environments/environment';
-import { Feature, InterruptHITL, STEPS, StepInfo } from '../../core/models/domain';
+import { Feature, InterruptHITL, LanzarPRDResponse, STEPS } from '../../core/models/domain';
+import { StepperComponent } from '../../shared/stepper/stepper.component';
 
 // ── Interfaces ────────────────────────────────────────────────────────────────
 
@@ -112,14 +113,13 @@ function chipClasePor(subagente: string): string {
 @Component({
   selector: 'app-generando-hu',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, StepperComponent],
   templateUrl: './generando-hu.component.html',
   styleUrl: './generando-hu.component.css',
 })
 export class GenerandoHuComponent implements OnInit, OnDestroy {
   readonly themeSvc = inject(ThemeService);
   private http = inject(HttpClient);
-  steps = STEPS;
 
   @ViewChild('logEl') logEl!: ElementRef<HTMLDivElement>;
 
@@ -141,6 +141,11 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
   rondaActual    = signal<number>(0);
   grafoTerminado = signal(false);
   husAprobadas   = signal(false);
+
+  // Selección de HUs para generar PRD
+  huSeleccionadas  = signal<Set<string>>(new Set());
+  generandoPRD     = signal(false);
+  algunaSeleccionada = computed(() => this.huSeleccionadas().size > 0);
 
   // Historial mode — read-only, loaded from ?historial=true
   modoHistorial  = signal(false);
@@ -218,7 +223,7 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
     return (this.interrupt()?.tipo as string) === 'HU_REVISION';
   }
 
-  private featureId = '';
+  featureId = '';
   private wsSub?: Subscription;
   private queryParamSub?: Subscription;
   private pollTimer?: ReturnType<typeof setInterval>;
@@ -275,11 +280,16 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
       next: (f) => {
         this.feature.set(f);
         const estado = f.estado_flujo_feature;
-        const estadosValidos = ['GENERANDO_HU', 'HU_APROBADAS', 'LISTA_PARA_DESARROLLO'];
+        const estadosValidos = ['GENERANDO_HU'];
         if (!estadosValidos.includes(estado)) {
           this.cargando.set(false);
-          this.toast.info('Estado no coincide', `Feature en "${estado}". Redirigiendo.`);
-          this.router.navigate(['/']);
+          // If already approved, redirect to dedicated screen
+          if (estado === 'HU_APROBADAS' || estado === 'LISTA_PARA_DESARROLLO') {
+            this.router.navigate(['/hu-aprobadas', this.featureId]);
+          } else {
+            this.toast.info('Estado no coincide', `Feature en "${estado}". Redirigiendo.`);
+            this.router.navigate(['/']);
+          }
           return;
         }
         this.cargando.set(false);
@@ -287,16 +297,11 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
         // Siempre intentar cargar plan (puede existir aunque estemos en GENERANDO_HU)
         this.cargarPlanYHUs();
 
-        if (estado === 'HU_APROBADAS' || estado === 'LISTA_PARA_DESARROLLO') {
-          this.grafoTerminado.set(true);
-          this.husAprobadas.set(true);
-        } else {
-          // GENERANDO_HU: conectar WS + cargar interrupt activo + polling defensivo
-          if (!this.modoHistorial()) {
-            this.conectarWS();
-            this.cargarInterruptActivo();
-            this.iniciarPolling();
-          }
+        // GENERANDO_HU: conectar WS + cargar interrupt activo + polling defensivo
+        if (!this.modoHistorial()) {
+          this.conectarWS();
+          this.cargarInterruptActivo();
+          this.iniciarPolling();
         }
       },
       error: (e) => {
@@ -498,17 +503,13 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
 
       case 'HU_APROBADAS': {
         this.interrupt.set(null);
-        this.grafoTerminado.set(true);
-        this.husAprobadas.set(true);
         this.detenerPolling();
-        this.fetchHUs();
         this.mensajes.update((l) => [...l, {
           tipo: 'sistema',
-          texto: 'Historias de Usuario aprobadas por el PO.',
+          texto: 'Historias de Usuario aprobadas. Redirigiendo...',
           timestamp: new Date(),
         }]);
-        this.featureSvc.obtener(this.featureId).subscribe((f) => this.feature.set(f));
-        this.toast.success('HUs aprobadas', 'El sprint puede comenzar.');
+        this.router.navigate(['/hu-aprobadas', this.featureId]);
         break;
       }
 
@@ -529,16 +530,13 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
 
       case 'GRAFO_COMPLETADO': {
         this.interrupt.set(null);
-        this.grafoTerminado.set(true);
-        this.husAprobadas.set(true);
         this.detenerPolling();
-        this.fetchHUs();
         this.mensajes.update((l) => [...l, {
           tipo: 'sistema',
-          texto: 'Grafo 3 completado. Historias de Usuario listas.',
+          texto: 'Grafo 3 completado. Redirigiendo a HUs aprobadas...',
           timestamp: new Date(),
         }]);
-        this.featureSvc.obtener(this.featureId).subscribe((f) => this.feature.set(f));
+        this.router.navigate(['/hu-aprobadas', this.featureId]);
         break;
       }
 
@@ -721,9 +719,7 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
         this.interrupt.set(null);
         this.modoIteracion.set(false);
         this.respondiendo.set(false);
-        this.grafoTerminado.set(true);
-        this.husAprobadas.set(true);
-        this.toast.success('HUs aprobadas', 'El sprint puede comenzar.');
+        this.router.navigate(['/hu-aprobadas', this.featureId]);
       },
       error: (e) => {
         this.toast.error('Error al aprobar HUs', e?.error?.detail ?? e?.message);
@@ -765,21 +761,6 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
 
   volver(): void { this.router.navigate(['/']); }
 
-  irAStep(step: StepInfo): void {
-    if (step.index >= this.currentStepIndex()) return;
-    if (step.estado === 'BORRADOR') return;
-    if (step.estado === 'DIAGNOSTICANDO') {
-      this.router.navigate(['/diagnostico', this.featureId], { queryParams: { historial: 'true' } });
-    } else if (['ELICITANDO', 'ELICITACION_COMPLETADA', 'GI_BORRADOR'].includes(step.estado)) {
-      this.router.navigate(['/elicitando', this.featureId], { queryParams: { historial: 'true' } });
-    } else if (['DEFINIENDO_REQ_TECNICOS', 'GI_FINAL_PENDIENTE', 'REQ_TECNICOS_APROBADOS'].includes(step.estado)) {
-      this.router.navigate(['/definiendo', this.featureId], { queryParams: { historial: 'true' } });
-    } else if (['GENERANDO_HU', 'HU_APROBADAS'].includes(step.estado)) {
-      // Same component — use relative nav so queryParamMap emits
-      this.router.navigate([], { relativeTo: this.route, queryParams: { historial: 'true' } });
-    }
-  }
-
   volverAlEstadoActual(): void {
     const f = this.feature();
     if (!f) { this.router.navigate(['/']); return; }
@@ -792,9 +773,48 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
     }
   }
 
-  onFutureStepClick(step: StepInfo): void {
-    this.toast.info('Paso futuro', `Esta feature aún no ha llegado al estado "${step.label}".`);
+  chipClase(subagente: string): string { return chipClasePor(subagente); }
+
+  // ── Selección de HUs para PRD ──────────────────────────────────────────────
+
+  toggleHU(id: string): void {
+    this.huSeleccionadas.update((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
   }
 
-  chipClase(subagente: string): string { return chipClasePor(subagente); }
+  estaSeleccionada(id: string): boolean {
+    return this.huSeleccionadas().has(id);
+  }
+
+  seleccionarTodas(seleccionar: boolean): void {
+    if (seleccionar) {
+      this.huSeleccionadas.set(new Set(this.husDetalles().map((hu) => hu.id)));
+    } else {
+      this.huSeleccionadas.set(new Set());
+    }
+  }
+
+  get todasSeleccionadas(): boolean {
+    const detalles = this.husDetalles();
+    return detalles.length > 0 && this.huSeleccionadas().size === detalles.length;
+  }
+
+  generarPRD(): void {
+    const huIds = Array.from(this.huSeleccionadas());
+    if (!huIds.length) return;
+    this.generandoPRD.set(true);
+    this.hitlSvc.lanzarPRD({ feature_id: this.featureId, proyecto_id: this.feature()?.proyecto_id ?? '', hu_ids: huIds }).subscribe({
+      next: (resp: LanzarPRDResponse) => {
+        this.generandoPRD.set(false);
+        this.router.navigate(['/generando-prd', resp.prd_id]);
+      },
+      error: (e) => {
+        this.toast.error('Error al lanzar PRD', e?.error?.detail ?? e?.message);
+        this.generandoPRD.set(false);
+      },
+    });
+  }
 }

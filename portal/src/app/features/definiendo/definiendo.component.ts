@@ -12,7 +12,8 @@ import { WebSocketService, WS_RECONECTADO } from '../../core/services/websocket.
 import { ToastService } from '../../core/services/toast.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { environment } from '../../../environments/environment';
-import { Feature, InterruptHITL, STEPS, StepInfo } from '../../core/models/domain';
+import { Feature, InterruptHITL, STEPS } from '../../core/models/domain';
+import { StepperComponent } from '../../shared/stepper/stepper.component';
 
 // ── Interfaces ────────────────────────────────────────────────────────────────
 
@@ -98,13 +99,12 @@ function chipClasePor(subagente: string): string {
 @Component({
   selector: 'app-definiendo',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, StepperComponent],
   templateUrl: './definiendo.component.html',
   styleUrl: './definiendo.component.css',
 })
 export class DefiniendoComponent implements OnInit, OnDestroy {
   readonly themeSvc = inject(ThemeService);
-  steps = STEPS;
 
   @ViewChild('chatEl') chatEl!: ElementRef<HTMLDivElement>;
 
@@ -315,7 +315,7 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
     return this.dsrChecklist().every(item => item.ok);
   }
 
-  private featureId = '';
+  featureId = '';
   private wsSub?: Subscription;
   private queryParamSub?: Subscription;
 
@@ -1062,21 +1062,6 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
 
   volver(): void { this.router.navigate(['/']); }
 
-  irAStep(step: StepInfo): void {
-    if (step.index >= this.currentStepIndex()) return; // solo pasos ya completados
-    if (step.estado === 'BORRADOR') return;            // sin pantalla propia
-    if (step.estado === 'DIAGNOSTICANDO') {
-      this.router.navigate(['/diagnostico', this.featureId], { queryParams: { historial: 'true' } });
-    } else if (['ELICITANDO', 'ELICITACION_COMPLETADA', 'GI_BORRADOR'].includes(step.estado)) {
-      this.router.navigate(['/elicitando', this.featureId], { queryParams: { historial: 'true' } });
-    } else if (['DEFINIENDO_REQ_TECNICOS', 'GI_FINAL_PENDIENTE', 'REQ_TECNICOS_APROBADOS'].includes(step.estado)) {
-      // Same component — use relative nav so queryParamMap emits
-      this.router.navigate([], { relativeTo: this.route, queryParams: { historial: 'true' } });
-    } else if (['GENERANDO_HU', 'HU_APROBADAS', 'LISTA_PARA_DESARROLLO'].includes(step.estado)) {
-      this.router.navigate(['/generando-hu', this.featureId], { queryParams: { historial: 'true' } });
-    }
-  }
-
   volverAlEstadoActual(): void {
     const f = this.feature();
     if (!f) { this.router.navigate(['/']); return; }
@@ -1093,10 +1078,6 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
     } else {
       this.router.navigate(['/']);
     }
-  }
-
-  onFutureStepClick(step: StepInfo): void {
-    this.toast.info('Paso futuro', `Esta feature aún no ha llegado al estado "${step.label}".`);
   }
 
   // ── Helpers de template ────────────────────────────────────────────────────

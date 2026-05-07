@@ -11,12 +11,12 @@ import { ThemeService } from '../../core/services/theme.service';
 import { ProyectoService } from '../../core/services/proyecto.service';
 import { UsuarioService } from '../../core/services/usuario.service';
 import { environment } from '../../../environments/environment';
+import { StepperComponent } from '../../shared/stepper/stepper.component';
 import {
   Feature,
   InterruptHITL,
   ArtefactoMemoria,
   STEPS,
-  StepInfo,
   Proyecto,
   Usuario,
 } from '../../core/models/domain';
@@ -103,13 +103,12 @@ function parseComprension(payload: Record<string, unknown>): Fase1Card {
 @Component({
   selector: 'app-diagnostico',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, JsonPipe],
+  imports: [CommonModule, FormsModule, RouterModule, JsonPipe, StepperComponent],
   templateUrl: './diagnostico.component.html',
   styleUrl: './diagnostico.component.css',
 })
 export class DiagnosticoComponent implements OnInit, OnDestroy {
   readonly themeSvc = inject(ThemeService);
-  steps = STEPS;
 
   @ViewChild('chatEl') chatEl!: ElementRef<HTMLDivElement>;
 
@@ -139,7 +138,7 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
   proyectoNombre = signal<string>('');
   ltNombre       = signal<string>('Sin asignar');
 
-  private featureId = '';
+  featureId = '';
   private wsSub?: Subscription;
   private queryParamSub?: Subscription;
 
@@ -657,25 +656,6 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
     });
   }
 
-  /** Navega a un paso anterior desde el stepper (modo historial) */
-  irAStep(step: StepInfo): void {
-    const currentIndex = this.currentStepIndex();
-    if (step.index >= currentIndex) return; // Solo pasos ya completados (bc-done)
-
-    if (step.estado === 'DIAGNOSTICANDO') {
-      // Mismo componente — navegación relativa para que queryParamMap emita
-      this.router.navigate([], { relativeTo: this.route, queryParams: { historial: 'true' } });
-    } else if (['ELICITANDO', 'ELICITACION_COMPLETADA', 'GI_BORRADOR'].includes(step.estado)) {
-      // Diferente componente — navegación normal
-      this.router.navigate(['/elicitando', this.featureId], { queryParams: { historial: 'true' } });
-    } else if (['DEFINIENDO_REQ_TECNICOS', 'GI_FINAL_PENDIENTE', 'REQ_TECNICOS_APROBADOS'].includes(step.estado)) {
-      this.router.navigate(['/definiendo', this.featureId], { queryParams: { historial: 'true' } });
-    } else if (['GENERANDO_HU', 'HU_APROBADAS', 'LISTA_PARA_DESARROLLO'].includes(step.estado)) {
-      this.router.navigate(['/generando-hu', this.featureId], { queryParams: { historial: 'true' } });
-    }
-    // BORRADOR no tiene pantalla de vista previa — no navegar
-  }
-
   /** Vuelve a la pantalla del estado actual (sale del modo historial) */
   volverAlEstadoActual(): void {
     const f = this.feature();
@@ -693,10 +673,6 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
     } else {
       this.router.navigate(['/']);
     }
-  }
-
-  onFutureStepClick(step: StepInfo): void {
-    this.toast.info('Paso futuro', `Esta feature aún no ha llegado al estado "${step.label}".`);
   }
 
   abandonar(): void {

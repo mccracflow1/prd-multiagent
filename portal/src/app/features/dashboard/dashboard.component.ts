@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { ProyectoService } from '../../core/services/proyecto.service';
 import { FeatureService } from '../../core/services/feature.service';
+import { HitlService } from '../../core/services/hitl.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ThemeService } from '../../core/services/theme.service';
@@ -34,6 +35,7 @@ export class DashboardComponent implements OnInit {
   constructor(
     private proyectoSvc: ProyectoService,
     private featureSvc: FeatureService,
+    private hitlSvc: HitlService,
     private router: Router,
     private auth: AuthService,
     private toast: ToastService
@@ -121,9 +123,28 @@ export class DashboardComponent implements OnInit {
         this.router.navigate(['/definiendo', f.id]);
         break;
       case 'GENERANDO_HU':
+        this.router.navigate(['/generando-hu', f.id]);
+        break;
       case 'HU_APROBADAS':
       case 'LISTA_PARA_DESARROLLO':
-        this.router.navigate(['/generando-hu', f.id]);
+        this.router.navigate(['/hu-aprobadas', f.id]);
+        break;
+      case 'GENERANDO_PRD':
+        this.hitlSvc.getPrdsPorFeature(f.id).subscribe({
+          next: (prds) => {
+            const prd = prds.sort((a, b) =>
+              (b.creado_en ?? '').localeCompare(a.creado_en ?? '')
+            )[0];
+            if (prd) {
+              this.router.navigate(['/generando-prd', prd.id]);
+            } else {
+              this.toast.error('PRD no encontrado', 'No se encontró un PRD activo para esta feature.');
+            }
+          },
+          error: () => {
+            this.toast.error('Error', 'No se pudo obtener el PRD activo.');
+          },
+        });
         break;
       default:
         // Estados futuros aún sin pantalla implementada
@@ -178,6 +199,7 @@ export class DashboardComponent implements OnInit {
       REQ_TECNICOS_APROBADOS: 'Req. Aprobados',
       GENERANDO_HU: 'Gen. HU',
       HU_APROBADAS: 'HU Aprobadas',
+      GENERANDO_PRD: 'Generando PRD',
       LISTA_PARA_DESARROLLO: 'Lista Dev',
     };
     return map[estado] ?? estado;
@@ -195,6 +217,7 @@ export class DashboardComponent implements OnInit {
       REQ_TECNICOS_APROBADOS: 'badge-aprobado',
       GENERANDO_HU: 'badge-hu',
       HU_APROBADAS: 'badge-hu',
+      GENERANDO_PRD: 'badge-hu',
       LISTA_PARA_DESARROLLO: 'badge-lista',
     };
     return map[estado] ?? 'badge-borrador';

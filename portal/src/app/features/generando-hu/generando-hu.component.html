@@ -1,4 +1,4 @@
-﻿<div class="shell">
+<div class="shell">
 
   <!-- ── NAV ──────────────────────────────────────────────────────────────────── -->
   <nav class="nav">
@@ -19,17 +19,7 @@
   </nav>
 
   <!-- ── STEPPER ───────────────────────────────────────────────────────────── -->
-  <div class="bc">
-    @for (step of steps; track step.estado; let i = $index) {
-      @if (i < currentStepIndex()) {
-        <button class="bc-done" (click)="irAStep(step)">&#10003; {{ step.label }}</button><span class="bc-sep" aria-hidden="true">——</span>
-      } @else if (i === currentStepIndex()) {
-        <span class="bc-active"><span class="bc-dot"></span>{{ step.label }}</span>
-      } @else {
-        <span class="bc-sep" aria-hidden="true">——</span><button class="bc-pending" (click)="onFutureStepClick(step)">{{ step.label }}</button>
-      }
-    }
-  </div>
+  <app-stepper [featureId]="featureId" [currentStateIndex]="currentStepIndex()" />
 
   <!-- ── BODY ─────────────────────────────────────────────────────────────── -->
   @if (cargando()) {
@@ -154,6 +144,14 @@
               <span class="rtab-badge rtab-badge-amber">revision pendiente</span>
             }
           </button>
+          @if (husAprobadas() && tabDer() === 'hus' && husDetalles().length > 0) {
+            <label class="select-all-label">
+              <input type="checkbox" class="hu-checkbox"
+                [checked]="todasSeleccionadas"
+                (change)="seleccionarTodas($any($event.target).checked)" />
+              Todas
+            </label>
+          }
         </div>
 
         <!-- ── Pestaña: Plan de Desarrollo ─────────────────────────────────── -->
@@ -221,8 +219,13 @@
                     <span class="hu-group-count">{{ grupo.hus.length }}</span>
                   </div>
                   @for (hu of grupo.hus; track hu.id) {
-                    <div class="hu-card">
+                    <div class="hu-card" [class.hu-card-selected]="estaSeleccionada(hu.id)">
                       <div class="hu-card-hdr">
+                        @if (husAprobadas()) {
+                          <input type="checkbox" class="hu-checkbox"
+                            [checked]="estaSeleccionada(hu.id)"
+                            (change)="toggleHU(hu.id)" />
+                        }
                         <span class="hu-id">{{ hu.id.slice(-6).toUpperCase() }}</span>
                         @if (globalIndexMap().get(hu.id); as idx) {
                           <span class="hu-orden-badge">#{{ idx }}</span>
@@ -334,15 +337,28 @@
 
     </div><!-- /workspace -->
 
-    <!-- ── ACTION BAR ────────────────────────────────────────────────────────── -->
+    <!-- ── ACTION BAR — prd-flow ────────────────────────────────────────────── -->
     <div class="action-bar">
       @if (husAprobadas()) {
         <div class="action-row">
           <div class="action-status">
             <span class="az-label">&#10003; Historias de Usuario aprobadas</span>
-            <p class="az-sub">Las HUs estan disponibles para el equipo de desarrollo. El sprint puede comenzar.</p>
+            <p class="az-sub">
+              @if (algunaSeleccionada()) {
+                {{ huSeleccionadas().size }} HU(s) seleccionadas — listas para generar PRD.
+              } @else {
+                Selecciona HUs en el panel derecho para generar un PRD.
+              }
+            </p>
           </div>
-          <button class="btn-gray-sm" (click)="volver()">&#8592; Dashboard</button>
+          <div class="action-btns">
+            <button class="btn-prd"
+              [disabled]="!algunaSeleccionada() || generandoPRD()"
+              (click)="generarPRD()">
+              @if (generandoPRD()) { Lanzando... } @else { &#9654; Generar PRD }
+            </button>
+            <button class="btn-gray-sm" (click)="volver()">&#8592; Dashboard</button>
+          </div>
         </div>
 
       } @else if (tieneInterruptActivo && esInterruptPlanRevision) {

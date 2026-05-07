@@ -11,7 +11,8 @@ import { WebSocketService } from '../../core/services/websocket.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { environment } from '../../../environments/environment';
-import { Feature, InterruptHITL, GiBorrador, STEPS, StepInfo } from '../../core/models/domain';
+import { Feature, InterruptHITL, GiBorrador, STEPS } from '../../core/models/domain';
+import { StepperComponent } from '../../shared/stepper/stepper.component';
 
 // ── Interfaces de chat ────────────────────────────────────────────────────────
 
@@ -83,13 +84,12 @@ function chipClasePor(subagente: string): string {
 @Component({
   selector: 'app-elicitando',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, StepperComponent],
   templateUrl: './elicitando.component.html',
   styleUrl: './elicitando.component.css',
 })
 export class ElicitandoComponent implements OnInit, OnDestroy {
   readonly themeSvc = inject(ThemeService);
-  steps = STEPS;
 
   @ViewChild('chatEl') chatEl!: ElementRef<HTMLDivElement>;
 
@@ -132,7 +132,7 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
     'He revisado el Impacto en módulos existentes',
   ];
 
-  private featureId = '';
+  featureId = '';
   private wsSub?: Subscription;
   private queryParamSub?: Subscription;
 
@@ -239,32 +239,12 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
     }
   }
 
-  /** Navega a un paso anterior desde el stepper (modo historial) */
-  irAStep(step: StepInfo): void {
-    const currentIndex = this.currentStepIndex();
-    if (step.index >= currentIndex) return; // Solo pasos ya completados (bc-done)
-
-    if (step.estado === 'DIAGNOSTICANDO') {
-      // Diferente componente — navegación normal
-      this.router.navigate(['/diagnostico', this.featureId], { queryParams: { historial: 'true' } });
-    } else if (['ELICITANDO', 'ELICITACION_COMPLETADA', 'GI_BORRADOR'].includes(step.estado)) {
-      // Mismo componente — navegación relativa para que queryParamMap emita
-      this.router.navigate([], { relativeTo: this.route, queryParams: { historial: 'true' } });
-    } else if (['DEFINIENDO_REQ_TECNICOS', 'GI_FINAL_PENDIENTE', 'REQ_TECNICOS_APROBADOS'].includes(step.estado)) {
-      this.router.navigate(['/definiendo', this.featureId], { queryParams: { historial: 'true' } });
-    } else if (['GENERANDO_HU', 'HU_APROBADAS', 'LISTA_PARA_DESARROLLO'].includes(step.estado)) {
-      this.router.navigate(['/generando-hu', this.featureId], { queryParams: { historial: 'true' } });
-    }
-    // BORRADOR sin pantalla de vista previa — no navegar
-  }
-
   /** Vuelve a la pantalla del estado actual (sale del modo historial) */
   volverAlEstadoActual(): void {
     const f = this.feature();
     if (!f) { this.router.navigate(['/']); return; }
     const estado = f.estado_flujo_feature;
     if (estado === 'DIAGNOSTICANDO') {
-      // Diferente componente
       this.router.navigate(['/diagnostico', this.featureId]);
     } else if (['ELICITANDO', 'ELICITACION_COMPLETADA', 'GI_BORRADOR'].includes(estado)) {
       // Mismo componente — quitar query param reactivamente
@@ -276,10 +256,6 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
     } else {
       this.router.navigate(['/']);
     }
-  }
-
-  onFutureStepClick(step: StepInfo): void {
-    this.toast.info('Paso futuro', `Esta feature aún no ha llegado al estado "${step.label}".`);
   }
 
   /** Hidrata el historial de mensajes desde el MCP al cargar la página */
