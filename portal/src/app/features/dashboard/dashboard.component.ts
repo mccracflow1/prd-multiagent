@@ -1,4 +1,4 @@
-import { Component, OnInit, signal, inject } from '@angular/core';
+import { Component, OnInit, signal, inject, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { ProyectoService } from '../../core/services/proyecto.service';
@@ -6,7 +6,7 @@ import { FeatureService } from '../../core/services/feature.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ThemeService } from '../../core/services/theme.service';
-import { Proyecto, Feature, EstadoFlujoFeature } from '../../core/models/domain';
+import { Proyecto, Feature, EstadoFlujoFeature, BSS_ROLE_LABELS, BssRole } from '../../core/models/domain';
 
 @Component({
   selector: 'app-dashboard',
@@ -24,11 +24,22 @@ export class DashboardComponent implements OnInit {
   private readonly toast = inject(ToastService);
 
   // ── Signals de permisos expuestos al template ──────────────────────────────
-  readonly canCreate = this.auth.canCreate;
-  readonly canEdit   = this.auth.canEdit;
-  readonly isAdmin   = this.auth.isAdmin;
-  readonly activeRole = this.auth.activeRole;
+  readonly canCreate   = this.auth.canCreate;
+  readonly canEdit     = this.auth.canEdit;
+  readonly isAdmin     = this.auth.isAdmin;
+  readonly activeRole  = this.auth.activeRole;
+  readonly bssRoles    = this.auth.bssRoles;
   readonly nombreUsuario = this.auth.session;
+
+  /** Etiqueta legible del rol activo (ej. "PO" en lugar de "bss_po"). */
+  readonly activeRoleLabel = computed(() => {
+    const role = this.auth.activeRole();
+    if (!role) return '';
+    return BSS_ROLE_LABELS[role as BssRole] ?? role;
+  });
+
+  /** True si el usuario tiene más de un rol BSS y puede cambiar. */
+  readonly puedeRol = computed(() => this.auth.bssRoles().length > 1);
 
   // ── Estado de UI ───────────────────────────────────────────────────────────
   proyectos = signal<Proyecto[]>([]);
@@ -40,6 +51,8 @@ export class DashboardComponent implements OnInit {
   mostrarCrearProyecto = signal(false);
   nuevoProyectoNombre = signal('');
   nuevoProyectoDesc = signal('');
+
+  vistaLista = signal(false);
 
   featureAEliminar = signal<Feature | null>(null);
   eliminando = signal(false);
@@ -82,11 +95,16 @@ export class DashboardComponent implements OnInit {
       this.toast.error('Validación', 'El nombre del proyecto es requerido');
       return;
     }
+    const userId = this.auth.userId();
+    if (!userId) {
+      this.toast.error('Sesión inválida', 'No se pudo identificar tu usuario. Recarga la página o vuelve a iniciar sesión.');
+      return;
+    }
     this.proyectoSvc
       .crear({
         nombre,
         descripcion: this.nuevoProyectoDesc().trim() || undefined,
-        propietario_id: this.auth.userId() ?? '',
+        propietario_id: userId,
       })
       .subscribe({
         next: (p) => {
@@ -107,6 +125,10 @@ export class DashboardComponent implements OnInit {
     const p = this.proyectoSeleccionado();
     if (!p) return;
     this.router.navigate(['/feature/nueva'], { queryParams: { proyectoId: p.id } });
+  }
+
+  cambiarRol(): void {
+    this.router.navigate(['/rol-selector']);
   }
 
   irAFeature(f: Feature): void {

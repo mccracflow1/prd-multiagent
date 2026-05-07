@@ -62,6 +62,7 @@ export interface Usuario {
   nombre: string;
   email: string;
   rol: RolUsuario;
+  bss_roles?: string[];
   activo?: boolean;
   creado_en?: string;
 }
