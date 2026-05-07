@@ -35,7 +35,10 @@ class MfaInfoUserModel(BaseModel):
     group: list[str] | None = Field(None, alias="Group")
     first_name: str | None = Field(None, alias="First name")
     last_name: str | None = Field(None, alias="Last name")
+    email: str | None = Field(None, alias="Email")
     access_token: str | None = None
+    # Campo interno — se rellena tras el upsert en /usuarios/
+    user_id: str | None = None
 
     model_config = {
         "populate_by_name": True,
@@ -117,3 +120,4 @@ class AuthMeResponse(BaseModel):
     first_name: str | None = None
     last_name: str | None = None
     roles: list[str] = []
+    user_id: str | None = None

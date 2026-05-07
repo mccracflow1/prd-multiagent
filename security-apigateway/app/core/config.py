@@ -28,8 +28,13 @@ class Settings(BaseSettings):
     url_validate_fortitoken: str = ""
     url_info_user: str = ""
 
+    # ── API de Usuarios (microservicio interno) ──────────────────────
+    usuarios_api_url: str = "http://localhost:8000"
+
     # ── Autorización ────────────────────────────────────────────────
-    groups_app: str = ""                  # Grupos permitidos, separados por coma
+    groups_app: str = "bss_admin,bss_lt,bss_po,bss_viewer,bss_dev"   # Grupos permitidos, separados por coma
+    # Mapeo grupo MFA → rol BotSquad (mayor privilegio gana: ADMIN > LT > PO)
+    role_mapping: str = "bss_admin:ADMIN,bss_lt:LT,bss_dev:LT,bss_po:PO,bss_viewer:PO"
 
     # ── CORS ────────────────────────────────────────────────────────
     cors_origins: str = ""                # Vacío = modo desarrollo (localhost)
@@ -56,6 +61,17 @@ class Settings(BaseSettings):
     @property
     def allowed_groups(self) -> list[str]:
         return [g.strip() for g in self.groups_app.split(",") if g.strip()]
+
+    @property
+    def parsed_role_mapping(self) -> dict[str, str]:
+        """Devuelve el mapeo grupo MFA → rol BotSquad como diccionario."""
+        result: dict[str, str] = {}
+        for entry in self.role_mapping.split(","):
+            entry = entry.strip()
+            if ":" in entry:
+                group, rol = entry.split(":", 1)
+                result[group.strip()] = rol.strip()
+        return result
 
 
 @lru_cache

@@ -11,7 +11,7 @@
       >{{ themeSvc.isDark() ? '&#9788;' : '&#9790;' }}</button>
       <span class="badge-user">
         <span class="badge-dot"></span>
-        PO · María García
+        {{ activeRole() }} · {{ nombreUsuario()?.firstName ?? 'Usuario' }}
       </span>
     </div>
   </nav>
@@ -22,7 +22,9 @@
     <aside class="sidebar">
       <div class="sidebar-header">
         <span class="sidebar-title">Proyectos</span>
-        <button class="btn-icon" (click)="mostrarCrearProyecto.set(true)" title="Nuevo proyecto">+</button>
+        @if (canCreate()) {
+          <button class="btn-icon" (click)="mostrarCrearProyecto.set(true)" title="Nuevo proyecto">+</button>
+        }
       </div>
 
       @if (cargandoProyectos()) {
@@ -85,7 +87,9 @@
               <p class="main-desc">{{ p.descripcion }}</p>
             }
           </div>
-          <button class="btn-primary" (click)="irACrearFeature()">+ Nueva Feature</button>
+          @if (canCreate()) {
+            <button class="btn-primary" (click)="irACrearFeature()">+ Nueva Feature</button>
+          }
         </div>
 
         @if (cargandoFeatures()) {
@@ -94,7 +98,9 @@
           <div class="empty-state">
             <p class="empty-state-title">Sin features</p>
             <p class="empty-state-sub">Crea la primera feature para este proyecto.</p>
-            <button class="btn-primary" (click)="irACrearFeature()">+ Nueva Feature</button>
+            @if (canCreate()) {
+              <button class="btn-primary" (click)="irACrearFeature()">+ Nueva Feature</button>
+            }
           </div>
         } @else {
           <div class="feature-grid">

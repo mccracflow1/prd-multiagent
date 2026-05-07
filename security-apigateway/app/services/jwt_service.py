@@ -48,10 +48,13 @@ class JwtTokenService:
             "name": user.username or "",
             "firstName": user.first_name or "",
             "lastName": user.last_name or "",
+            "email": user.email or "",
             # Aplicaciones autorizadas
             "app": APPS_CLAIMS,
-            # Roles (grupos del directorio)
+            # Roles bss_* raw del IdP MFA (sin traducir)
             "roles": user.group or [],
+            # ID interno del usuario en el microservicio de usuarios
+            "user_id": user.user_id or "",
         }
 
         token = jwt.encode(

@@ -31,6 +31,6 @@ export interface UserInfo {
 
 export function findComprasGroup(groups: string[]): string | null {
   return groups.find(group =>
-    group.toLowerCase().startsWith('compras_')
+    group.toLowerCase().startsWith('bss_')
   ) || null;
 }

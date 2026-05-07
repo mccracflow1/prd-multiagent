@@ -12,6 +12,7 @@ from app.core.exceptions import UnauthorizedException
 from app.models.schemas import GatewayResponse, MfaInfoUserModel
 from app.services.mfa_service import MfaService
 from app.services.jwt_service import JwtTokenService
+from app.services.usuario_sync_service import UsuarioSyncService
 
 logger = logging.getLogger(__name__)
 
@@ -30,9 +31,10 @@ class GatewayClient:
     Equivalente a la clase Client en Client.cs de .NET.
     """
 
-    def __init__(self, mfa_service: MfaService, jwt_service: JwtTokenService) -> None:
+    def __init__(self, mfa_service: MfaService, jwt_service: JwtTokenService, usuario_sync_service: UsuarioSyncService) -> None:
         self._mfa = mfa_service
         self._jwt = jwt_service
+        self._usuario_sync = usuario_sync_service
         self._settings = get_settings()
 
     async def validate_mfa_and_issue_token(self, request: Request) -> GatewayResponse:
@@ -113,5 +115,19 @@ class GatewayClient:
             raise UnauthorizedException("you are not a user of this app")
 
         logger.info("[GatewayClient] ✅ Usuario autorizado - generando JWT")
+
+        # ── Sincronización de usuario en el microservicio ────────────────────
+        nombre = f"{user_info.first_name or ''} {user_info.last_name or ''}".strip()
+        user_id = await self._usuario_sync.get_or_create_user(
+            email=user_info.email or "",
+            nombre=nombre,
+            groups=user_info.group or [],
+        )
+        user_info.user_id = user_id
+        if user_id:
+            logger.info("[GatewayClient] user_id obtenido del microservicio: %s", user_id)
+        else:
+            logger.warning("[GatewayClient] No se pudo obtener user_id — el claim viajará vacío")
+
         user_info.access_token = self._jwt.generate_token(user_info)
         return user_info

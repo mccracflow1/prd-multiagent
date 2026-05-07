@@ -1,5 +1,5 @@
 import { APP_INITIALIZER, ApplicationConfig } from '@angular/core';
-import { provideRouter, withEnabledBlockingInitialNavigation } from '@angular/router';
+import { provideRouter, withDisabledInitialNavigation } from '@angular/router';
 import { provideHttpClient, withFetch } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 
@@ -8,9 +8,16 @@ import { AuthService } from './core/services/auth.service';
 
 /**
  * Inicializador de autenticación.
- * Se ejecuta ANTES de la primera navegación del router.
+ * Se ejecuta ANTES de que el router inicie su primera navegación.
  * Lee el ?token= de la URL y lo valida contra /auth/me.
- * Si la validación es exitosa, la sesión queda establecida para el guard.
+ *
+ * Usamos withDisabledInitialNavigation() para que el router NO navegue
+ * hasta que este inicializador termine — evita la condición de carrera
+ * donde authGuard evaluaba isAuthenticated() antes de que verifyToken()
+ * hubiera completado su llamada HTTP.
+ *
+ * La navegación inicial se lanza manualmente desde AppComponent.ngOnInit()
+ * una vez que la sesión ya está establecida (o confirmada como ausente).
  */
 function initAuth(authService: AuthService): () => Promise<void> {
   return async () => {
@@ -26,7 +33,7 @@ function initAuth(authService: AuthService): () => Promise<void> {
 
     try {
       await firstValueFrom(authService.verifyToken(token));
-      // Limpiar el token de la URL sin recargar
+      // Limpiar el token de la URL sin recargar la página
       window.history.replaceState({}, '', window.location.pathname);
     } catch {
       // Token inválido — AuthService ya limpió la sesión.
@@ -37,7 +44,9 @@ function initAuth(authService: AuthService): () => Promise<void> {
 
 export const appConfig: ApplicationConfig = {
   providers: [
-    provideRouter(routes, withEnabledBlockingInitialNavigation()),
+    // withDisabledInitialNavigation: el router espera a que AppComponent
+    // llame router.initialNavigation() tras completar el APP_INITIALIZER.
+    provideRouter(routes, withDisabledInitialNavigation()),
     provideHttpClient(withFetch()),
     {
       provide: APP_INITIALIZER,

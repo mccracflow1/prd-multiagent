@@ -17,7 +17,20 @@ import { Proyecto, Feature, EstadoFlujoFeature } from '../../core/models/domain'
 })
 export class DashboardComponent implements OnInit {
   readonly themeSvc = inject(ThemeService);
+  private readonly auth = inject(AuthService);
+  private readonly proyectoSvc = inject(ProyectoService);
+  private readonly featureSvc = inject(FeatureService);
+  private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
 
+  // ── Signals de permisos expuestos al template ──────────────────────────────
+  readonly canCreate = this.auth.canCreate;
+  readonly canEdit   = this.auth.canEdit;
+  readonly isAdmin   = this.auth.isAdmin;
+  readonly activeRole = this.auth.activeRole;
+  readonly nombreUsuario = this.auth.session;
+
+  // ── Estado de UI ───────────────────────────────────────────────────────────
   proyectos = signal<Proyecto[]>([]);
   features = signal<Feature[]>([]);
   proyectoSeleccionado = signal<Proyecto | null>(null);
@@ -31,16 +44,11 @@ export class DashboardComponent implements OnInit {
   featureAEliminar = signal<Feature | null>(null);
   eliminando = signal(false);
 
-  constructor(
-    private proyectoSvc: ProyectoService,
-    private featureSvc: FeatureService,
-    private router: Router,
-    private auth: AuthService,
-    private toast: ToastService
-  ) {}
-
   ngOnInit(): void {
-    this.proyectoSvc.listar(this.auth.session()?.username ?? '').subscribe({
+    // canViewAll: admin y viewer ven todos los proyectos; el resto solo los propios
+    const propietarioId = this.auth.canViewAll() ? undefined : (this.auth.userId() ?? undefined);
+
+    this.proyectoSvc.listar(propietarioId).subscribe({
       next: (data) => {
         this.proyectos.set(data);
         if (data.length > 0) this.seleccionarProyecto(data[0]);
@@ -78,7 +86,7 @@ export class DashboardComponent implements OnInit {
       .crear({
         nombre,
         descripcion: this.nuevoProyectoDesc().trim() || undefined,
-        propietario_id: this.auth.session()?.username ?? '',
+        propietario_id: this.auth.userId() ?? '',
       })
       .subscribe({
         next: (p) => {
@@ -136,7 +144,11 @@ export class DashboardComponent implements OnInit {
   }
 
   puedeEliminar(f: Feature): boolean {
-    return f.estado_flujo_feature === 'BORRADOR' || f.estado_flujo_feature === 'DIAGNOSTICANDO';
+    // Solo roles con canEdit() pueden eliminar, y solo en estados iniciales
+    return (
+      this.auth.canEdit() &&
+      (f.estado_flujo_feature === 'BORRADOR' || f.estado_flujo_feature === 'DIAGNOSTICANDO')
+    );
   }
 
   confirmarEliminar(f: Feature, event: MouseEvent): void {

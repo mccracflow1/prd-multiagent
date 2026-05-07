@@ -15,6 +15,29 @@ export type EstadoFlujoFeature =
 
 export type RolUsuario = 'PO' | 'LT' | 'ADMIN';
 
+// ── Roles BSS (grupos del IdP MFA) ───────────────────────────────────────────
+
+/** Roles provistos por el IdP MFA — viajan raw en el JWT claim 'roles'. */
+export type BssRole = 'bss_admin' | 'bss_lt' | 'bss_po' | 'bss_viewer' | 'bss_dev';
+
+/** Lista de roles BSS válidos para validación centralizada. */
+export const BSS_ROLES_VALIDOS: BssRole[] = [
+  'bss_admin',
+  'bss_lt',
+  'bss_po',
+  'bss_viewer',
+  'bss_dev',
+];
+
+/** Etiquetas legibles por rol para mostrar en la UI. */
+export const BSS_ROLE_LABELS: Record<BssRole, string> = {
+  bss_admin:  'Administrador',
+  bss_lt:     'Lead Técnico',
+  bss_po:     'Product Owner',
+  bss_viewer: 'Visualizador',
+  bss_dev:    'Desarrollador',
+};
+
 // ── Proyecto ──────────────────────────────────────────────────────────────────
 
 export interface Proyecto {
@@ -406,4 +429,8 @@ export interface AuthSession {
   lastName: string;
   /** Roles/grupos asignados al usuario en el gateway. */
   roles: string[];
+  /** ID interno del usuario en el microservicio de usuarios. */
+  userId?: string;
+  /** Rol BSS activo seleccionado por el usuario (null si aún no ha seleccionado). */
+  activeRole?: BssRole;
 }

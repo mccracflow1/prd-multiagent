@@ -15,6 +15,7 @@ from app.core.config import get_settings, Settings
 from app.services.mfa_service import MfaService
 from app.services.jwt_service import JwtTokenService
 from app.services.gateway_client import GatewayClient
+from app.services.usuario_sync_service import UsuarioSyncService
 
 # ── HTTP Client compartido ──────────────────────────────────────────────────
 
@@ -43,11 +44,18 @@ def get_jwt_service() -> JwtTokenService:
     return JwtTokenService()
 
 
+def get_usuario_sync_service(
+    client: httpx.AsyncClient = Depends(get_http_client),
+) -> UsuarioSyncService:
+    return UsuarioSyncService(client)
+
+
 def get_gateway_client(
     mfa: MfaService = Depends(get_mfa_service),
     jwt: JwtTokenService = Depends(get_jwt_service),
+    usuario_sync: UsuarioSyncService = Depends(get_usuario_sync_service),
 ) -> GatewayClient:
-    return GatewayClient(mfa, jwt)
+    return GatewayClient(mfa, jwt, usuario_sync)
 
 
 # ── Seguridad JWT ──────────────────────────────────────────────────────────

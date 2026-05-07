@@ -67,4 +67,5 @@ async def get_auth_me(
         first_name=current_user.get("firstName"),
         last_name=current_user.get("lastName"),
         roles=current_user.get("roles", []),
+        user_id=current_user.get("user_id") or None,
     )

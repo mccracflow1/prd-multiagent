@@ -1,0 +1,40 @@
+<div class="selector-backdrop">
+  <div class="selector-card">
+
+    <!-- Encabezado -->
+    <div class="selector-header">
+      <div class="logo-wrapper">
+        <span class="logo-text">BotSquad Studio</span>
+      </div>
+      <h1 class="selector-title">Selecciona tu perfil</h1>
+      <p class="selector-subtitle">
+        Hola, <strong>{{ nombreUsuario }}</strong>.
+        Tienes varios roles asignados. ¿Con cuál deseas ingresar?
+      </p>
+    </div>
+
+    <!-- Tarjetas de rol -->
+    <div class="roles-grid">
+      @for (role of rolesDisponibles(); track role) {
+        <button
+          class="role-card"
+          [attr.data-role]="role"
+          (click)="seleccionarRol(role)"
+        >
+          <div class="role-icon">
+            @switch (role) {
+              @case ('bss_admin')  { <span>🛡️</span> }
+              @case ('bss_lt')     { <span>⚙️</span> }
+              @case ('bss_po')     { <span>📋</span> }
+              @case ('bss_viewer') { <span>👁️</span> }
+              @case ('bss_dev')    { <span>💻</span> }
+            }
+          </div>
+          <span class="role-title">{{ roleLabels[role] }}</span>
+          <span class="role-badge">{{ role }}</span>
+        </button>
+      }
+    </div>
+
+  </div>
+</div>

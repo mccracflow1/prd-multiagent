@@ -1,5 +1,5 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Router, RouterOutlet } from '@angular/router';
 import { ToastComponent } from './app-toast.component';
 import { ThemeService } from './core/services/theme.service';
 import { AuthService } from './core/services/auth.service';
@@ -21,8 +21,8 @@ import { environment } from '../environments/environment';
           <line x1="12" y1="8" x2="12" y2="12"/>
           <line x1="12" y1="16" x2="12.01" y2="16"/>
         </svg>
-        <h2 style="margin:0;font-size:1.25rem">Sesión no válida</h2>
-        <p style="margin:0;color:#94a3b8;font-size:0.9rem">No se encontró una sesión activa.</p>
+        <h2 style="margin:0;font-size:1.25rem">{{ mensajeAcceso() }}</h2>
+        <p style="margin:0;color:#94a3b8;font-size:0.9rem">{{ subtituloAcceso() }}</p>
         <button
           (click)="irAlLogin()"
           style="
@@ -42,26 +42,39 @@ import { environment } from '../environments/environment';
 export class AppComponent implements OnInit {
   readonly _theme = inject(ThemeService);
   private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
 
-  /**
-   * false por defecto — el APP_INITIALIZER ya corrió antes del bootstrap.
-   * Si la sesión no quedó establecida, mostramos la pantalla de error.
-   */
-  readonly sinAcceso = signal(false);
+  readonly sinAcceso       = signal(false);
+  readonly mensajeAcceso   = signal('Sesión no válida');
+  readonly subtituloAcceso = signal('No se encontró una sesión activa.');
 
   ngOnInit(): void {
+    // En este punto APP_INITIALIZER ya completó — la sesión está establecida
+    // (o confirmada como ausente). Ahora evaluamos y lanzamos la navegación.
+
     if (!this.authService.isAuthenticated()) {
       this.sinAcceso.set(true);
+      return;
     }
+
+    if (this.authService.bssRoles().length === 0) {
+      this.mensajeAcceso.set('Sin permisos suficientes');
+      this.subtituloAcceso.set(
+        'Tu cuenta no tiene un perfil asignado en esta aplicación. Contacta al administrador.'
+      );
+      this.sinAcceso.set(true);
+      return;
+    }
+
+    // Hay sesión con roles BSS válidos.
+    // Lanzamos la navegación inicial ahora que la sesión está lista.
+    // roleGuard decidirá si ir a /rol-selector (múltiples roles) o dejar pasar.
+    this.router.initialNavigation();
   }
 
-  /**
-   * Redirige al login de botsquad-front.
-   * DEBE ser llamado desde un evento click (gesto de usuario) para que
-   * el sandbox con allow-top-navigation-by-user-activation lo permita.
-   */
   irAlLogin(): void {
     const target = window.top ?? window;
     target.location.href = environment.botsquadFrontUrl;
   }
 }
+

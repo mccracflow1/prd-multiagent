@@ -1,43 +1,67 @@
 ﻿import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
+import { roleGuard } from './core/guards/role.guard';
 
 export const routes: Routes = [
+  // ── Ruta raíz: redirige a /dashboard; los guards deciden el flujo real
   {
     path: '',
+    redirectTo: 'dashboard',
+    pathMatch: 'full',
+  },
+
+  // ── Selector de rol (requiere sesión, pero NO roleGuard — aún no hay activeRole)
+  {
+    path: 'rol-selector',
+    loadComponent: () =>
+      import('./features/rol-selector/rol-selector.component').then(
+        (m) => m.RolSelectorComponent
+      ),
+    canActivate: [authGuard],
+  },
+
+  // ── Dashboard principal (requiere sesión Y rol activo)
+  {
+    path: 'dashboard',
     loadComponent: () =>
       import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
+    canActivate: [authGuard, roleGuard],
   },
+
+  // ── Rutas de flujo de features (requieren sesión Y rol activo)
   {
     path: 'feature/nueva',
     loadComponent: () =>
       import('./features/feature-create/feature-create.component').then(
         (m) => m.FeatureCreateComponent
       ),
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard],
   },
   {
     path: 'diagnostico/:id',
     loadComponent: () =>
       import('./features/diagnostico/diagnostico.component').then((m) => m.DiagnosticoComponent),
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard],
   },
   {
     path: 'elicitando/:id',
     loadComponent: () =>
       import('./features/elicitando/elicitando.component').then((m) => m.ElicitandoComponent),
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard],
   },
   {
     path: 'definiendo/:id',
     loadComponent: () =>
       import('./features/definiendo/definiendo.component').then((m) => m.DefiniendoComponent),
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard],
   },
   {
     path: 'generando-hu/:id',
     loadComponent: () =>
       import('./features/generando-hu/generando-hu.component').then((m) => m.GenerandoHuComponent),
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard],
   },
-  { path: '**', redirectTo: '' },
+
+  // ── Wildcard
+  { path: '**', redirectTo: 'dashboard' },
 ];
