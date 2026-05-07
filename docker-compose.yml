@@ -41,6 +41,7 @@
       GRAFO1_URL: http://grafo1:8003
       GRAFO2_URL: http://grafo2:8004
       GRAFO3_URL: http://grafo3:8005
+      GRAFO4_URL: http://grafo4:8005
     depends_on:
       postgres:
         condition: service_healthy
@@ -283,8 +284,49 @@
       timeout: 5s
       retries: 5
 
+  # ────────────────────────────────────────────────────────────────────────────
+  # Grafo 4 — Generación de PRD (host:8007 → container:8005)
+  # WebSocket: ws://localhost:8007/ws/prds/{prd_id}
+  # Nota: puertos host 8005 y 8006 ya en uso
+  # ────────────────────────────────────────────────────────────────────────────
+  grafo4:
+    build:
+      context: ./grafo_4_generacion_prd
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8007:8005"
+    environment:
+      PYTHONUNBUFFERED: "1"
+      LOG_FORMAT: "console"
+      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}
+      AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT:-}
+      AZURE_OPENAI_DEPLOYMENT: ${AZURE_OPENAI_DEPLOYMENT:-gpt-4o}
+      OPENAI_API_VERSION: ${OPENAI_API_VERSION:-2024-12-01-preview}
+      MCP_SERVER_URL: http://mcp:8001
+      API_BACKEND_URL: http://api:8000
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-changeme-internal-service-token}
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/botsquad_grafo4
+    depends_on:
+      postgres:
+        condition: service_healthy
+      postgres-init:
+        condition: service_completed_successfully
+      api:
+        condition: service_healthy
+      mcp:
+        condition: service_healthy
+    command: python -m grafo_4
+    volumes:
+      - ./grafo_4_generacion_prd:/workspace
+    working_dir: /workspace
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8005/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   # MCP Inspector — UI interactiva para explorar y probar las tools del MCP
-  # Web UI:  http://localhost:5173
   # Proxy:   http://localhost:3000  (el inspector lo usa internamente)
   #
   # Cómo conectar desde el browser:
