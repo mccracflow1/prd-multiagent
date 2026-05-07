@@ -1,0 +1,374 @@
+import {
+  Component, OnInit, signal, computed, inject,
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { HitlService } from '../../core/services/hitl.service';
+import { FeatureService } from '../../core/services/feature.service';
+import { ToastService } from '../../core/services/toast.service';
+import { ThemeService } from '../../core/services/theme.service';
+import { environment } from '../../../environments/environment';
+import { Feature, PRD, LanzarPRDResponse, STEPS } from '../../core/models/domain';
+import { StepperComponent } from '../../shared/stepper/stepper.component';
+
+// ── Interfaces ────────────────────────────────────────────────────────────────
+
+interface HuDetalle {
+  id: string;
+  plan_desarrollo_id: string;
+  titulo: string;
+  descripcion: string;
+  worker_responsable: string;
+  componente_desarrollo: string;
+  estado: string;
+  comentario_po?: string;
+  story_points?: number;
+  orden?: number;
+}
+
+interface ComponentePlan {
+  nombre: string;
+  worker: string;
+}
+
+interface HuGroup {
+  componente: string;
+  worker: string;
+  hus: HuDetalle[];
+}
+
+type FiltroHU = 'todas' | 'sin_prd' | 'con_prd';
+
+// ── Helper ────────────────────────────────────────────────────────────────────
+
+function chipClase(subagente: string): string {
+  const n = subagente.toLowerCase();
+  if (n.includes('backend'))                                     return 'chip-backend';
+  if (n.includes('frontend'))                                    return 'chip-frontend';
+  if (n.includes('datos'))                                       return 'chip-datos';
+  if (n.includes('integracion') || n.includes('integraci'))      return 'chip-integraciones';
+  if (n.includes('devops'))                                      return 'chip-devops';
+  if (n.includes('seguridad'))                                   return 'chip-seguridad';
+  if (n.includes('critico'))                                     return 'chip-critico';
+  return 'chip-orch';
+}
+
+// ── Componente ────────────────────────────────────────────────────────────────
+
+@Component({
+  selector: 'app-hu-aprobadas',
+  standalone: true,
+  imports: [CommonModule, RouterModule, StepperComponent],
+  templateUrl: './hu-aprobadas.component.html',
+  styleUrl: './hu-aprobadas.component.css',
+})
+export class HuAprobadasComponent implements OnInit {
+  readonly themeSvc = inject(ThemeService);
+  private http = inject(HttpClient);
+
+  featureId = '';
+
+  feature    = signal<Feature | null>(null);
+  cargando   = signal(true);
+
+  // HUs
+  husDetalles   = signal<HuDetalle[]>([]);
+  componentOrder = signal<Map<string, number>>(new Map());
+  cargandoHUs   = signal(false);
+
+  // PRDs
+  prdsLista    = signal<PRD[]>([]);
+  cargandoPRDs = signal(false);
+
+  // Selection
+  huSeleccionadas  = signal<Set<string>>(new Set());
+  generandoPRD     = signal(false);
+
+  // Filter (Todas / Sin PRD / Con PRD)
+  filtroHU = signal<FiltroHU>('todas');
+
+  // ── Computed ──────────────────────────────────────────────────────────────
+
+  currentStepIndex = computed(() => {
+    const estado = this.feature()?.estado_flujo_feature;
+    return STEPS.find((s) => s.estado === estado)?.index ?? 8;
+  });
+
+  /** Set of HU IDs already covered by at least one PRD (derived from HU estado field) */
+  huIdsCubiertos = computed<Set<string>>(() => {
+    return new Set(
+      this.husDetalles()
+        .filter((h) => h.estado === 'CON_PRD')
+        .map((h) => h.id)
+    );
+  });
+
+  husConPrdCount = computed(() => this.huIdsCubiertos().size);
+  husSinPrdCount = computed(() =>
+    Math.max(0, this.husDetalles().length - this.husConPrdCount())
+  );
+
+  /** HUs filtered by current filtroHU tab */
+  husFiltradas = computed<HuDetalle[]>(() => {
+    const hus = this.husOrdenadas();
+    const filtro = this.filtroHU();
+    const cubiertos = this.huIdsCubiertos();
+    if (filtro === 'con_prd') return hus.filter((h) => cubiertos.has(h.id));
+    if (filtro === 'sin_prd') return hus.filter((h) => !cubiertos.has(h.id));
+    return hus;
+  });
+
+  husOrdenadas = computed<HuDetalle[]>(() => {
+    const order = this.componentOrder();
+    return [...this.husDetalles()].sort((a, b) => {
+      const ai = (order.get(a.componente_desarrollo) ?? 999) * 1000 + (a.orden ?? 999);
+      const bi = (order.get(b.componente_desarrollo) ?? 999) * 1000 + (b.orden ?? 999);
+      return ai - bi;
+    });
+  });
+
+  husAgrupadas = computed<HuGroup[]>(() => {
+    const order = this.componentOrder();
+    const cubiertos = this.huIdsCubiertos();
+    const grupos = new Map<string, HuGroup>();
+    for (const hu of this.husFiltradas()) {
+      const key = hu.componente_desarrollo || 'General';
+      if (!grupos.has(key)) {
+        grupos.set(key, { componente: key, worker: hu.worker_responsable || '', hus: [] });
+      }
+      grupos.get(key)!.hus.push(hu);
+    }
+    // Within each group: HUs without PRD first, then HUs with PRD
+    for (const grupo of grupos.values()) {
+      grupo.hus.sort((a, b) => {
+        const aCubierta = cubiertos.has(a.id) ? 1 : 0;
+        const bCubierta = cubiertos.has(b.id) ? 1 : 0;
+        if (aCubierta !== bCubierta) return aCubierta - bCubierta;
+        return (a.orden ?? 999) - (b.orden ?? 999);
+      });
+    }
+    return Array.from(grupos.values()).sort((a, b) =>
+      (order.get(a.componente) ?? 999) - (order.get(b.componente) ?? 999)
+    );
+  });
+
+  globalIndexMap = computed<Map<string, number>>(() => {
+    const map = new Map<string, number>();
+    this.husOrdenadas().forEach((hu, i) => map.set(hu.id, i + 1));
+    return map;
+  });
+
+  algunaSeleccionada = computed(() => this.huSeleccionadas().size > 0);
+
+  /** True cuando TODAS las HUs tienen PRD — habilita el paso a Lista para Desarrollo. */
+  todasCubiertas = computed(() =>
+    this.husDetalles().length > 0 && this.husSinPrdCount() === 0
+  );
+
+  /** True cuando la feature ya está en LISTA_PARA_DESARROLLO (oculta el botón de transición). */
+  yaEnListaDev = computed(() =>
+    this.feature()?.estado_flujo_feature === 'LISTA_PARA_DESARROLLO'
+  );
+
+  transitandoListaDev = signal(false);
+
+  get todasSeleccionadas(): boolean {
+    const visible = this.husFiltradas();
+    return visible.length > 0 && visible.every((h) => this.huSeleccionadas().has(h.id));
+  }
+
+  // ── Init ──────────────────────────────────────────────────────────────────
+
+  constructor(
+    private route: ActivatedRoute,
+    private router: Router,
+    private featureSvc: FeatureService,
+    private hitlSvc: HitlService,
+    private toast: ToastService,
+  ) {}
+
+  ngOnInit(): void {
+    this.featureId = this.route.snapshot.paramMap.get('id') ?? '';
+    this.cargarFeature();
+  }
+
+  private cargarFeature(): void {
+    this.featureSvc.obtener(this.featureId).subscribe({
+      next: (f) => {
+        this.feature.set(f);
+        const estado = f.estado_flujo_feature;
+        const validos = ['HU_APROBADAS', 'LISTA_PARA_DESARROLLO'];
+        if (!validos.includes(estado)) {
+          this.cargando.set(false);
+          this.toast.info('Estado no coincide', `Feature en "${estado}".`);
+          this.router.navigate(['/']);
+          return;
+        }
+        this.cargando.set(false);
+        this.cargarPlanYHUs();
+        this.cargarPRDs();
+      },
+      error: (e) => {
+        this.toast.fromHttpError(e, 'Error al cargar feature');
+        this.cargando.set(false);
+      },
+    });
+  }
+
+  private cargarPlanYHUs(): void {
+    this.cargandoHUs.set(true);
+    this.http.get<{ id: string; componentes_desarrollo: Record<string, unknown>; total_hus_estimadas: number }[]>(
+      `${environment.apiUrl}/planes-desarrollo/?feature_id=${this.featureId}`
+    ).subscribe({
+      next: (plans) => {
+        if (plans.length > 0) {
+          const plan = plans[0];
+          const planData = plan.componentes_desarrollo;
+          if (planData) {
+            const comps = ((planData['componentes'] as Record<string, unknown>[] | undefined) ?? []).map((c) => ({
+              nombre: String(c['nombre'] ?? ''),
+              worker: String(c['worker'] ?? ''),
+            }));
+            const order = new Map<string, number>();
+            comps.forEach((c, i) => order.set(c.nombre, i));
+            this.componentOrder.set(order);
+          }
+          this.fetchHUs(plan.id);
+        } else {
+          this.cargandoHUs.set(false);
+        }
+      },
+      error: () => this.cargandoHUs.set(false),
+    });
+  }
+
+  private fetchHUs(planId: string): void {
+    this.http.get<HuDetalle[]>(
+      `${environment.apiUrl}/historias-usuario/?plan_desarrollo_id=${planId}`
+    ).subscribe({
+      next: (hus) => {
+        this.husDetalles.set(hus);
+        this.cargandoHUs.set(false);
+      },
+      error: () => this.cargandoHUs.set(false),
+    });
+  }
+
+  cargarPRDs(): void {
+    this.cargandoPRDs.set(true);
+    this.hitlSvc.getPrdsPorFeature(this.featureId).subscribe({
+      next: (prds) => {
+        this.prdsLista.set(
+          prds.sort((a, b) => (b.creado_en ?? '').localeCompare(a.creado_en ?? ''))
+        );
+        this.cargandoPRDs.set(false);
+      },
+      error: () => this.cargandoPRDs.set(false),
+    });
+  }
+
+  // ── Selección ─────────────────────────────────────────────────────────────
+
+  toggleHU(id: string): void {
+    this.huSeleccionadas.update((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
+
+  estaSeleccionada(id: string): boolean {
+    return this.huSeleccionadas().has(id);
+  }
+
+  seleccionarTodas(seleccionar: boolean): void {
+    if (seleccionar) {
+      this.huSeleccionadas.update((s) => {
+        const next = new Set(s);
+        this.husFiltradas().forEach((h) => next.add(h.id));
+        return next;
+      });
+    } else {
+      this.huSeleccionadas.update((s) => {
+        const next = new Set(s);
+        this.husFiltradas().forEach((h) => next.delete(h.id));
+        return next;
+      });
+    }
+  }
+
+  seleccionarSinPRD(): void {
+    const cubiertos = this.huIdsCubiertos();
+    this.huSeleccionadas.set(
+      new Set(this.husDetalles().filter((h) => !cubiertos.has(h.id)).map((h) => h.id))
+    );
+  }
+
+  // ── Acciones ──────────────────────────────────────────────────────────────
+
+  generarPRD(): void {
+    const huIds = Array.from(this.huSeleccionadas());
+    if (!huIds.length) return;
+    this.generandoPRD.set(true);
+    this.hitlSvc.lanzarPRD({
+      feature_id: this.featureId,
+      proyecto_id: this.feature()?.proyecto_id ?? '',
+      hu_ids: huIds,
+    }).subscribe({
+      next: (resp: LanzarPRDResponse) => {
+        this.generandoPRD.set(false);
+        this.router.navigate(['/generando-prd', resp.prd_id]);
+      },
+      error: (e) => {
+        this.toast.error('Error al lanzar PRD', e?.error?.detail ?? e?.message);
+        this.generandoPRD.set(false);
+      },
+    });
+  }
+
+  verPRD(prdId: string): void {
+    this.router.navigate(['/generando-prd', prdId]);
+  }
+
+  pasarAListaDesarrollo(): void {
+    if (!this.todasCubiertas() || this.transitandoListaDev()) return;
+    this.transitandoListaDev.set(true);
+    this.featureSvc.transicionarEstado(this.featureId, { estado_flujo_feature: 'LISTA_PARA_DESARROLLO' }).subscribe({
+      next: (f) => {
+        this.feature.set(f);
+        this.toast.success('Lista para Desarrollo', 'Todas las HUs tienen PRD. La feature pasa a desarrollo.');
+        this.transitandoListaDev.set(false);
+        this.router.navigate(['/']);
+      },
+      error: (e) => {
+        this.toast.error('Error al transicionar', e?.error?.detail ?? e?.message);
+        this.transitandoListaDev.set(false);
+      },
+    });
+  }
+
+  volver(): void {
+    this.router.navigate(['/']);
+  }
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+
+  chipClase(subagente: string): string { return chipClase(subagente); }
+
+  esCubierta(huId: string): boolean {
+    return this.huIdsCubiertos().has(huId);
+  }
+
+  estadoPRDLabel(estado: string): string {
+    const map: Record<string, string> = {
+      INICIANDO: 'Iniciando',
+      GENERANDO: 'Generando',
+      EN_CONSTRUCCION: 'En construcción',
+      EN_REVISION_LT: 'Revisión LT',
+      APROBADO: 'Aprobado',
+      ERROR: 'Error',
+    };
+    return map[estado] ?? estado;
+  }
+}
