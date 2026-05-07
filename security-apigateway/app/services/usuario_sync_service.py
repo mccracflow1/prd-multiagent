@@ -19,8 +19,8 @@ _FALLBACK_ROL = "PO"
 class UsuarioSyncService:
     """
     Realiza el upsert del usuario en el microservicio /usuarios/:
-      1. GET /usuarios/?limit=500 — busca por email en la lista.
-      2. Si existe: retorna su id.
+      1. GET /usuarios/?email=<email> — busca por email directo en BD.
+      2. Si existe: PUT /usuarios/{id} para actualizar rol y bss_roles.
       3. Si no existe: POST /usuarios/ — crea el registro y retorna el nuevo id.
 
     En caso de error de red o respuesta inesperada, loggea un warning
@@ -41,6 +41,7 @@ class UsuarioSyncService:
     ) -> str | None:
         """
         Busca o crea el usuario por email y retorna su id.
+        Si el usuario ya existe, actualiza su rol y bss_roles.
         Si ocurre cualquier error retorna None (no bloquea la autenticación).
         """
         if not email:
@@ -48,23 +49,29 @@ class UsuarioSyncService:
             return None
 
         rol = self._resolve_rol(groups)
+        bss_roles = [g for g in (groups or []) if g.startswith("bss_")]
 
         try:
-            user_id = await self._find_by_email(email)
-            if user_id:
+            existing = await self._find_by_email(email)
+            if existing:
+                user_id = existing["id"]
                 logger.info(
-                    "[UsuarioSyncService] Usuario existente encontrado id=%s para email=%s",
+                    "[UsuarioSyncService] Usuario existente id=%s para email=%s — actualizando rol y bss_roles",
                     user_id,
                     email,
                 )
+                await self._update_user(user_id=user_id, rol=rol, bss_roles=bss_roles)
                 return user_id
 
-            user_id = await self._create_user(email=email, nombre=nombre, rol=rol)
+            user_id = await self._create_user(
+                email=email, nombre=nombre, rol=rol, bss_roles=bss_roles
+            )
             logger.info(
-                "[UsuarioSyncService] Usuario creado id=%s para email=%s con rol=%s",
+                "[UsuarioSyncService] Usuario creado id=%s para email=%s con rol=%s bss_roles=%s",
                 user_id,
                 email,
                 rol,
+                bss_roles,
             )
             return user_id
 
@@ -101,31 +108,29 @@ class UsuarioSyncService:
         )
         return best_rol
 
-    async def _find_by_email(self, email: str) -> str | None:
+    async def _find_by_email(self, email: str) -> dict | None:
         """
-        Consulta GET /usuarios/?limit=500 y retorna el id del usuario
-        que coincide con el email, o None si no existe.
+        Consulta GET /usuarios/?email=<email> y retorna el dict del usuario
+        (con al menos 'id') o None si no existe.
         """
         base = self._settings.usuarios_api_url.rstrip("/")
         url = f"{base}/usuarios/"
 
         response = await self._client.get(
             url,
-            params={"skip": 0, "limit": 500},
+            params={"email": email},
             headers={"accept": "application/json"},
         )
         response.raise_for_status()
 
         usuarios: list[dict] = response.json()
-        email_lower = email.lower()
-
-        for usuario in usuarios:
-            if (usuario.get("email") or "").lower() == email_lower:
-                return str(usuario["id"])
-
+        if usuarios:
+            return usuarios[0]
         return None
 
-    async def _create_user(self, email: str, nombre: str, rol: str) -> str | None:
+    async def _create_user(
+        self, email: str, nombre: str, rol: str, bss_roles: list[str]
+    ) -> str | None:
         """
         Llama POST /usuarios/ para crear el usuario y retorna su id.
         """
@@ -136,6 +141,7 @@ class UsuarioSyncService:
             "nombre": nombre or email.split("@")[0],
             "email": email,
             "rol": rol,
+            "bss_roles": bss_roles,
             "password": None,
         }
 
@@ -148,3 +154,31 @@ class UsuarioSyncService:
 
         created: dict = response.json()
         return str(created["id"])
+
+    async def _update_user(
+        self, user_id: str, rol: str, bss_roles: list[str]
+    ) -> None:
+        """
+        Llama PUT /usuarios/{id} para actualizar el rol escalar y los bss_roles
+        del usuario existente. No bloquea si falla — el id ya fue retornado.
+        """
+        base = self._settings.usuarios_api_url.rstrip("/")
+        url = f"{base}/usuarios/{user_id}"
+
+        payload = {
+            "rol": rol,
+            "bss_roles": bss_roles,
+        }
+
+        response = await self._client.put(
+            url,
+            json=payload,
+            headers={"accept": "application/json", "Content-Type": "application/json"},
+        )
+        response.raise_for_status()
+        logger.info(
+            "[UsuarioSyncService] Usuario id=%s actualizado: rol=%s bss_roles=%s",
+            user_id,
+            rol,
+            bss_roles,
+        )

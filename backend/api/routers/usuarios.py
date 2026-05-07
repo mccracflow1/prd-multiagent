@@ -1,7 +1,7 @@
 """CRUD /usuarios"""
 import uuid
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
 
 from ..dependencies import DbSession
 from ...services import usuario_service
@@ -20,8 +20,13 @@ async def crear_usuario(data: UsuarioCreate, db: DbSession):
 
 
 @router.get("/", response_model=list[UsuarioRead])
-async def listar_usuarios(db: DbSession, skip: int = 0, limit: int = 100):
-    return await usuario_service.list(db, skip=skip, limit=limit)
+async def listar_usuarios(
+    db: DbSession,
+    skip: int = 0,
+    limit: int = 100,
+    email: str | None = Query(None, description="Filtrar por email exacto"),
+):
+    return await usuario_service.list(db, skip=skip, limit=limit, email=email)
 
 
 @router.get("/{usuario_id}", response_model=UsuarioRead)
