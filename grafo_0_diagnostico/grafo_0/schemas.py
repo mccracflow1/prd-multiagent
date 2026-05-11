@@ -59,6 +59,23 @@ class ConflictoADR(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+class SubfeatureSugerida(BaseModel):
+    """Feature atómica sugerida cuando la idea es clasificada como ÉPICO.
+
+    Cada ítem representa una unidad de trabajo independiente y desplegable.
+    Solo se incluye cuando evaluacionAlcance.tipo == "EPICO".
+    """
+
+    titulo: str = Field(
+        min_length=5,
+        description="Título imperativo que describe QUÉ se construye. Ej: 'Implementar conversión de divisas en tiempo real'. Sin mencionar el nombre del épico padre.",
+    )
+    descripcion: str = Field(
+        min_length=20,
+        description="Descripción orientada a la construcción: qué debe hacer exactamente esta feature, criterios de aceptación mínimos, y qué tecnología o integración involucra. Redactada en términos del equipo de desarrollo.",
+    )
+
+
 class SeDiag(BaseModel):
     """Artefacto de diagnóstico de idea — escrito por Grafo 0 Fase 0."""
 
@@ -69,6 +86,10 @@ class SeDiag(BaseModel):
     contradiccionesDetectadas: list[ContraccionDetectada] = Field(default_factory=list)
     evaluacionAlcance: EvaluacionAlcance
     conflictosADR: list[ConflictoADR] = Field(default_factory=list)
+    subfeaturesSugeridas: list[SubfeatureSugerida] = Field(
+        default_factory=list,
+        description="Lista de features atómicas sugeridas. Obligatorio y amplio cuando evaluacionAlcance.tipo == 'EPICO'. Vacío en cualquier otro caso.",
+    )
     correccionesPO: str | None = None
     version: int = 1
 
