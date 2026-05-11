@@ -22,7 +22,7 @@ TRANSICIONES_VALIDAS: dict[EstadoFlujoFeature, list[EstadoFlujoFeature]] = {
     EstadoFlujoFeature.REQ_TECNICOS_APROBADOS: [EstadoFlujoFeature.GENERANDO_HU],
     EstadoFlujoFeature.GENERANDO_HU: [EstadoFlujoFeature.HU_APROBADAS],
     EstadoFlujoFeature.HU_APROBADAS: [EstadoFlujoFeature.GENERANDO_PRD, EstadoFlujoFeature.LISTA_PARA_DESARROLLO],
-    EstadoFlujoFeature.GENERANDO_PRD: [EstadoFlujoFeature.LISTA_PARA_DESARROLLO],
+    EstadoFlujoFeature.GENERANDO_PRD: [EstadoFlujoFeature.LISTA_PARA_DESARROLLO, EstadoFlujoFeature.HU_APROBADAS],
     EstadoFlujoFeature.LISTA_PARA_DESARROLLO: [],
 }
 

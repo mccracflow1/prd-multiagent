@@ -98,6 +98,7 @@ class FeatureCreate(BaseModel):
     titulo_idea: str
     descripcion_idea: str
     repo_url: str | None = None
+    feature_padre_id: uuid.UUID | None = None
 
 
 class FeatureUpdate(BaseModel):
@@ -154,6 +155,7 @@ class FeatureRead(_Base):
     estado_flujo_feature: EstadoFlujoFeature
     gi_artefacto_id: uuid.UUID | None
     repo_url: str | None
+    feature_padre_id: uuid.UUID | None
     creado_en: datetime
     actualizado_en: datetime
 

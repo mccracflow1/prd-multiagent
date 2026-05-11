@@ -427,12 +427,25 @@ async def iniciar_generacion_prd(
     if not feature:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Feature no encontrada")
 
-    if feature.estado_flujo_feature != EstadoFlujoFeature.HU_APROBADAS:
+    if feature.estado_flujo_feature not in (
+        EstadoFlujoFeature.HU_APROBADAS,
+        EstadoFlujoFeature.GENERANDO_PRD,
+    ):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
             f"La feature debe estar en HU_APROBADAS "
             f"(estado actual: {feature.estado_flujo_feature})",
         )
+
+    # Si la feature quedó en GENERANDO_PRD (p.ej. el Grafo 4 falló o fue interrumpido),
+    # hacemos rollback a HU_APROBADAS antes de relanzar para que la transición sea válida.
+    if feature.estado_flujo_feature == EstadoFlujoFeature.GENERANDO_PRD:
+        try:
+            await feature_service.transicionar(
+                db, id=feature_id, nuevo_estado=EstadoFlujoFeature.HU_APROBADAS
+            )
+        except ValueError as e:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e))
 
     proyecto_id = str(feature.proyecto_id) if feature.proyecto_id else ""
     hu_ids_str = [str(h) for h in data.hu_ids]

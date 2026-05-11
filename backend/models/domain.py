@@ -234,11 +234,13 @@ class Feature(Base):
     )
     gi_artefacto_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     repo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    feature_padre_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("features.id", ondelete="SET NULL"), nullable=True)
     creado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     actualizado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     proyecto: Mapped["Proyecto"] = relationship("Proyecto", back_populates="features")
     lt_responsable: Mapped["Usuario | None"] = relationship("Usuario", back_populates="features_lt", foreign_keys=[lt_responsable_id])
+    feature_padre: Mapped["Feature | None"] = relationship("Feature", remote_side="Feature.id", foreign_keys="Feature.feature_padre_id")
     interrupts: Mapped[list["InterruptHITL"]] = relationship("InterruptHITL", back_populates="feature", cascade="all, delete-orphan")
     sesiones_elicitacion: Mapped[list["SesionElicitacion"]] = relationship("SesionElicitacion", back_populates="feature", cascade="all, delete-orphan")
     componentes_tecnicos: Mapped[list["ComponenteTecnico"]] = relationship("ComponenteTecnico", back_populates="feature", cascade="all, delete-orphan")
