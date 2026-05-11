@@ -303,6 +303,90 @@
 .badge-hu            { background: var(--tag-indigo-bg); color: var(--tag-indigo-txt); }
 .badge-lista         { background: var(--tag-green-bg);  color: var(--ci-raw-txt); }
 
+/* ── Main header right ────────────────────────────────────────────────────── */
+.main-header-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+/* ── Píldora "N diagnosticando" ───────────────────────────────────────────── */
+.pill-diagnosticando {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--tag-blue-bg);
+  color: var(--tag-blue-txt);
+  border-radius: 20px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.pill-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tag-blue-txt);
+  animation: pill-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pill-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%       { opacity: 0.4; transform: scale(0.7); }
+}
+
+/* ── Loading central — todas en DIAGNOSTICANDO ────────────────────────────── */
+.diag-loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 360px;
+  gap: 20px;
+  text-align: center;
+}
+
+.diag-spinner-wrap {
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diag-spinner {
+  display: block;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 3px solid var(--bdr-sub);
+  border-top-color: #3b82f6;
+  animation: diag-spin 0.9s linear infinite;
+}
+
+@keyframes diag-spin {
+  to { transform: rotate(360deg); }
+}
+
+.diag-loading-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--tx-hi);
+  margin: 0;
+}
+
+.diag-loading-sub {
+  font-size: 14px;
+  color: var(--tx-muted);
+  margin: 0;
+  max-width: 400px;
+  line-height: 1.6;
+}
+
 /* Buttons */
 .btn-primary {
   background: #1d4ed8;
