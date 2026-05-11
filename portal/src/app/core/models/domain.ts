@@ -55,6 +55,7 @@ export interface Feature {
   lt_responsable_id?: string;
   gi_artefacto_id?: string;
   repo_url?: string | null;
+  feature_padre_id?: string | null;
   creado_en: string;
   actualizado_en: string;
 }
@@ -65,6 +66,7 @@ export interface FeatureCreate {
   proyecto_id: string;
   lt_responsable_id?: string;
   repo_url?: string | null;
+  feature_padre_id?: string | null;
 }
 
 // ── Interrupt HITL ────────────────────────────────────────────────────────────
