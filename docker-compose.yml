@@ -282,6 +282,56 @@
       timeout: 5s
       retries: 5
 
+  # ────────────────────────────────────────────────────────────────────────────
+  # Security API Gateway — FastAPI JWT/MFA (puerto 5000)
+  # Swagger UI: http://localhost:5000/swagger
+  # ────────────────────────────────────────────────────────────────────────────
+  security-gateway:
+    build:
+      context: ./security-apigateway
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      ENVIRONMENT: development
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-K7mN9pQ2rS5tU8vW1xY4zA6bC3dE0fG9hJ2kL5mN8pQ1rS4tU7vW0xY3zA6bC9}
+      JWT_ISSUER: BotSquad
+      JWT_AUDIENCE: BotSquadStudio
+      JWT_EXPIRATION_MINUTES: "60"
+      JWT_ALGORITHM: HS256
+      URL_VALIDATE_FORTITOKEN: ${URL_VALIDATE_FORTITOKEN:-https://fac2.telefonicawebsites.co/api/v1/oauth/verify_token/}
+      URL_INFO_USER: ${URL_INFO_USER:-https://fac2.telefonicawebsites.co/api/v1/oauth/userinfo/}
+      GROUPS_APP: bss_admin,bss_lt,bss_po,bss_viewer,bss_dev
+      ROLE_MAPPING: bss_admin:ADMIN,bss_lt:LT,bss_dev:LT,bss_po:PO,bss_viewer:PO
+      USUARIOS_API_URL: http://api:8000
+      CORS_ORIGINS: ""
+      DOMINIO_TECH_APP: ""
+      SSL_VERIFY: "false"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:5000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ────────────────────────────────────────────────────────────────────────────
+  # BotSquad Front — Angular SPA servida con nginx (puerto 4200)
+  # Web UI: http://localhost:4200
+  # ────────────────────────────────────────────────────────────────────────────
+  botsquad-front:
+    build:
+      context: ./botsquad-front
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "4200:4200"
+    depends_on:
+      security-gateway:
+        condition: service_healthy
+
   # MCP Inspector — UI interactiva para explorar y probar las tools del MCP
   # Web UI:  http://localhost:5173
   # Proxy:   http://localhost:3000  (el inspector lo usa internamente)

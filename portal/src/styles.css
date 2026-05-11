@@ -190,8 +190,8 @@ body.light {
   --tag-orange-bg:  #fff7ed;
   --tag-orange-txt: #c2410c;
 
-  /* Chat bubble — PO: violeta (cohesión con brand) */
-  --bubble-po-bg: #f0ebff;
+  /* Chat bubble — PO: azul cohesivo */
+  --bubble-po-bg: #dbeafe;
 
   /* Nav — blanco puro con hairline separator */
   --nav-bg:        #ffffff;

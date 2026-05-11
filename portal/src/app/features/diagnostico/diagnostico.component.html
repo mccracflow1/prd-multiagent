@@ -1,25 +1,24 @@
 <div class="shell">
 
-  <!-- ── NAV (fiel al pen S2: rol pill + nombre separados) ──────────────── -->
+  <!-- ── NAV ────────────────────────────────────────────────────────────────── -->
   <nav class="nav">
-    <span class="logo">botsquad·studio</span>
-    <div class="nav-sp">
-      @if (feature(); as f) {
-        <span class="nav-title">{{ f.titulo_idea }}</span>
-      }
-    </div>
+    <span class="logo">botsquad<span class="logo-accent">·</span>studio</span>
+    <span class="nav-title">Diagnóstico del Agente</span>
     <div class="nav-right">
       <button
         class="btn-theme"
         (click)="themeSvc.toggle()"
         [title]="themeSvc.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+        aria-label="Cambiar tema"
       >{{ themeSvc.isDark() ? '&#9788;' : '&#9790;' }}</button>
-      <span class="rol-pill">PO</span>
-      <span class="nav-user">María García</span>
+      <span class="badge-user">
+        <span class="badge-dot"></span>
+        {{ activeRoleLabel() }} · {{ nombreUsuario()?.firstName ?? 'Usuario' }}
+      </span>
     </div>
   </nav>
 
-  <!-- ── BREADCRUMB / STEPPER (fiel al pen S2) ──────────────────────────── -->
+  <!-- ── BREADCRUMB / STEPPER ─────────────────────────────────────────────── -->
   <div class="bc">
     @for (step of steps; track step.estado; let i = $index) {
       @if (i < currentStepIndex()) {
@@ -34,7 +33,7 @@
     }
   </div>
 
-  <!-- ── BANNER MODO HISTORIAL ───────────────────────────────────────────── -->
+  <!-- ── BANNER MODO HISTORIAL ────────────────────────────────────────────── -->
   @if (modoHistorial()) {
     <div class="historial-banner">
       <span class="historial-badge">MODO HISTORIAL</span>
@@ -45,552 +44,764 @@
     </div>
   }
 
-  <!-- ── BODY ────────────────────────────────────────────────────────────── -->
+  <!-- ── BODY ─────────────────────────────────────────────────────────────── -->
   @if (cargando()) {
     <div class="loading-full">Cargando...</div>
   } @else {
     <div class="main">
 
-      <!-- ── PANEL IZQUIERDO ─────────────────────────────────────────────── -->
-      <div class="left">
+      <!-- ══════════════════════════════════════════════════════════════════
+           CENTRO — Chat principal
+      ══════════════════════════════════════════════════════════════════ -->
+      <div class="chat-center">
 
-        <!-- Header izquierdo -->
-        <div class="lhdr">
-          <span class="lhdr-title">Diagnóstico del Agente</span>
-          <div class="lhdr-meta">
+        <!-- Barra superior del chat: toggles + título -->
+        <div class="chat-topbar">
+
+          <!-- Título centrado -->
+          <div class="chat-topbar-center">
+            <span class="chat-topbar-title">Diagnóstico del Agente</span>
             <span class="meta-fase">Fase {{ faseActiva() === 'fase1' ? '1' : '0' }} — {{ faseActiva() === 'fase1' ? 'Comprensión' : 'Diagnóstico' }}</span>
-            <span class="meta-ia">IA activa</span>
           </div>
-        </div>
 
-        <!-- Chat -->
-        <div class="chat" #chatEl>
-          @if (mensajes().length === 0) {
-            <div class="chat-empty">
-              <p>El agente está procesando la feature.</p>
-              <p class="chat-empty-sub">Los resultados aparecerán aquí automáticamente.</p>
-            </div>
-          }
+          <!-- Toggles a la derecha -->
+          <div class="chat-topbar-toggles">
+            <!-- Toggle Idea -->
+            <button
+              class="panel-toggle"
+              [class.toggle-active]="panelDerAbierto() && vistaPanel() === 'idea'"
+              (click)="toggleVista('idea')"
+              aria-label="Mostrar/ocultar Idea Original"
+              title="Idea Original (Cmd+1)"
+            >
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/>
+                <line x1="5" y1="5.5" x2="11" y2="5.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                <line x1="5" y1="8" x2="11" y2="8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                <line x1="5" y1="10.5" x2="9" y2="10.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              </svg>
+              <span class="toggle-label">Idea</span>
+            </button>
 
-          @for (msg of mensajes(); track msg.timestamp.getTime()) {
-
-            <!-- Burbuja agente: texto simple -->
-            @if (msg.tipo === 'agente' && msg.texto && !msg.diagCard && !msg.fase1Card && !msg.interruptCard) {
-              <div class="msg-agente">
-                <span class="chip chip-orch">{{ msg.subagente ?? 'Orquestador — Grafo 0' }}</span>
-                <div class="bubble bubble-agente">
-                  <p class="msg-text">{{ msg.texto }}</p>
-                </div>
-              </div>
-
-            <!-- Burbuja diagCard (DIAGNÓSTICO — Fase 0) -->
-            } @else if (msg.tipo === 'agente' && msg.diagCard) {
-              <div class="msg-agente">
-                <span class="chip chip-orch">{{ msg.subagente ?? 'Orquestador — Grafo 0' }}</span>
-                <div class="diag-card">
-                  <span class="diag-card-hdr">DIAGNÓSTICO — Fase 0</span>
-
-                  @if (msg.diagCard.info_presente.length) {
-                    <div class="diag-sec">
-                      <span class="diag-sec-h green">Información presente:</span>
-                      @for (item of msg.diagCard.info_presente; track $index) {
-                        <p class="diag-item green-text">✓  {{ item }}</p>
-                      }
-                    </div>
-                  }
-
-                  @if (msg.diagCard.vacios.length) {
-                    <div class="diag-sec">
-                      <span class="diag-sec-h yellow">Vacíos identificados:</span>
-                      @for (item of msg.diagCard.vacios; track $index) {
-                        <p class="diag-item yellow-text">?  {{ item }}</p>
-                      }
-                    </div>
-                  }
-
-                  @if (msg.diagCard.supuestos.length) {
-                    <div class="diag-sec">
-                      <span class="diag-sec-h red">Supuestos implícitos detectados:</span>
-                      @for (item of msg.diagCard.supuestos; track $index) {
-                        <p class="diag-item red-text">⚠  {{ item }}</p>
-                      }
-                    </div>
-                  }
-
-                  @if (msg.diagCard.contradicciones && msg.diagCard.contradicciones.length) {
-                    <div class="diag-sec">
-                      <span class="diag-sec-h red">Contradicciones:</span>
-                      @for (item of msg.diagCard.contradicciones; track $index) {
-                        <p class="diag-item red-text">✗  {{ item }}</p>
-                      }
-                    </div>
-                  }
-                </div>
-              </div>
-
-            <!-- Burbuja fase1Card (COMPRENSIÓN — Fase 1) -->
-            } @else if (msg.tipo === 'agente' && msg.fase1Card) {
-              <div class="msg-agente">
-                <span class="chip chip-orch">{{ msg.subagente ?? 'Orquestador — Grafo 0' }}</span>
-                <div class="fase1-card">
-                  <span class="fase1-card-hdr">COMPRENSIÓN — Fase 1</span>
-                  <p class="fase1-card-text">{{ msg.fase1Card.resumen }}</p>
-                </div>
-              </div>
-
-            <!-- Interrupt card (banner amarillo con preguntas) -->
-            } @else if (msg.tipo === 'agente' && msg.interruptCard) {
-              <div class="msg-agente">
-                <span class="chip chip-orch">{{ msg.subagente ?? 'Orquestador — Grafo 0' }}</span>
-                <div class="interrupt-card">
-                  <span class="interrupt-lbl">INTERRUPT — {{ msg.interruptCard.fase }}</span>
-                  @for (pregunta of msg.interruptCard.preguntas; track $index) {
-                    <div class="interrupt-q">
-                      <span class="interrupt-q-n">{{ $index + 1 }}.</span>
-                      <span class="interrupt-q-t">{{ pregunta }}</span>
-                    </div>
-                  }
-                </div>
-              </div>
-
-            <!-- Respuesta del PO -->
-            } @else if (msg.tipo === 'po') {
-              <div class="msg-po">
-                <span class="chip chip-po">PO · María García</span>
-                <div class="bubble bubble-po">
-                  <p class="msg-text">{{ msg.texto }}</p>
-                </div>
-              </div>
-
-            <!-- Sistema -->
-            } @else if (msg.tipo === 'sistema') {
-              <div class="sistema-msg">{{ msg.texto }}</div>
+            <!-- Toggle Artefacto — visible solo cuando hay diagnóstico -->
+            @if (hayArtefacto()) {
+              <button
+                class="panel-toggle"
+                [class.toggle-active]="panelDerAbierto() && vistaPanel() === 'artefacto'"
+                (click)="toggleVista('artefacto')"
+                aria-label="Mostrar/ocultar Artefacto Diagnóstico"
+                title="Artefacto Diagnóstico (Cmd+2)"
+              >
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/>
+                  <line x1="5" y1="5" x2="5" y2="11" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                  <line x1="8" y1="5" x2="11" y2="5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                  <line x1="8" y1="8" x2="11" y2="8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                  <line x1="8" y1="11" x2="10" y2="11" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                </svg>
+                <span class="toggle-label">Artefacto</span>
+                @if (badgeArtefacto() && !(panelDerAbierto() && vistaPanel() === 'artefacto')) {
+                  <span class="toggle-badge" aria-label="Nuevo contenido disponible"></span>
+                }
+              </button>
             }
 
-          }
-        </div>
-
-        <!-- ── INPUT AREA (fiel al pen: inputBox + Confirmar + Solicitar ajuste) -->
-        @if (!modoHistorial()) {
-        <div class="input-area">
-
-          @if (modoCorreccion()) {
-            <!-- Modo corrección: misma fila que el estado normal -->
-            <div class="input-row">
-              <textarea
-                id="correccion-diag"
-                name="correccion-diag"
-                class="corr-textarea"
-                placeholder="Escribe tu corrección o ajuste..."
-                [value]="correccionTexto()"
-                (input)="correccionTexto.set($any($event.target).value)"
-                (keydown.escape)="modoCorreccion.set(false); correccionTexto.set('')"
-              ></textarea>
+            <!-- Toggle Comprensión — visible solo cuando hay comprensión -->
+            @if (hayComprension()) {
               <button
-                class="btn-confirmar"
-                (click)="solicitarAjuste()"
-                [disabled]="respondiendo() || !correccionTexto().trim()"
+                class="panel-toggle"
+                [class.toggle-active]="panelDerAbierto() && vistaPanel() === 'comprension'"
+                (click)="toggleVista('comprension')"
+                aria-label="Mostrar/ocultar Comprensión del Agente"
+                title="Comprensión (Cmd+3)"
               >
-                Enviar →
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <circle cx="8" cy="6" r="3.5" stroke="currentColor" stroke-width="1.3"/>
+                  <line x1="8" y1="9.5" x2="8" y2="11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+                  <line x1="5.5" y1="13" x2="10.5" y2="13" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                </svg>
+                <span class="toggle-label">Comprensión</span>
+                @if (badgeComprension() && !(panelDerAbierto() && vistaPanel() === 'comprension')) {
+                  <span class="toggle-badge" aria-label="Nuevo contenido disponible"></span>
+                }
               </button>
-              <button
-                class="btn-ajuste"
-                (click)="modoCorreccion.set(false); correccionTexto.set('')"
-                [disabled]="respondiendo()"
-              >
-                Cancelar
-              </button>
-            </div>
-          } @else {
-            <!-- Estado normal: inputBox + 2 botones del pen -->
-            <div class="input-row">
-              <div class="input-box" role="status" aria-label="Confirmar o corregir diagnóstico — use los botones de abajo">
-                <span class="input-box-ph">Confirmar o corregir diagnóstico...</span>
-              </div>
-              @if (tieneInterruptActivo) {
-                <button
-                  class="btn-confirmar"
-                  (click)="confirmar()"
-                  [disabled]="respondiendo()"
-                >
-                  @if (esInterruptComprension) { Aprobar ✓ } @else { Confirmar → }
-                </button>
-                <button
-                  class="btn-ajuste"
-                  (click)="modoCorreccion.set(true)"
-                  [disabled]="respondiendo()"
-                >
-                  Solicitar ajuste
-                </button>
-              } @else if (grafoEnProceso) {
-                <span class="waiting-row">
-                  <span class="waiting-dot"></span>
-                  <span class="waiting-text">Agente procesando...</span>
-                </span>
-                <button class="btn-gray-sm" (click)="volver()">← Dashboard</button>
-              } @else {
-                <!-- Diagnóstico ya completado pero sin interrupt activo (reset o recarga) -->
-                <button class="btn-confirmar" (click)="relanzarGrafo()">Relanzar diagnóstico →</button>
-                <button class="btn-gray-sm" (click)="volver()">← Dashboard</button>
-              }
-            </div>
-          }
-        </div>
-        } @else {
-          <!-- Modo historial: input-area reemplazada por botón volver -->
-          <div class="input-area">
-            <div class="input-row">
-              <span class="historial-info-inline">Vista de solo lectura — diagnóstico histórico</span>
-              <button class="historial-volver" (click)="volverAlEstadoActual()">Estado actual →</button>
-              <button class="btn-gray-sm" (click)="volver()">← Dashboard</button>
-            </div>
+            }
           </div>
-        }
-      </div>
-
-      <!-- Divider -->
-      <div class="div-vert"></div>
-
-      <!-- ── PANEL DERECHO ───────────────────────────────────────────────── -->
-      <div class="right">
-
-        <!-- Tabs: Idea Original | Artefacto Diagnóstico | Comprensión -->
-        <div class="rhdr">
-          <button
-            class="rtab"
-            [class.rtab-active]="tabActivo() === 'idea'"
-            (click)="tabActivo.set('idea')"
-          >Idea Original</button>
-          <button
-            class="rtab rtab-comprension"
-            [class.rtab-active]="tabActivo() === 'artefacto'"
-            (click)="tabActivo.set('artefacto')"
-          >
-            Artefacto Diagnóstico
-            <span class="rtab-badge rtab-badge-blue">Fase 0</span>
-          </button>
-          @if (comprension()) {
-            <button
-              class="rtab rtab-comprension"
-              [class.rtab-active]="tabActivo() === 'comprension'"
-              (click)="tabActivo.set('comprension')"
-            >
-              Comprensión
-              <span class="rtab-badge">Fase 1</span>
-            </button>
-          }
         </div>
 
-        <div class="rcont">
+        <!-- ── Chat área ───────────────────────────────────────────────── -->
+        <div class="chat" #chatEl role="log" aria-label="Conversación con el agente" aria-live="polite">
+          <div class="chat-inner">
 
-          <!-- ── Tab: Idea Original ──────────────────────────────────────── -->
-          @if (tabActivo() === 'idea') {
-            @if (feature(); as f) {
-              <div class="idea-card">
-                <span class="card-title blue">Idea enviada por el PO</span>
-
-                <span class="field-label">Nombre</span>
-                <p class="field-val bold">{{ f.titulo_idea }}</p>
-
-                <span class="field-label">Descripción</span>
-                <p class="field-val muted">{{ f.descripcion_idea }}</p>
-
-                <span class="field-label">Proyecto</span>
-                <p class="field-val muted">{{ proyectoNombre() }}</p>
-
-                @if (f.lt_responsable_id) {
-                  <span class="field-label">Líder Técnico</span>
-                  <p class="field-val muted">{{ ltNombre() }}</p>
+            @if (mensajes().length === 0) {
+              <div class="agent-working" role="status" aria-live="polite">
+                <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                  <rect x="11" y="2" width="10" height="7" rx="2.5" stroke="currentColor" stroke-width="1.5"/>
+                  <line x1="16" y1="9" x2="16" y2="11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                  <rect x="2" y="11" width="28" height="18" rx="3.5" stroke="currentColor" stroke-width="1.5"/>
+                  <circle cx="9" cy="20" r="2.5" fill="currentColor" opacity="0.7"/>
+                  <circle cx="23" cy="20" r="2.5" fill="currentColor" opacity="0.7"/>
+                  <line x1="11.5" y1="25" x2="20.5" y2="25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                </svg>
+                <p class="agent-working-title">
+                  El agente de IA está trabajando
+                  <span class="typing-dots-sm" aria-hidden="true">
+                    <span></span><span></span><span></span>
+                  </span>
+                </p>
+                @if (!cargando()) {
+                  <p class="agent-working-sub">Analizando tu idea, esto puede tomar unos momentos.</p>
                 }
               </div>
             }
-          }
 
-          <!-- ── Tab: Artefacto Diagnóstico ─────────────────────────────── -->
-          @if (tabActivo() === 'artefacto') {
+            @for (msg of mensajes(); track msg.timestamp.getTime()) {
 
-            @if (diagnosticoParsed(); as dp) {
-
-              <!-- Header -->
-              <div class="comp-header">
-                <div class="comp-header-left">
-                  <span class="card-title blue">Artefacto Diagnóstico</span>
-                  <span class="comp-badge ci-badge-blue">SE_DIAG</span>
+              <!-- Burbuja agente: texto simple -->
+              @if (msg.tipo === 'agente' && msg.texto && !msg.diagCard && !msg.fase1Card && !msg.interruptCard) {
+                <div class="msg-agente">
+                  <span class="chip chip-orch">
+                    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <rect x="5" y="1" width="6" height="4" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
+                      <line x1="8" y1="5" x2="8" y2="6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                      <rect x="1" y="6" width="14" height="8" rx="2" stroke="currentColor" stroke-width="1.2"/>
+                      <circle cx="5.5" cy="10" r="1.2" fill="currentColor"/>
+                      <circle cx="10.5" cy="10" r="1.2" fill="currentColor"/>
+                      <line x1="6.5" y1="12.5" x2="9.5" y2="12.5" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>
+                    </svg>
+                    IA · {{ msg.subagente ?? 'Orquestador — Grafo 0' }}
+                  </span>
+                  <div class="bubble bubble-agente">
+                    <p class="msg-text">{{ msg.texto }}</p>
+                    <time class="msg-time" [attr.datetime]="msg.timestamp.toISOString()">{{ msg.timestamp | date:'HH:mm' }}</time>
+                  </div>
                 </div>
-                <span class="comp-sub">Grafo 0 · Fase 0 — versión {{ dp.version }}</span>
-              </div>
 
-              <!-- Evaluación de alcance -->
-              @if (dp.evaluacionAlcance.justificacion) {
-                <div class="ci-card ci-card-blue">
-                  <span class="ci-icon">📐</span>
-                  <div class="ci-body">
-                    <span class="ci-label">
-                      Evaluación de alcance
-                      @if (dp.evaluacionAlcance.tipo) {
-                        <span class="ci-tag ci-tag-blue">{{ dp.evaluacionAlcance.tipo }}</span>
-                      }
-                    </span>
-                    <p class="ci-value">{{ dp.evaluacionAlcance.justificacion }}</p>
-                    @if (dp.evaluacionAlcance.recomendacion && dp.evaluacionAlcance.recomendacion !== 'null') {
-                      <p class="ci-value ci-value-muted">↳ {{ dp.evaluacionAlcance.recomendacion }}</p>
+              <!-- Burbuja diagCard -->
+              } @else if (msg.tipo === 'agente' && msg.diagCard) {
+                <div class="msg-agente">
+                  <span class="chip chip-orch">
+                    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <rect x="5" y="1" width="6" height="4" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
+                      <line x1="8" y1="5" x2="8" y2="6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                      <rect x="1" y="6" width="14" height="8" rx="2" stroke="currentColor" stroke-width="1.2"/>
+                      <circle cx="5.5" cy="10" r="1.2" fill="currentColor"/>
+                      <circle cx="10.5" cy="10" r="1.2" fill="currentColor"/>
+                      <line x1="6.5" y1="12.5" x2="9.5" y2="12.5" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>
+                    </svg>
+                    IA · {{ msg.subagente ?? 'Orquestador — Grafo 0' }}
+                  </span>
+                  <div class="diag-card">
+                    <span class="diag-card-hdr">DIAGNÓSTICO — Fase 0</span>
+
+                    @if (msg.diagCard.info_presente.length) {
+                      <div class="diag-sec">
+                        <span class="diag-sec-h">✓ Información presente</span>
+                        @for (item of msg.diagCard.info_presente; track $index) {
+                          <p class="diag-item">{{ item }}</p>
+                        }
+                      </div>
                     }
-                  </div>
-                </div>
-              }
 
-              <!-- Vacíos detectados -->
-              @if (dp.vaciosDetectados.length) {
-                <div class="ci-card ci-card-amber">
-                  <span class="ci-icon">?</span>
-                  <div class="ci-body">
-                    <span class="ci-label">Vacíos detectados ({{ dp.vaciosDetectados.length }})</span>
-                    <div class="ci-item-list">
-                      @for (v of dp.vaciosDetectados; track $index) {
-                        <div class="ci-item ci-item-amber">
-                          <span class="ci-item-tag">{{ v.area }}</span>
-                          <p class="ci-item-desc">{{ v.descripcion }}</p>
-                        </div>
-                      }
-                    </div>
-                  </div>
-                </div>
-              }
-
-              <!-- Supuestos implícitos -->
-              @if (dp.supuestosImplicitos.length) {
-                <div class="ci-card ci-card-red">
-                  <span class="ci-icon">⚠</span>
-                  <div class="ci-body">
-                    <span class="ci-label">Supuestos implícitos ({{ dp.supuestosImplicitos.length }})</span>
-                    <div class="ci-item-list">
-                      @for (s of dp.supuestosImplicitos; track $index) {
-                        <div class="ci-item ci-item-red">
-                          <p class="ci-item-main">{{ s.supuesto }}</p>
-                          <p class="ci-item-sub">Riesgo: {{ s.riesgo }}</p>
-                        </div>
-                      }
-                    </div>
-                  </div>
-                </div>
-              }
-
-              <!-- Contradicciones -->
-              @if (dp.contradiccionesDetectadas.length) {
-                <div class="ci-card ci-card-red">
-                  <span class="ci-icon">✗</span>
-                  <div class="ci-body">
-                    <span class="ci-label">Contradicciones ({{ dp.contradiccionesDetectadas.length }})</span>
-                    @for (c of dp.contradiccionesDetectadas; track $index) {
-                      <p class="ci-list-item ci-value-warn">✗ {{ c }}</p>
+                    @if (msg.diagCard.vacios.length) {
+                      <div class="diag-sec">
+                        <span class="diag-sec-h">? Vacíos ({{ msg.diagCard.vacios.length }})</span>
+                        @for (item of msg.diagCard.vacios; track $index) {
+                          <p class="diag-item">{{ item }}</p>
+                        }
+                      </div>
                     }
-                  </div>
-                </div>
-              }
 
-              <!-- Conflictos ADR -->
-              @if (dp.conflictosADR.length) {
-                <div class="ci-card ci-card-red">
-                  <span class="ci-icon">⛔</span>
-                  <div class="ci-body">
-                    <span class="ci-label">Conflictos ADR ({{ dp.conflictosADR.length }})</span>
-                    @for (c of dp.conflictosADR; track $index) {
-                      <p class="ci-list-item ci-value-warn">· {{ c }}</p>
+                    @if (msg.diagCard.supuestos.length) {
+                      <div class="diag-sec">
+                        <span class="diag-sec-h">⚠ Supuestos ({{ msg.diagCard.supuestos.length }})</span>
+                        @for (item of msg.diagCard.supuestos; track $index) {
+                          <p class="diag-item">{{ item }}</p>
+                        }
+                      </div>
                     }
+
+                    @if (msg.diagCard.contradicciones && msg.diagCard.contradicciones.length) {
+                      <div class="diag-sec">
+                        <span class="diag-sec-h">✗ Contradicciones ({{ msg.diagCard.contradicciones.length }})</span>
+                        @for (item of msg.diagCard.contradicciones; track $index) {
+                          <p class="diag-item">{{ item }}</p>
+                        }
+                      </div>
+                    }
+
+                    <time class="msg-time" [attr.datetime]="msg.timestamp.toISOString()">{{ msg.timestamp | date:'HH:mm' }}</time>
                   </div>
                 </div>
-              }
 
-              <!-- Correcciones del PO (si las hay) -->
-              @if (dp.correccionesPO) {
-                <div class="ci-card ci-card-indigo">
-                  <span class="ci-icon">✏</span>
-                  <div class="ci-body">
-                    <span class="ci-label">Corrección aplicada del PO</span>
-                    <p class="ci-value">"{{ dp.correccionesPO }}"</p>
+              <!-- Burbuja fase1Card -->
+              } @else if (msg.tipo === 'agente' && msg.fase1Card) {
+                <div class="msg-agente">
+                  <span class="chip chip-orch">
+                    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <rect x="5" y="1" width="6" height="4" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
+                      <line x1="8" y1="5" x2="8" y2="6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                      <rect x="1" y="6" width="14" height="8" rx="2" stroke="currentColor" stroke-width="1.2"/>
+                      <circle cx="5.5" cy="10" r="1.2" fill="currentColor"/>
+                      <circle cx="10.5" cy="10" r="1.2" fill="currentColor"/>
+                      <line x1="6.5" y1="12.5" x2="9.5" y2="12.5" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>
+                    </svg>
+                    IA · {{ msg.subagente ?? 'Orquestador — Grafo 0' }}
+                  </span>
+                  <div class="fase1-card">
+                    <span class="fase1-card-hdr">COMPRENSIÓN — Fase 1</span>
+                    <p class="fase1-card-text">{{ msg.fase1Card.resumen }}</p>
+                    <time class="msg-time" [attr.datetime]="msg.timestamp.toISOString()">{{ msg.timestamp | date:'HH:mm' }}</time>
                   </div>
                 </div>
-              }
 
-              <!-- Sin vacíos / supuestos / contradicciones -->
-              @if (!dp.vaciosDetectados.length && !dp.supuestosImplicitos.length && !dp.contradiccionesDetectadas.length) {
-                <div class="ci-card ci-card-green">
-                  <span class="ci-icon">✓</span>
-                  <div class="ci-body">
-                    <span class="ci-label">Sin observaciones</span>
-                    <p class="ci-value">No se detectaron vacíos, supuestos ni contradicciones.</p>
+              <!-- Interrupt card -->
+              } @else if (msg.tipo === 'agente' && msg.interruptCard) {
+                <div class="msg-agente">
+                  <span class="chip chip-orch">
+                    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <rect x="5" y="1" width="6" height="4" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
+                      <line x1="8" y1="5" x2="8" y2="6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                      <rect x="1" y="6" width="14" height="8" rx="2" stroke="currentColor" stroke-width="1.2"/>
+                      <circle cx="5.5" cy="10" r="1.2" fill="currentColor"/>
+                      <circle cx="10.5" cy="10" r="1.2" fill="currentColor"/>
+                      <line x1="6.5" y1="12.5" x2="9.5" y2="12.5" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>
+                    </svg>
+                    IA · {{ msg.subagente ?? 'Orquestador — Grafo 0' }}
+                  </span>
+                  <div class="interrupt-card" role="note" aria-label="Pregunta del agente requiere respuesta">
+                    <span class="interrupt-lbl">INTERRUPT — {{ msg.interruptCard.fase }}</span>
+                    @for (pregunta of msg.interruptCard.preguntas; track $index) {
+                      <div class="interrupt-q">
+                        <span class="interrupt-q-n">{{ $index + 1 }}.</span>
+                        <span class="interrupt-q-t">{{ pregunta }}</span>
+                      </div>
+                    }
+                    <time class="msg-time" [attr.datetime]="msg.timestamp.toISOString()">{{ msg.timestamp | date:'HH:mm' }}</time>
                   </div>
                 </div>
+
+              <!-- Respuesta del PO -->
+              } @else if (msg.tipo === 'po') {
+                <div class="msg-po">
+                  <span class="chip chip-po">{{ activeRoleLabel() }} · {{ nombreUsuario()?.firstName ?? 'Usuario' }}</span>
+                  <div class="bubble bubble-po">
+                    <p class="msg-text">{{ msg.texto }}</p>
+                    <time class="msg-time" [attr.datetime]="msg.timestamp.toISOString()">{{ msg.timestamp | date:'HH:mm' }}</time>
+                  </div>
+                </div>
+
+              <!-- Sistema -->
+              } @else if (msg.tipo === 'sistema') {
+                <div class="sistema-msg">{{ msg.texto }}</div>
               }
 
-            } @else {
-              <!-- Diagnóstico aún generándose -->
-              <div class="comp-header">
-                <div class="comp-header-left">
-                  <span class="card-title blue">Artefacto Diagnóstico</span>
-                  <span class="comp-badge ci-badge-blue">SE_DIAG</span>
-                </div>
-                <span class="comp-sub">Grafo 0 · Fase 0 activa</span>
-              </div>
-              <div class="ci-card ci-card-slate">
-                <span class="ci-icon">⋯</span>
-                <div class="ci-body">
-                  <span class="ci-label">Estado</span>
-                  <p class="ci-value ci-value-muted">Generando diagnóstico...</p>
+            }
+
+            <!-- Typing indicator mientras procesa -->
+            @if (grafoEnProceso) {
+              <div class="msg-agente typing-row" aria-label="El agente está procesando">
+                <span class="chip chip-orch">
+                  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <rect x="5" y="1" width="6" height="4" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
+                    <line x1="8" y1="5" x2="8" y2="6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                    <rect x="1" y="6" width="14" height="8" rx="2" stroke="currentColor" stroke-width="1.2"/>
+                    <circle cx="5.5" cy="10" r="1.2" fill="currentColor"/>
+                    <circle cx="10.5" cy="10" r="1.2" fill="currentColor"/>
+                    <line x1="6.5" y1="12.5" x2="9.5" y2="12.5" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>
+                  </svg>
+                  IA · Orquestador — Grafo 0
+                </span>
+                <div class="bubble bubble-agente typing-bubble">
+                  <span class="typing-dot"></span>
+                  <span class="typing-dot"></span>
+                  <span class="typing-dot"></span>
                 </div>
               </div>
             }
 
-            <!-- Phase indicator -->
+          </div>
+        </div>
+
+        <!-- ── Input area ──────────────────────────────────────────────── -->
+        @if (!modoHistorial()) {
+          <div class="input-area">
+            <div class="input-inner">
+
+              @if (tieneInterruptActivo) {
+                <!-- Estado 1: interrupt activo — textarea + botones -->
+                <div class="input-interrupt-label">
+                  <span class="input-dot-pulse"></span>
+                  <span>{{ esInterruptComprension ? 'El agente espera tu aprobación de la comprensión' : 'El agente requiere tu respuesta' }}</span>
+                </div>
+                <textarea
+                  #chatInputEl
+                  class="reply-textarea"
+                  placeholder="Escribe tu corrección o ajuste (opcional)..."
+                  [value]="correccionTexto()"
+                  (input)="correccionTexto.set($any($event.target).value)"
+                  rows="2"
+                  aria-label="Texto de corrección o ajuste"
+                ></textarea>
+                <div class="input-btns">
+                  <button
+                    class="btn-confirmar"
+                    (click)="confirmar()"
+                    [disabled]="respondiendo()"
+                  >
+                    @if (esInterruptComprension) { ✓ Aprobar comprensión } @else { ✓ Confirmar diagnóstico }
+                  </button>
+                  <button
+                    class="btn-ajuste"
+                    (click)="solicitarAjuste()"
+                    [disabled]="respondiendo() || !correccionTexto().trim()"
+                  >
+                    ✏ Solicitar ajuste
+                  </button>
+                </div>
+
+              } @else if (grafoEnProceso) {
+                <!-- Estado 2: procesando -->
+                <div class="input-procesando">
+                  <div class="typing-dots-sm">
+                    <span></span><span></span><span></span>
+                  </div>
+                  <span class="input-procesando-txt">El agente está analizando...</span>
+                </div>
+                <div class="input-hints">
+                  <span>⌘1 Idea</span>
+                  <span>⌘2 Artefacto</span>
+                  <span>⌘K Foco</span>
+                </div>
+
+              } @else if (esperandoComprension()) {
+                <!-- Estado 3: esperando que el agente genere la comprensión -->
+                <div class="agent-working" role="status" aria-live="polite">
+                  <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                    <rect x="11" y="2" width="10" height="7" rx="2.5" stroke="currentColor" stroke-width="1.5"/>
+                    <line x1="16" y1="9" x2="16" y2="11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                    <rect x="2" y="11" width="28" height="18" rx="3.5" stroke="currentColor" stroke-width="1.5"/>
+                    <circle cx="9" cy="20" r="2.5" fill="currentColor" opacity="0.7"/>
+                    <circle cx="23" cy="20" r="2.5" fill="currentColor" opacity="0.7"/>
+                    <line x1="11.5" y1="25" x2="20.5" y2="25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                  </svg>
+                  <p class="agent-working-title">
+                    Creando comprensión
+                    <span class="typing-dots-sm" aria-hidden="true">
+                      <span></span><span></span><span></span>
+                    </span>
+                  </p>
+                  <p class="agent-working-sub">El agente está procesando tu confirmación.</p>
+                </div>
+
+              } @else {
+                <!-- Estado 4: pausa / sin interrupt -->
+                <div class="input-btns">
+                  <button class="btn-confirmar" (click)="relanzarGrafo()">↺ Relanzar diagnóstico</button>
+                  <button class="btn-ajuste" (click)="volver()">← Dashboard</button>
+                </div>
+              }
+
+            </div>
+          </div>
+        } @else {
+          <div class="input-area">
+            <div class="input-inner">
+              <div class="input-btns">
+                <span class="historial-info-inline">Vista de solo lectura — diagnóstico histórico</span>
+                <button class="btn-ajuste" (click)="volver()">← Dashboard</button>
+                <button class="historial-volver" (click)="volverAlEstadoActual()">Estado actual →</button>
+              </div>
+            </div>
+          </div>
+        }
+
+      </div>
+      <!-- /chat-center -->
+
+      <!-- ══════════════════════════════════════════════════════════════════
+           PANEL DERECHO — Idea / Artefacto (colapsable, con resize)
+      ══════════════════════════════════════════════════════════════════ -->
+      <aside
+        class="panel panel-der"
+        [class.panel-open]="panelDerAbierto()"
+        [style.width.px]="panelDerAbierto() ? panelWidth() : null"
+        [attr.aria-label]="vistaPanel() === 'idea' ? 'Panel Idea Original' : 'Panel Artefacto Diagnóstico'"
+        [attr.aria-hidden]="!panelDerAbierto()"
+      >
+        <!-- Handle de resize — en vistas artefacto y comprension -->
+        @if (panelDerAbierto() && vistaPanel() !== 'idea') {
+          <div
+            class="resize-handle"
+            (mousedown)="onResizeStart($event)"
+            title="Arrastrar para redimensionar"
+          ></div>
+        }
+
+        <div class="panel-header">
+          <div class="panel-header-left">
+            @if (vistaPanel() === 'idea') {
+              <svg class="panel-header-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/>
+                <line x1="5" y1="5.5" x2="11" y2="5.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                <line x1="5" y1="8" x2="11" y2="8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                <line x1="5" y1="10.5" x2="9" y2="10.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              </svg>
+              <span class="panel-header-title">Idea Original</span>
+            } @else if (vistaPanel() === 'artefacto') {
+              <svg class="panel-header-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/>
+                <line x1="5" y1="5" x2="5" y2="11" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                <line x1="8" y1="5" x2="11" y2="5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                <line x1="8" y1="8" x2="11" y2="8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                <line x1="8" y1="11" x2="10" y2="11" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              </svg>
+              <span class="panel-header-title">Artefacto Diagnóstico</span>
+              <span class="panel-phase-badge">Fase 0</span>
+            } @else {
+              <svg class="panel-header-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <circle cx="8" cy="6" r="3.5" stroke="currentColor" stroke-width="1.3"/>
+                <line x1="8" y1="9.5" x2="8" y2="11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+                <line x1="5.5" y1="13" x2="10.5" y2="13" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              </svg>
+              <span class="panel-header-title">Comprensión</span>
+              <span class="panel-phase-badge badge-purple">Fase 1</span>
+            }
+          </div>
+          <button
+            class="panel-close"
+            (click)="toggleVista(vistaPanel())"
+            aria-label="Cerrar panel"
+            title="Cerrar (Esc)"
+          >
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <line x1="4" y1="4" x2="12" y2="12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              <line x1="12" y1="4" x2="4" y2="12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="panel-body">
+
+          <!-- ── Vista: Idea Original ───────────────────────────────────── -->
+          @if (vistaPanel() === 'idea') {
+            @if (feature(); as f) {
+              <div class="idea-panel">
+                <div class="idea-hero">
+                  <span class="idea-badge">
+                    <svg viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                      <circle cx="7" cy="5" r="2.8" stroke="currentColor" stroke-width="1.3"/>
+                      <path d="M1.5 12.5c0-2.485 2.462-4.5 5.5-4.5s5.5 2.015 5.5 4.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+                    </svg>
+                    Product Owner
+                  </span>
+                  <h2 class="idea-title">{{ f.titulo_idea }}</h2>
+                </div>
+                <div class="idea-divider"></div>
+                <div class="idea-desc-block">
+                  <span class="idea-section-label">
+                    <svg viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                      <rect x="1.5" y="1.5" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.2"/>
+                      <line x1="4" y1="5" x2="10" y2="5" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>
+                      <line x1="4" y1="7.2" x2="10" y2="7.2" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>
+                      <line x1="4" y1="9.4" x2="7.5" y2="9.4" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>
+                    </svg>
+                    Descripción
+                  </span>
+                  <p class="idea-desc">{{ f.descripcion_idea }}</p>
+                </div>
+                <div class="idea-divider"></div>
+                <div class="idea-meta">
+                  <div class="idea-chip">
+                    <svg viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                      <path d="M1.5 4.5h11v7a1 1 0 01-1 1h-9a1 1 0 01-1-1v-7z" stroke="currentColor" stroke-width="1.2"/>
+                      <path d="M1.5 4.5l2-3h7l2 3" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+                    </svg>
+                    <div class="idea-chip-content">
+                      <span class="idea-chip-label">Proyecto</span>
+                      <span class="idea-chip-val">{{ proyectoNombre() }}</span>
+                    </div>
+                  </div>
+                  @if (f.lt_responsable_id) {
+                    <div class="idea-chip">
+                      <svg viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                        <circle cx="7" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.2"/>
+                        <path d="M1.5 12c0-2.209 2.462-4 5.5-4s5.5 1.791 5.5 4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                      </svg>
+                      <div class="idea-chip-content">
+                        <span class="idea-chip-label">Líder Técnico</span>
+                        <span class="idea-chip-val">{{ ltNombre() }}</span>
+                      </div>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          }
+
+          <!-- ── Vista: Artefacto Diagnóstico (Fase 0) ────────────────────── -->
+          @if (vistaPanel() === 'artefacto') {
+
+            @if (diagnosticoParsed(); as dp) {
+              <div class="art-header">
+                <div class="art-header-top">
+                  <span class="art-type-badge">SE_DIAG</span>
+                  <span class="art-meta">Grafo 0 · Fase 0 — v{{ dp.version }}</span>
+                </div>
+                <h3 class="art-title">Artefacto Diagnóstico</h3>
+              </div>
+              <div class="art-sections">
+                @if (dp.evaluacionAlcance.justificacion) {
+                  <div class="art-section art-section-accent">
+                    <div class="art-section-hdr">
+                      <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><rect x="1.5" y="1.5" width="11" height="11" rx="1.5" stroke="currentColor" stroke-width="1.2"/><path d="M4.5 4.5h5M4.5 7h5M4.5 9.5h3" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>
+                      Evaluación de alcance
+                      @if (dp.evaluacionAlcance.tipo) {
+                        <span class="art-tag">{{ dp.evaluacionAlcance.tipo }}</span>
+                      }
+                    </div>
+                    <p class="art-section-body">{{ dp.evaluacionAlcance.justificacion }}</p>
+                    @if (dp.evaluacionAlcance.recomendacion && dp.evaluacionAlcance.recomendacion !== 'null') {
+                      <p class="art-section-sub">↳ {{ dp.evaluacionAlcance.recomendacion }}</p>
+                    }
+                  </div>
+                }
+                @if (dp.vaciosDetectados.length) {
+                  <div class="art-section art-section-warn">
+                    <div class="art-section-hdr">
+                      <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.2"/><line x1="7" y1="4.5" x2="7" y2="7.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="7" cy="9.5" r="0.65" fill="currentColor"/></svg>
+                      Vacíos detectados
+                      <span class="art-count">{{ dp.vaciosDetectados.length }}</span>
+                    </div>
+                    <div class="art-items">
+                      @for (v of dp.vaciosDetectados; track $index) {
+                        <div class="art-item">
+                          <span class="art-item-tag">{{ v.area }}</span>
+                          <p class="art-item-desc">{{ v.descripcion }}</p>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+                @if (dp.supuestosImplicitos.length) {
+                  <div class="art-section art-section-danger">
+                    <div class="art-section-hdr">
+                      <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M7 1.5L13 12.5H1L7 1.5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><line x1="7" y1="5.5" x2="7" y2="8.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><circle cx="7" cy="10.5" r="0.6" fill="currentColor"/></svg>
+                      Supuestos implícitos
+                      <span class="art-count">{{ dp.supuestosImplicitos.length }}</span>
+                    </div>
+                    <div class="art-items">
+                      @for (s of dp.supuestosImplicitos; track $index) {
+                        <div class="art-item">
+                          <p class="art-item-main">{{ s.supuesto }}</p>
+                          <p class="art-item-sub">Riesgo: {{ s.riesgo }}</p>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+                @if (dp.contradiccionesDetectadas.length) {
+                  <div class="art-section art-section-danger">
+                    <div class="art-section-hdr">
+                      <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><line x1="3" y1="3" x2="11" y2="11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><line x1="11" y1="3" x2="3" y2="11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+                      Contradicciones
+                      <span class="art-count">{{ dp.contradiccionesDetectadas.length }}</span>
+                    </div>
+                    <div class="art-list">
+                      @for (c of dp.contradiccionesDetectadas; track $index) {
+                        <div class="art-list-item">{{ c }}</div>
+                      }
+                    </div>
+                  </div>
+                }
+                @if (dp.conflictosADR.length) {
+                  <div class="art-section art-section-danger">
+                    <div class="art-section-hdr">
+                      <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.2"/><line x1="7" y1="4" x2="7" y2="7.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="7" cy="9.5" r="0.65" fill="currentColor"/></svg>
+                      Conflictos ADR
+                      <span class="art-count">{{ dp.conflictosADR.length }}</span>
+                    </div>
+                    <div class="art-list">
+                      @for (c of dp.conflictosADR; track $index) {
+                        <div class="art-list-item">{{ c }}</div>
+                      }
+                    </div>
+                  </div>
+                }
+                @if (dp.correccionesPO) {
+                  <div class="art-section art-section-accent">
+                    <div class="art-section-hdr">
+                      <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M9.5 2.5l2 2-7 7H2.5v-2l7-7z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
+                      Corrección del PO
+                    </div>
+                    <p class="art-section-body art-correction">"{{ dp.correccionesPO }}"</p>
+                  </div>
+                }
+                @if (!dp.vaciosDetectados.length && !dp.supuestosImplicitos.length && !dp.contradiccionesDetectadas.length) {
+                  <div class="art-section art-section-ok">
+                    <div class="art-section-hdr">
+                      <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.2"/><path d="M4.5 7l2 2 3-3.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                      Sin observaciones
+                    </div>
+                    <p class="art-section-body">No se detectaron vacíos, supuestos ni contradicciones.</p>
+                  </div>
+                }
+              </div>
+            } @else {
+              <div class="art-header">
+                <div class="art-header-top">
+                  <span class="art-type-badge">SE_DIAG</span>
+                  <span class="art-meta">Grafo 0 · Fase 0 activa</span>
+                </div>
+                <h3 class="art-title">Artefacto Diagnóstico</h3>
+              </div>
+              <div class="art-empty">
+                <span class="art-empty-txt">Generando diagnóstico...</span>
+              </div>
+            }
+
             <div class="phase-indicator">
               <span class="phase-title">Grafo 0 — Diagnóstico y Comprensión</span>
               <div class="phase-row">
-                <span class="phase-pill" [class.phase-pill-active]="faseActiva() === 'fase0'">● Fase 0 — Diagnóstico</span>
+                <span class="phase-pill" [class.phase-pill-active]="faseActiva() === 'fase0'">Fase 0 — Diagnóstico</span>
                 <span class="phase-arrow">→</span>
                 <span class="phase-pill" [class.phase-pill-active]="faseActiva() === 'fase1'">Fase 1 — Comprensión</span>
               </div>
-              <span class="phase-status">Estado: {{ faseActiva() === 'fase1' ? 'Generando comprensión...' : 'Analizando idea del PO...' }}</span>
             </div>
+
           }
 
-          <!-- ── Tab: Comprensión ────────────────────────────────────────── -->
-          @if (tabActivo() === 'comprension') {
+          <!-- ── Vista: Comprensión (Fase 1) ───────────────────────────────── -->
+          @if (vistaPanel() === 'comprension') {
+
             @if (comprensionParsed(); as cp) {
-
-              <!-- Header -->
-              <div class="comp-header">
-                <div class="comp-header-left">
-                  <span class="card-title purple">Comprensión del Agente</span>
-                  <span class="comp-badge">SE_COMP</span>
+              <div class="art-header">
+                <div class="art-header-top">
+                  <span class="art-type-badge">SE_COMP</span>
+                  <span class="art-meta">Grafo 0 · Fase 1 activa</span>
                 </div>
-                <span class="comp-sub">Grafo 0 · Fase 1 activa</span>
+                <h3 class="art-title">Comprensión del Agente</h3>
               </div>
-
-              @if (cp.objetivoNegocio) {
-                <div class="ci-card ci-card-blue">
-                  <span class="ci-icon">🎯</span>
-                  <div class="ci-body">
-                    <span class="ci-label">Objetivo de negocio</span>
-                    <p class="ci-value">{{ cp.objetivoNegocio }}</p>
+              <div class="art-sections">
+                @if (cp.objetivoNegocio) {
+                  <div class="art-section">
+                    <div class="art-section-hdr">
+                      <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.2"/><circle cx="7" cy="7" r="2.5" stroke="currentColor" stroke-width="1.2"/></svg>
+                      Objetivo de negocio
+                    </div>
+                    <p class="art-section-body">{{ cp.objetivoNegocio }}</p>
                   </div>
-                </div>
-              }
-
-              @if (cp.queSeVaAConstruir) {
-                <div class="ci-card ci-card-indigo">
-                  <span class="ci-icon">🔨</span>
-                  <div class="ci-body">
-                    <span class="ci-label">Qué se va a construir</span>
-                    <p class="ci-value">{{ cp.queSeVaAConstruir }}</p>
+                }
+                @if (cp.queSeVaAConstruir) {
+                  <div class="art-section">
+                    <div class="art-section-hdr">
+                      <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><rect x="2" y="8" width="10" height="4" rx="1" stroke="currentColor" stroke-width="1.2"/><path d="M5 8V5a2 2 0 014 0v3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+                      Qué se va a construir
+                    </div>
+                    <p class="art-section-body">{{ cp.queSeVaAConstruir }}</p>
                   </div>
-                </div>
-              }
-
-              @if (cp.valorEntregado) {
-                <div class="ci-card ci-card-green">
-                  <span class="ci-icon">✦</span>
-                  <div class="ci-body">
-                    <span class="ci-label">Valor entregado</span>
-                    <p class="ci-value">{{ cp.valorEntregado }}</p>
+                }
+                @if (cp.valorEntregado) {
+                  <div class="art-section">
+                    <div class="art-section-hdr">
+                      <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M7 1.5l1.545 3.13 3.455.502-2.5 2.437.59 3.44L7 9.38l-3.09 1.629.59-3.44L2 5.132l3.455-.502z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
+                      Valor entregado
+                    </div>
+                    <p class="art-section-body">{{ cp.valorEntregado }}</p>
                   </div>
-                </div>
-              }
-
-              @if (cp.alcance) {
-                <div class="ci-card ci-card-slate">
-                  <span class="ci-icon">📐</span>
-                  <div class="ci-body">
-                    <span class="ci-label">Alcance</span>
-                    <p class="ci-value">{{ cp.alcance }}</p>
+                }
+                @if (cp.alcance) {
+                  <div class="art-section">
+                    <div class="art-section-hdr">
+                      <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><rect x="1.5" y="1.5" width="11" height="11" rx="1.5" stroke="currentColor" stroke-width="1.2"/><path d="M4.5 4.5h5M4.5 7h5M4.5 9.5h3" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>
+                      Alcance
+                    </div>
+                    <p class="art-section-body">{{ cp.alcance }}</p>
                   </div>
-                </div>
-              }
-
-              @if (cp.fueraDeAlcance) {
-                <div class="ci-card ci-card-amber">
-                  <span class="ci-icon">⚠</span>
-                  <div class="ci-body">
-                    <span class="ci-label">Fuera de alcance</span>
-                    <p class="ci-value ci-value-warn">{{ cp.fueraDeAlcance }}</p>
+                }
+                @if (cp.fueraDeAlcance) {
+                  <div class="art-section art-section-warn">
+                    <div class="art-section-hdr">
+                      <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M7 1.5L13 12.5H1L7 1.5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><line x1="7" y1="5.5" x2="7" y2="8.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><circle cx="7" cy="10.5" r="0.6" fill="currentColor"/></svg>
+                      Fuera de alcance
+                    </div>
+                    <p class="art-section-body">{{ cp.fueraDeAlcance }}</p>
                   </div>
-                </div>
-              }
-
-              @if (cp.resumen && !cp.objetivoNegocio) {
-                <div class="ci-card ci-card-slate">
-                  <span class="ci-icon">📋</span>
-                  <div class="ci-body">
-                    <span class="ci-label">Resumen</span>
-                    <p class="ci-value">{{ cp.resumen }}</p>
+                }
+                @if (cp.resumen && !cp.objetivoNegocio) {
+                  <div class="art-section">
+                    <div class="art-section-hdr">
+                      <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><rect x="1.5" y="1.5" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.2"/><path d="M4 5h6M4 7.2h6M4 9.4h3.5" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>
+                      Resumen
+                    </div>
+                    <p class="art-section-body">{{ cp.resumen }}</p>
                   </div>
-                </div>
-              }
-
-              @if (cp.objetivos.length) {
-                <div class="ci-card ci-card-slate">
-                  <span class="ci-icon">◎</span>
-                  <div class="ci-body">
-                    <span class="ci-label">Objetivos</span>
-                    @for (obj of cp.objetivos; track $index) {
-                      <p class="ci-list-item">· {{ obj }}</p>
-                    }
+                }
+                @if (cp.objetivos.length) {
+                  <div class="art-section">
+                    <div class="art-section-hdr">
+                      <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.2"/><circle cx="7" cy="7" r="2" fill="currentColor" opacity="0.4"/></svg>
+                      Objetivos
+                    </div>
+                    <div class="art-list">
+                      @for (obj of cp.objetivos; track $index) {
+                        <div class="art-list-item">{{ obj }}</div>
+                      }
+                    </div>
                   </div>
-                </div>
-              }
-
-              @if (cp.restricciones.length) {
-                <div class="ci-card ci-card-amber">
-                  <span class="ci-icon">🚧</span>
-                  <div class="ci-body">
-                    <span class="ci-label">Restricciones de alcance</span>
-                    @for (r of cp.restricciones; track $index) {
-                      <p class="ci-list-item ci-value-warn">⚠ {{ r }}</p>
-                    }
+                }
+                @if (cp.restricciones.length) {
+                  <div class="art-section art-section-warn">
+                    <div class="art-section-hdr">
+                      <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.2"/><line x1="4" y1="7" x2="10" y2="7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+                      Restricciones de alcance
+                    </div>
+                    <div class="art-list">
+                      @for (r of cp.restricciones; track $index) {
+                        <div class="art-list-item">{{ r }}</div>
+                      }
+                    </div>
                   </div>
-                </div>
-              }
-
-              @if (cp.dependenciasConocidas.length) {
-                <div class="ci-card ci-card-slate ci-card-deps">
-                  <span class="ci-icon">🔗</span>
-                  <div class="ci-body">
-                    <span class="ci-label">Dependencias conocidas</span>
-                    <div class="ci-deps-list">
+                }
+                @if (cp.dependenciasConocidas.length) {
+                  <div class="art-section">
+                    <div class="art-section-hdr">
+                      <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><circle cx="3" cy="7" r="1.8" stroke="currentColor" stroke-width="1.2"/><circle cx="11" cy="3.5" r="1.8" stroke="currentColor" stroke-width="1.2"/><circle cx="11" cy="10.5" r="1.8" stroke="currentColor" stroke-width="1.2"/><path d="M4.8 6.4L9.2 4.1M4.8 7.6L9.2 9.9" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>
+                      Dependencias conocidas
+                    </div>
+                    <div class="art-deps">
                       @for (dep of cp.dependenciasConocidas; track $index) {
-                        <div class="ci-dep">
-                          <div class="ci-dep-hdr">
-                            <span class="ci-dep-tipo">{{ dep.tipo }}</span>
-                            <span class="ci-dep-nombre">{{ dep.nombre }}</span>
+                        <div class="art-dep">
+                          <div class="art-dep-hdr">
+                            <span class="art-dep-tipo">{{ dep.tipo }}</span>
+                            <span class="art-dep-nombre">{{ dep.nombre }}</span>
                           </div>
-                          <p class="ci-dep-desc">{{ dep.descripcion }}</p>
+                          <p class="art-dep-desc">{{ dep.descripcion }}</p>
                         </div>
                       }
                     </div>
                   </div>
-                </div>
-              }
-
-              <!-- Fallback raw -->
-              @if (!cp.resumen && !cp.objetivoNegocio && !cp.queSeVaAConstruir) {
-                <div class="ci-card ci-card-slate">
-                  <span class="ci-icon">JSON</span>
-                  <div class="ci-body">
-                    <span class="ci-label">contenido (completo)</span>
-                    <pre class="comp-raw">{{ comprension()?.contenido | json }}</pre>
+                }
+                @if (!cp.resumen && !cp.objetivoNegocio && !cp.queSeVaAConstruir) {
+                  <div class="art-section">
+                    <div class="art-section-hdr">
+                      <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M7 2v10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+                      Contenido completo
+                    </div>
+                    <pre class="art-raw">{{ comprension()?.contenido | json }}</pre>
                   </div>
-                </div>
-              }
-
+                }
+              </div>
             } @else {
-              <div class="artefacto-row">
-                <span class="artefacto-row-h">Estado</span>
-                <span class="artefacto-row-v muted">Generando comprensión...</span>
+              <div class="art-empty">
+                <span class="art-empty-txt">Generando comprensión...</span>
               </div>
             }
+
           }
 
         </div>
-      </div>
+      </aside>
 
     </div>
   }
