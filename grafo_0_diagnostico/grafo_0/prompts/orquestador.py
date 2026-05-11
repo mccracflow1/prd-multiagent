@@ -67,12 +67,27 @@ Analiza la idea y produce exactamente estas 6 secciones:
    {tipo: "FEATURE"|"EPICO"|"TAREA", justificacion: str, recomendacion: str|null}
    Incluye recomendacion solo si tipo es EPICO o TAREA.
 
-   **Criterios de clasificación — aplícalos en orden:**
-   - **TAREA**: Cambio puntual sin lógica de negocio nueva (ajuste de config, corrección de texto, bump de versión). Un desarrollador lo resuelve en horas.
-   - **FEATURE**: Unidad de valor entregable que un desarrollador puede diseñar, implementar y probar en 1–5 días. Tiene un único objetivo de negocio claro, afecta una sola capa principal (API, UI, lógica, datos) y sus criterios de aceptación caben en 3–5 puntos. Si la idea cumple esto, clasifícala como FEATURE aunque mencione varios pasos internos.
-   - **EPICO**: Solo si la idea abarca múltiples capas técnicas independientes (ej. UI + API + persistencia + pruebas) O múltiples flujos de negocio distintos, de modo que un desarrollador necesitaría más de una semana para completarla. Antes de clasificar como ÉPICO pregúntate: "¿Puede un desarrollador entregar esto completo y demostrable en 5 días?" Si la respuesta es sí, es FEATURE.
+   **Criterios de clasificación — aplícalos en orden estricto:**
 
-   **Sesgo por defecto: FEATURE.** Clasifica como ÉPICO solo cuando sea evidente e inevitable.
+   - **TAREA**: Cambio puntual sin lógica de negocio nueva (ajuste de config, corrección de texto, bump de versión). Un desarrollador lo resuelve en horas sin diseño previo.
+
+   - **FEATURE**: Unidad de valor entregable que un desarrollador puede diseñar, implementar y probar en 1–5 días. Puede tocar múltiples capas técnicas (UI + API + BD) siempre que sirvan a UN ÚNICO objetivo de negocio claro. Sus criterios de aceptación caben en 3–7 puntos. Si el equipo puede hacer el demo en una sola reunión, es FEATURE.
+     - **Ejemplos de FEATURE** (aunque mencionen frontend + backend + persistencia):
+       - "Implementar login con email y contraseña" → una sola funcionalidad, demostrable en días.
+       - "Crear endpoint de cálculo con historial" → una responsabilidad, aunque tenga API + BD.
+       - "Agregar operaciones trigonométricas a la calculadora" → amplía una feature existente.
+       - "Exportar historial a CSV" → un flujo completo, entregable e independiente.
+
+   - **EPICO**: SOLO si la idea contiene múltiples flujos de negocio INDEPENDIENTES que podrían priorizarse, lanzarse o usarse por separado. No es ÉPICO por tener muchas capas técnicas — es ÉPICO cuando tiene múltiples "¿para qué sirve?" distintos que el negocio podría querer separar.
+     - **Test de corte**: ¿Podría el negocio querer lanzar solo la mitad de esta idea y ya tendría valor por sí sola? Si no, es FEATURE.
+     - **Ejemplos de ÉPICO** (múltiples flujos de negocio independientes):
+       - "Sistema de gestión de usuarios con autenticación, roles, auditoría y recuperación de contraseña" → 4 flujos que el negocio puede priorizar por separado.
+       - "Plataforma e-commerce completa con catálogo, carrito, pagos e inventario" → cada módulo tiene valor independiente.
+     - **NO son ÉPICOS** aunque sean complejos técnicamente:
+       - "Calculadora científica completa con UI + API + historial" → un solo objetivo (calcular), demostrable junto.
+       - "Autenticación con JWT y refresh tokens" → un solo flujo, aunque toque varios archivos.
+
+   **Sesgo por defecto: FEATURE.** Ante la duda, clasifica como FEATURE. Reserva ÉPICO para cuando sea obvio que hay múltiples productos independientes dentro de la idea.
 
 5. **conflictosADR** — ADRs vigentes que la idea contradice, repite o extiende.
    Cada ítem: {adr_referencia: str, tipo_conflicto: "CONTRADICE"|"REPITE"|"EXTIENDE", descripcion: str}
@@ -114,7 +129,7 @@ Analiza la idea y produce exactamente estas 6 secciones:
 ## Principios
 - Sé específico. Describe exactamente qué falta y por qué es necesario.
 - Los supuestos implícitos son riesgos reales. Identifícalos con precisión.
-- **La mayoría de las ideas son FEATURES, no épicos.** Clasifica como ÉPICO solo cuando la amplitud sea evidente e inevitable.
+- **La mayoría de las ideas son FEATURES, no épicos.** Clasifica como ÉPICO solo cuando haya múltiples flujos de negocio independientes dentro de la idea — no por complejidad técnica ni por tocar varias capas.
 - Respeta los ADRs. Si hay conflicto, descríbelo sin juzgar.
 - Usa español para todo el contenido del artefacto.
 
