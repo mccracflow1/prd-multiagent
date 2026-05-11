@@ -242,32 +242,32 @@
       <!-- ── PANEL DERECHO ───────────────────────────────────────────────── -->
       <div class="right">
 
-        <!-- Tabs: Idea Original | Artefacto Diagnóstico | Comprensión -->
-        <div class="rhdr">
-          <button
-            class="rtab"
-            [class.rtab-active]="tabActivo() === 'idea'"
-            (click)="tabActivo.set('idea')"
-          >Idea Original</button>
-          <button
-            class="rtab rtab-comprension"
-            [class.rtab-active]="tabActivo() === 'artefacto'"
-            (click)="tabActivo.set('artefacto')"
-          >
-            Artefacto Diagnóstico
-            <span class="rtab-badge rtab-badge-blue">Fase 0</span>
-          </button>
-          @if (comprension()) {
+          <!-- Tabs: Idea Original | Artefacto Diagnóstico | Comprensión -->
+          <div class="rhdr">
+            <button
+              class="rtab"
+              [class.rtab-active]="tabActivo() === 'idea'"
+              (click)="tabActivo.set('idea')"
+            >Idea Original</button>
             <button
               class="rtab rtab-comprension"
-              [class.rtab-active]="tabActivo() === 'comprension'"
-              (click)="tabActivo.set('comprension')"
+              [class.rtab-active]="tabActivo() === 'artefacto'"
+              (click)="tabActivo.set('artefacto')"
             >
-              Comprensión
-              <span class="rtab-badge">Fase 1</span>
+              Artefacto Diagnóstico
+              <span class="rtab-badge rtab-badge-blue">Fase 0</span>
             </button>
-          }
-        </div>
+            @if (comprension()) {
+              <button
+                class="rtab rtab-comprension"
+                [class.rtab-active]="tabActivo() === 'comprension'"
+                (click)="tabActivo.set('comprension')"
+              >
+                Comprensión
+                <span class="rtab-badge">Fase 1</span>
+              </button>
+            }
+          </div>
 
         <div class="rcont">
 

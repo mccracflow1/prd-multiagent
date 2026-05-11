@@ -7,6 +7,7 @@ import { FeatureService } from '../../core/services/feature.service';
 import { HitlService } from '../../core/services/hitl.service';
 import { WebSocketService, WS_RECONECTADO } from '../../core/services/websocket.service';
 import { ToastService } from '../../core/services/toast.service';
+import { EpicoDecomposerService } from '../../core/services/epico-decomposer.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { ProyectoService } from '../../core/services/proyecto.service';
 import { UsuarioService } from '../../core/services/usuario.service';
@@ -151,6 +152,7 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
     private toast: ToastService,
     private proyectoSvc: ProyectoService,
     private usuarioSvc: UsuarioService,
+    private epicoDecomposer: EpicoDecomposerService,
   ) {
     // Auto-scroll al fondo cada vez que llegan mensajes nuevos
     effect(() => {
@@ -257,7 +259,8 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
     } else {
       // BORRADOR u otros estados futuros — volver al dashboard
       this.toast.info('Estado no coincide', `Esta feature está en estado "${estado}". Redirigiendo al dashboard.`);
-      this.router.navigate(['/']);
+      const f = this.feature();
+      this.router.navigate(['/'], { queryParams: { proyecto: f?.proyecto_id } });
     }
   }
 
@@ -277,7 +280,18 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
   private cargarArtefactos(): void {
     this.featureSvc.getDiagnosticoHistorial(this.featureId).subscribe({
       next: ({ diagnosticos, comprensiones }) => {
-        if (!diagnosticos.length) return;
+        if (!diagnosticos.length) {
+          // Si es sub-feature sin artefactos, relanzar Grafo 0 automáticamente
+          // (puede que el Grafo 0 no haya corrido o haya fallado silenciosamente)
+          const f = this.feature();
+          if (f?.feature_padre_id && !this.modoHistorial()) {
+            this.featureSvc.relanzarDiagnostico(this.featureId).subscribe({
+              next: () => this.toast.info('Diagnóstico iniciado', 'El agente está analizando la sub-feature...'),
+              error: () => { /* Ya está corriendo — ignorar */ },
+            });
+          }
+          return;
+        }
 
         const msgs: MensajeChat[] = [];
 
@@ -323,6 +337,16 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
         const ultimo = diagnosticos[diagnosticos.length - 1];
         this.diagnostico.set(ultimo);
         this.tabActivo.set('artefacto');
+
+        // ── Detección automática de ÉPICO al cargar historial ─────────────────
+        // Solo en modo activo (no historial) y si no hay comprensión todavía
+        if (!this.modoHistorial() && !comprensiones.length) {
+          const contenidoUltimo = ultimo.contenido as Record<string, unknown>;
+          const alcance = contenidoUltimo['evaluacionAlcance'] as Record<string, string> | undefined;
+          if (alcance?.['tipo'] === 'EPICO') {
+            this.descomponerAutomaticamente(contenidoUltimo);
+          }
+        }
 
         // ── Reconstruir hilo de comprensiones ───────────────────────────────
         comprensiones.forEach((comp, i) => {
@@ -410,6 +434,14 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
             timestamp: new Date() },
         ]);
         this.tabActivo.set('artefacto');
+
+        // ── Detección automática de ÉPICO ─────────────────────────────────────
+        const alcance = seDiag['evaluacionAlcance'] as Record<string, string> | undefined;
+        if (alcance?.['tipo'] === 'EPICO') {
+          this.descomponerAutomaticamente(seDiag);
+          break; // no cargar interrupt — el flujo ÉPICO no pasa por HITL
+        }
+
         this.toast.info('Diagnóstico generado', 'El análisis inicial está listo para revisión.');
         if (interruptId) this.cargarInterruptPorId(interruptId);
         break;
@@ -659,8 +691,7 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
   /** Vuelve a la pantalla del estado actual (sale del modo historial) */
   volverAlEstadoActual(): void {
     const f = this.feature();
-    if (!f) { this.router.navigate(['/']); return; }
-    const estado = f.estado_flujo_feature;
+    if (!f) { this.router.navigate(['/']); return; }    const estado = f.estado_flujo_feature;
     if (estado === 'DIAGNOSTICANDO') {
       // Mismo componente — quitar query param reactivamente
       this.router.navigate([], { relativeTo: this.route, queryParams: {} });
@@ -671,7 +702,7 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
     } else if (['GENERANDO_HU', 'HU_APROBADAS', 'LISTA_PARA_DESARROLLO'].includes(estado)) {
       this.router.navigate(['/generando-hu', this.featureId]);
     } else {
-      this.router.navigate(['/']);
+      this.router.navigate(['/'], { queryParams: { proyecto: f.proyecto_id } });
     }
   }
 
@@ -680,12 +711,18 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
     if (!confirm('¿Abandonar la sesión de diagnóstico?')) return;
     this.hitlSvc.responder(this.featureId, { interrupt_id: this.interrupt()!.id, tipo: 'ABANDONO', payload: {} })
       .subscribe({
-        next: () => this.router.navigate(['/']),
+        next: () => {
+          const f = this.feature();
+          this.router.navigate(['/'], { queryParams: { proyecto: f?.proyecto_id } });
+        },
         error: (e) => this.toast.fromHttpError(e, 'Error al abandonar'),
       });
   }
 
-  volver(): void { this.router.navigate(['/']); }
+  volver(): void {
+    const f = this.feature();
+    this.router.navigate(['/'], { queryParams: { proyecto: f?.proyecto_id } });
+  }
 
   relanzarGrafo(): void {
     this.featureSvc.relanzarDiagnostico(this.featureId).subscribe({
@@ -700,6 +737,49 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
         error: (e) => {
           this.toast.fromHttpError(e, 'Error al relanzar diagnóstico');
         },
+    });
+  }
+
+  // ── Descomposición automática de épicos ──────────────────────────────────
+
+  /**
+   * Delega al EpicoDecomposerService. Agrega el mensaje de sistema en el chat
+   * local y navega al dashboard cuando la descomposición finaliza.
+   */
+  private descomponerAutomaticamente(seDiag: Record<string, unknown>): void {
+    const f = this.feature();
+    if (!f) return;
+    if (this.epicoDecomposer.yaEnCurso(f.id)) return;
+
+    const sugeridosRaw = Array.isArray(seDiag['subfeaturesSugeridas'])
+      ? seDiag['subfeaturesSugeridas']
+      : [];
+    const sugeridos = (sugeridosRaw as Array<Record<string, string>>).filter(
+      s => s['titulo'] && s['descripcion'],
+    );
+    const vaciosRaw = Array.isArray(seDiag['vaciosDetectados'])
+      ? seDiag['vaciosDetectados']
+      : [];
+    const vacios = (vaciosRaw as Array<Record<string, string>>).filter(
+      v => v['area'] && v['descripcion'],
+    );
+    const total = sugeridos.length || vacios.length || 1;
+    const fuente = sugeridos.length
+      ? 'descomposición atómica'
+      : vacios.length
+        ? 'vacíos detectados'
+        : 'texto original';
+
+    this.mensajes.update((l) => [...l, {
+      tipo: 'sistema',
+      texto: `⚡ Feature clasificada como ÉPICO. Descomponiendo automáticamente en ~${total} sub-features (${fuente}) y redirigiendo al dashboard...`,
+      timestamp: new Date(),
+    }]);
+
+    this.epicoDecomposer.descomponer(f, seDiag, () => {
+      setTimeout(() => this.router.navigate(['/'], {
+        queryParams: { proyecto: f.proyecto_id },
+      }), 2000);
     });
   }
 
