@@ -99,16 +99,22 @@
                 @for (hu of grupo.hus; track hu.id) {
                   <div class="hu-card"
                     [class.hu-card-selected]="estaSeleccionada(hu.id)"
-                    [class.hu-card-cubierta]="esCubierta(hu.id)">
-                    <div class="hu-card-hdr">
-                      @if (esCubierta(hu.id)) {
-                        <!-- No checkbox for covered HUs — just badge -->
-                        <span class="hu-prd-done-icon">&#10003;</span>
-                      } @else {
-                        <input type="checkbox" class="hu-checkbox"
-                          [checked]="estaSeleccionada(hu.id)"
-                          (change)="toggleHU(hu.id)" />
-                      }
+                    [class.hu-card-cubierta]="esCubierta(hu.id)"
+                    [class.hu-card-expanded]="estaExpandida(hu.id)">
+
+                    <!-- ── HEADER ROW (siempre visible) ────────────────────── -->
+                    <div class="hu-card-hdr" (click)="toggleExpand(hu.id)">
+                      <!-- Checkbox / checkmark — stopPropagation para no expandir al hacer click -->
+                      <span class="hu-card-hdr-left" (click)="$event.stopPropagation()">
+                        @if (esCubierta(hu.id)) {
+                          <span class="hu-prd-done-icon">&#10003;</span>
+                        } @else {
+                          <input type="checkbox" class="hu-checkbox"
+                            [checked]="estaSeleccionada(hu.id)"
+                            (change)="toggleHU(hu.id)" />
+                        }
+                      </span>
+
                       <span class="hu-id">{{ hu.id.slice(-6).toUpperCase() }}</span>
                       @if (globalIndexMap().get(hu.id); as idx) {
                         <span class="hu-orden-badge">#{{ idx }}</span>
@@ -119,11 +125,103 @@
                       @if (esCubierta(hu.id)) {
                         <span class="hu-prd-badge">PRD &#10003;</span>
                       }
+
+                      <!-- Spacer + chevron -->
+                      <span class="hu-hdr-spacer"></span>
+                      <span class="hu-chevron" [class.hu-chevron-open]="estaExpandida(hu.id)">&#8250;</span>
                     </div>
+
+                    <!-- Título + descripción (siempre visibles) -->
                     <p class="hu-titulo">{{ hu.titulo }}</p>
                     @if (hu.descripcion) {
                       <p class="hu-desc">{{ hu.descripcion }}</p>
                     }
+
+                    <!-- ── SECCIÓN EXPANDIDA ────────────────────────────────── -->
+                    @if (estaExpandida(hu.id)) {
+                      <div class="hu-expand-body">
+
+                        <!-- Pasos de flujo -->
+                        @if (hu.pasos_flujo && hu.pasos_flujo.length > 0) {
+                          <div class="hu-expand-section">
+                            <span class="hu-expand-label">Pasos de flujo</span>
+                            <ol class="hu-expand-list">
+                              @for (paso of hu.pasos_flujo; track $index) {
+                                <li>{{ paso }}</li>
+                              }
+                            </ol>
+                          </div>
+                        }
+
+                        <!-- Notas técnicas -->
+                        @if (hu.notas_tecnicas && hu.notas_tecnicas.length > 0) {
+                          <div class="hu-expand-section">
+                            <span class="hu-expand-label">Notas técnicas</span>
+                            <ul class="hu-expand-list">
+                              @for (nota of hu.notas_tecnicas; track $index) {
+                                <li>{{ nota }}</li>
+                              }
+                            </ul>
+                          </div>
+                        }
+
+                        <!-- Dependencias -->
+                        @if (hu.dependencias && hu.dependencias.length > 0) {
+                          <div class="hu-expand-section">
+                            <span class="hu-expand-label">Dependencias</span>
+                            <div class="hu-tag-row">
+                              @for (dep of hu.dependencias; track $index) {
+                                <span class="hu-tag hu-tag-dep">{{ dep }}</span>
+                              }
+                            </div>
+                          </div>
+                        }
+
+                        <!-- Módulos impactados -->
+                        @if (hu.modulos_impactados && hu.modulos_impactados.length > 0) {
+                          <div class="hu-expand-section">
+                            <span class="hu-expand-label">Módulos impactados</span>
+                            <div class="hu-tag-row">
+                              @for (mod of hu.modulos_impactados; track $index) {
+                                <span class="hu-tag hu-tag-mod">{{ mod }}</span>
+                              }
+                            </div>
+                          </div>
+                        }
+
+                        <!-- Criterios Gherkin -->
+                        @if (hu.criterios && hu.criterios.length > 0) {
+                          <div class="hu-expand-section">
+                            <span class="hu-expand-label">Criterios de aceptación</span>
+                            <div class="hu-criterios-list">
+                              @for (c of hu.criterios; track c.id) {
+                                <div class="hu-criterio">
+                                  <span class="hu-criterio-escenario {{ escenarioClase(c.escenario) }}">
+                                    {{ escenarioLabel(c.escenario) }}
+                                  </span>
+                                  <div class="hu-criterio-body">
+                                    <p><strong>Dado</strong> {{ c.dado }}</p>
+                                    <p><strong>Cuando</strong> {{ c.cuando }}</p>
+                                    <p><strong>Entonces</strong> {{ c.entonces }}</p>
+                                  </div>
+                                </div>
+                              }
+                            </div>
+                          </div>
+                        }
+
+                        <!-- Comentario PO -->
+                        @if (hu.comentario_po) {
+                          <div class="hu-expand-section">
+                            <span class="hu-expand-label">Comentario PO</span>
+                            <p class="hu-expand-text">{{ hu.comentario_po }}</p>
+                          </div>
+                        }
+
+                      </div>
+                    }
+
+                    <!-- "Ya tiene PRD" notice -->
                     @if (esCubierta(hu.id)) {
                       <div class="hu-ya-tiene-prd">
                         <span class="hu-ya-tiene-prd-icon">&#10003;</span>

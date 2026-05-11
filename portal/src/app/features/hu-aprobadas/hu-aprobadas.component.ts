@@ -14,6 +14,14 @@ import { StepperComponent } from '../../shared/stepper/stepper.component';
 
 // ── Interfaces ────────────────────────────────────────────────────────────────
 
+interface CriterioGherkin {
+  id: string;
+  escenario: string;
+  dado: string;
+  cuando: string;
+  entonces: string;
+}
+
 interface HuDetalle {
   id: string;
   plan_desarrollo_id: string;
@@ -25,6 +33,11 @@ interface HuDetalle {
   comentario_po?: string;
   story_points?: number;
   orden?: number;
+  pasos_flujo?: string[];
+  notas_tecnicas?: string[];
+  dependencias?: string[];
+  modulos_impactados?: string[];
+  criterios?: CriterioGherkin[];
 }
 
 interface ComponentePlan {
@@ -84,6 +97,9 @@ export class HuAprobadasComponent implements OnInit {
   // Selection
   huSeleccionadas  = signal<Set<string>>(new Set());
   generandoPRD     = signal(false);
+
+  // Expand/collapse
+  huExpandidas = signal<Set<string>>(new Set());
 
   // Filter (Todas / Sin PRD / Con PRD)
   filtroHU = signal<FiltroHU>('todas');
@@ -198,11 +214,11 @@ export class HuAprobadasComponent implements OnInit {
       next: (f) => {
         this.feature.set(f);
         const estado = f.estado_flujo_feature;
-        const validos = ['HU_APROBADAS', 'LISTA_PARA_DESARROLLO'];
+        const validos = ['HU_APROBADAS', 'LISTA_PARA_DESARROLLO', 'GENERANDO_PRD'];
         if (!validos.includes(estado)) {
           this.cargando.set(false);
           this.toast.info('Estado no coincide', `Feature en "${estado}".`);
-          this.router.navigate(['/']);
+          this.router.navigate(['/'], { queryParams: { proyecto: f.proyecto_id } });
           return;
         }
         this.cargando.set(false);
@@ -339,7 +355,7 @@ export class HuAprobadasComponent implements OnInit {
         this.feature.set(f);
         this.toast.success('Lista para Desarrollo', 'Todas las HUs tienen PRD. La feature pasa a desarrollo.');
         this.transitandoListaDev.set(false);
-        this.router.navigate(['/']);
+        this.router.navigate(['/'], { queryParams: { proyecto: f.proyecto_id } });
       },
       error: (e) => {
         this.toast.error('Error al transicionar', e?.error?.detail ?? e?.message);
@@ -349,7 +365,8 @@ export class HuAprobadasComponent implements OnInit {
   }
 
   volver(): void {
-    this.router.navigate(['/']);
+    const f = this.feature();
+    this.router.navigate(['/'], { queryParams: { proyecto: f?.proyecto_id } });
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────
@@ -358,6 +375,35 @@ export class HuAprobadasComponent implements OnInit {
 
   esCubierta(huId: string): boolean {
     return this.huIdsCubiertos().has(huId);
+  }
+
+  toggleExpand(huId: string): void {
+    this.huExpandidas.update((s) => {
+      const next = new Set(s);
+      if (next.has(huId)) next.delete(huId); else next.add(huId);
+      return next;
+    });
+  }
+
+  estaExpandida(huId: string): boolean {
+    return this.huExpandidas().has(huId);
+  }
+
+  escenarioLabel(escenario: string): string {
+    const map: Record<string, string> = {
+      EXITOSO: 'Exitoso', ERROR: 'Error', REGLA_NEGOCIO: 'Regla de negocio',
+      PERFORMANCE: 'Performance', SEGURIDAD: 'Seguridad', CONCURRENCIA: 'Concurrencia',
+    };
+    return map[escenario] ?? escenario;
+  }
+
+  escenarioClase(escenario: string): string {
+    const map: Record<string, string> = {
+      EXITOSO: 'gherkin-exitoso', ERROR: 'gherkin-error',
+      REGLA_NEGOCIO: 'gherkin-regla', PERFORMANCE: 'gherkin-perf',
+      SEGURIDAD: 'gherkin-seg', CONCURRENCIA: 'gherkin-conc',
+    };
+    return map[escenario] ?? 'gherkin-default';
   }
 
   estadoPRDLabel(estado: string): string {
