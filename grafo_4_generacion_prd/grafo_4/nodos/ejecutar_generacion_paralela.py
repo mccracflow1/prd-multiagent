@@ -47,6 +47,37 @@ def _build_llm() -> AzureChatOpenAI:
     )
 
 
+def _build_resumen_prds_existentes(prds_existentes: list[dict]) -> str:
+    """Genera un resumen estructurado de los PRDs ya aprobados del feature.
+
+    El resumen lista por PRD: las HUs cubiertas y los elementos clave definidos
+    (endpoints, entidades, componentes) para que cada worker evite duplicarlos.
+    """
+    if not prds_existentes:
+        return "No hay PRDs anteriores aprobados para este feature."
+
+    lineas: list[str] = []
+    for prd in prds_existentes:
+        prd_id = prd.get("id", "?")
+        titulo = prd.get("titulo", "Sin título")
+        hu_ids = prd.get("hu_ids", [])
+        contenido = prd.get("contenido_markdown", "") or ""
+
+        hu_ids_text = ", ".join(hu_ids) if hu_ids else "no especificadas"
+        # Truncar el contenido para no saturar el contexto (primeras 800 chars)
+        contenido_preview = contenido[:800].strip()
+        if len(contenido) > 800:
+            contenido_preview += "\n[... contenido truncado, ver PRD completo ...]"
+
+        lineas.append(
+            f"### PRD: {titulo} (id: {prd_id})\n"
+            f"**HUs cubiertas:** {hu_ids_text}\n\n"
+            f"**Resumen de contenido:**\n{contenido_preview}\n"
+        )
+
+    return "\n---\n".join(lineas)
+
+
 def _build_contexto_compartido(estado: Grafo4Estado) -> str:
     """Construye el bloque de contexto que reciben todos los workers."""
     hus = estado.get("hus_seleccionadas", [])
@@ -54,6 +85,7 @@ def _build_contexto_compartido(estado: Grafo4Estado) -> str:
     gi_final = estado.get("gi_final") or {}
     plan = estado.get("plan_desarrollo") or {}
     adrs = estado.get("adrs_contexto", [])
+    prds_existentes = estado.get("prds_existentes", [])
     comentarios_lt = estado.get("comentarios_lt", {})
     notas_reconstruir = estado.get("notas_reconstruir")
 
@@ -72,6 +104,7 @@ def _build_contexto_compartido(estado: Grafo4Estado) -> str:
         if plan else "No disponible"
     )
     adrs_text = json.dumps(adrs, ensure_ascii=False, indent=2) if adrs else "No hay ADRs relevantes"
+    prds_text = _build_resumen_prds_existentes(prds_existentes)
 
     notas_text = ""
     if notas_reconstruir:
@@ -110,6 +143,15 @@ def _build_contexto_compartido(estado: Grafo4Estado) -> str:
 ```json
 {adrs_text}
 ```
+
+## PRDs ya aprobados de este feature (contexto global — NO duplicar)
+> IMPORTANTE: Los elementos definidos en los PRDs anteriores (endpoints, entidades,
+> componentes, flujos, reglas de negocio) YA fueron especificados. Tu sección debe
+> COMPLEMENTAR, no repetir. Si necesitas referenciar algo ya definido, cítalo por
+> nombre/ID sin re-especificarlo. Si hay contradicción con lo anterior, menciónala
+> explícitamente con el prefijo CONTRADICCIÓN:.
+
+{prds_text}
 {notas_text}{comentarios_text}
 
 ---

@@ -73,6 +73,9 @@ RESTRICCIONES:
 - Basa el alcance excluido en la diferencia entre las HUs del lote y el Plan de Desarrollo completo
 - Si hay un comentario del LT sobre esta sección, incorpóralo explícitamente
 - Sé concreto y evita lenguaje vago como "mejorar la experiencia" sin métricas asociadas
+- NO-DUPLICACIÓN: Si en la sección "PRDs ya aprobados de este feature" hay elementos que ya cubren \
+  aspectos de negocio de tu sección (objetivos, KPIs, stakeholders, alcance), REFERÉNCIALOS por nombre \
+  sin re-especificarlos. Solo define lo que sea NUEVO o DIFERENTE respecto a los PRDs anteriores.
 """
 
 SYSTEM_SUB_ALCANCE_TECNICO = """\
@@ -126,6 +129,10 @@ RESTRICCIONES:
 - Basa el alcance incluido en las HUs del lote y el Plan de Desarrollo
 - Si hay un comentario del LT sobre esta sección, incorpóralo explícitamente
 - No propongas tecnologías fuera del stack definido en los ADRs
+- NO-DUPLICACIÓN: Si en la sección "PRDs ya aprobados de este feature" hay sistemas, módulos o \
+  dependencias ya definidos, REFERÉNCIALOS por nombre sin re-especificarlos. Solo describe lo que \
+  sea NUEVO o MODIFICADO respecto a los PRDs anteriores. Si un sistema ya listado en un PRD anterior \
+  requiere cambios adicionales para este PRD, indícalo como "Cambio adicional sobre PRD [id]:".
 """
 
 SYSTEM_SUB_ARQUITECTO = """\
@@ -164,6 +171,9 @@ RESTRICCIONES:
 - Si algo no está claro, indica SUPOSICIÓN: antes de la afirmación
 - Sé específico y técnico, sin ambigüedades
 - Si hay un comentario del LT sobre esta sección, incorpóralo explícitamente
+- NO-DUPLICACIÓN: Si en la sección "PRDs ya aprobados de este feature" hay componentes o patrones \
+  arquitectónicos ya definidos, REFERÉNCIALOS sin re-especificarlos. Solo describe lo que sea NUEVO \
+  o MODIFICADO. Si reutilizas un componente existente, indica "Reutiliza [componente] de PRD [id]:".
 """
 
 SYSTEM_SUB_BACKEND = """\
@@ -201,6 +211,10 @@ RESTRICCIONES:
 - Sé específico en los contratos de API (request/response schemas)
 - Si hay un comentario del LT sobre esta sección, incorpóralo explícitamente
 - Usa la tecnología y patrones indicados en los ADRs
+- NO-DUPLICACIÓN: Si en la sección "PRDs ya aprobados de este feature" hay endpoints, servicios o \
+  repositorios ya definidos, NO los repitas. Solo define endpoints y lógica NUEVOS. Si un endpoint \
+  existente necesita modificación para este PRD, indícalo como "Modificación de [endpoint] definido \
+  en PRD [id]:" y describe solo el delta (campos nuevos, reglas adicionales, etc.).
 """
 
 SYSTEM_SUB_FRONTEND = """\
@@ -240,6 +254,9 @@ RESTRICCIONES:
 - Basa tu respuesta EXCLUSIVAMENTE en el contexto proporcionado
 - Usa el framework y librería de UI indicados en los ADRs
 - Si hay un comentario del LT sobre esta sección, incorpóralo explícitamente
+- NO-DUPLICACIÓN: Si en la sección "PRDs ya aprobados de este feature" hay componentes UI, vistas \
+  o pantallas ya definidas, REFERÉNCIALOS por nombre sin re-especificarlos. Solo define lo NUEVO. \
+  Si un componente existente requiere cambios, indícalo como "Extensión de [componente] de PRD [id]:".
 """
 
 SYSTEM_SUB_QA = """\
@@ -281,6 +298,9 @@ RESTRICCIONES:
 - Basa tu respuesta EXCLUSIVAMENTE en los criterios Gherkin de las HUs proporcionadas
 - No inventes escenarios no cubiertos por las HUs
 - Si hay un comentario del LT sobre esta sección, incorpóralo explícitamente
+- NO-DUPLICACIÓN: Si en la sección "PRDs ya aprobados de este feature" hay criterios de aceptación \
+  o casos de prueba ya definidos para las mismas funcionalidades, NO los repitas. Solo incluye \
+  criterios y pruebas que correspondan a las HUs de ESTE lote y que no existan en PRDs anteriores.
 """
 
 SYSTEM_SUB_UX = """\
@@ -320,6 +340,9 @@ RESTRICCIONES:
 - Basa tu respuesta EXCLUSIVAMENTE en las HUs y el GI proporcionados
 - Sé específico en los pasos del usuario, no abstracto
 - Si hay un comentario del LT sobre esta sección, incorpóralo explícitamente
+- NO-DUPLICACIÓN: Si en la sección "PRDs ya aprobados de este feature" hay flujos de usuario o \
+  pantallas ya documentadas, REFERÉNCIALAS por nombre. Solo documenta flujos NUEVOS o los pasos \
+  adicionales de un flujo existente que correspondan a las HUs de este lote.
 """
 
 SYSTEM_SUB_DATOS = """\
@@ -359,6 +382,10 @@ RESTRICCIONES:
 - Basa tu respuesta EXCLUSIVAMENTE en el contexto proporcionado
 - Usa el motor de base de datos indicado en los ADRs
 - Si hay un comentario del LT sobre esta sección, incorpóralo explícitamente
+- NO-DUPLICACIÓN: Si en la sección "PRDs ya aprobados de este feature" hay entidades, tablas o \
+  campos ya definidos, NO los redefinas. Solo especifica entidades NUEVAS o modificaciones a \
+  entidades existentes. Para modificaciones, indica "Modificación de tabla [nombre] de PRD [id]:" \
+  y describe solo los campos o constraints nuevos/cambiados.
 """
 
 SYSTEM_SUB_SEGURIDAD = """\
@@ -398,6 +425,10 @@ RESTRICCIONES:
 - Basa tu respuesta EXCLUSIVAMENTE en el contexto proporcionado
 - Sé específico sobre qué rol puede hacer qué acción
 - Si hay un comentario del LT sobre esta sección, incorpóralo explícitamente
+- NO-DUPLICACIÓN: Si en la sección "PRDs ya aprobados de este feature" hay riesgos, controles de \
+  seguridad o políticas ya definidas, NO los repitas. Solo define lo que sea NUEVO o un riesgo \
+  adicional introducido por las HUs de este lote. Si un control existente se aplica también aquí, \
+  referencíalo como "Aplica control de seguridad de PRD [id]: [nombre del control]".
 """
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -416,6 +447,19 @@ TIPOS DE CONFLICTO A DETECTAR:
 3. INCONSISTENCIA_CON_HU: una sección contradice los criterios de una HU
 4. CONFLICTO_CON_ADR: una sección viola una decisión arquitectónica existente
 5. CONFLICTO_CON_PRD_ANTERIOR: contradice un PRD ya aprobado del mismo feature
+
+INSTRUCCIONES PARA CONFLICTO_CON_PRD_ANTERIOR:
+- Compara CADA sección del PRD actual contra los PRDs anteriores del feature
+- Busca específicamente:
+  a) Endpoints redefinidos con contratos distintos a los ya aprobados
+  b) Entidades/tablas redefinidas con campos o tipos distintos
+  c) Componentes UI redefinidos con comportamiento diferente
+  d) Reglas de negocio que contradicen reglas ya establecidas
+  e) Roles/permisos que contradicen la política de seguridad ya definida
+  f) Elementos DUPLICADOS que ya están completamente definidos en un PRD anterior \
+     (el worker debió referenciarlos, no re-especificarlos)
+- Para cada conflicto de este tipo, indica en "descripcion": exactamente qué elemento \
+  del PRD actual contradice o duplica qué elemento del PRD anterior (con ID del PRD anterior)
 
 FORMATO DE SALIDA (JSON estricto):
 {
@@ -437,6 +481,8 @@ RESTRICCIONES:
 - Si no hay conflictos, devuelve {"detectados": [], "resueltos": []}
 - Sé preciso: no reportes "posibles" conflictos, solo conflictos reales y verificables
 - El campo "resueltos" empieza siempre vacío (los conflictos se resuelven en rondas posteriores)
+- Para CONFLICTO_CON_PRD_ANTERIOR de tipo DUPLICACION: severidad MEDIA si no hay contradicción,
+  ALTA si la duplicación genera valores distintos o podría causar implementaciones inconsistentes
 """
 
 SYSTEM_SUB_CRITICO = """\
