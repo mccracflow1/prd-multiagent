@@ -106,7 +106,7 @@
             </span>
             @for (c of conflictosSinResolver(); track c.id) {
               <div class="conflicto-item">
-                <span class="conflicto-secciones">{{ (c.secciones_afectadas ?? []).join(', ') }}</span>
+                <span class="conflicto-secciones">{{ c.secciones_afectadas.join(', ') }}</span>
                 <p class="conflicto-desc">{{ c.descripcion }}</p>
               </div>
             }

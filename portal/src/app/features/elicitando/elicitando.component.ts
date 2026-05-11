@@ -201,7 +201,7 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
           this.cargando.set(false);
           if (this.modoHistorial()) {
             this.toast.error('No disponible', 'Esta feature no pasó por el estado de Elicitación.');
-            this.router.navigate(['/']);
+            this.router.navigate(['/'], { queryParams: { proyecto: f.proyecto_id } });
           } else {
             this.redirigirPorEstado(estado);
           }
@@ -235,7 +235,8 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
     } else {
       // BORRADOR u otros estados — volver al dashboard
       this.toast.info('Estado no coincide', `Esta feature está en estado "${estado}". Redirigiendo al dashboard.`);
-      this.router.navigate(['/']);
+      const f = this.feature();
+      this.router.navigate(['/'], { queryParams: { proyecto: f?.proyecto_id } });
     }
   }
 
@@ -254,7 +255,7 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
     } else if (['GENERANDO_HU', 'HU_APROBADAS', 'LISTA_PARA_DESARROLLO'].includes(estado)) {
       this.router.navigate(['/generando-hu', this.featureId]);
     } else {
-      this.router.navigate(['/']);
+      this.router.navigate(['/'], { queryParams: { proyecto: f.proyecto_id } });
     }
   }
 
@@ -856,7 +857,10 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
     this.featureSvc.obtener(this.featureId).subscribe((f) => this.feature.set(f));
 
     // Redirigir al dashboard principal para que el PO vea el estado actualizado
-    setTimeout(() => this.router.navigate(['/']), 2000);
+    setTimeout(() => {
+      const f = this.feature();
+      this.router.navigate(['/'], { queryParams: { proyecto: f?.proyecto_id } });
+    }, 2000);
   }
 
   toggleChecklist(i: number): void {
@@ -867,7 +871,10 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
     });
   }
 
-  volver(): void { this.router.navigate(['/']); }
+  volver(): void {
+    const f = this.feature();
+    this.router.navigate(['/'], { queryParams: { proyecto: f?.proyecto_id } });
+  }
 
   // ── Computeds & getters ────────────────────────────────────────────────────
 

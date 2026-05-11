@@ -434,12 +434,29 @@ export class GenerandoPrdComponent implements OnInit, OnDestroy {
     this.mensajes.update((l) => [...l, { tipo: 'sistema', texto, timestamp: new Date() }]);
   }
 
-  volver(): void { this.router.navigate(['/']); }
+  volver(): void {
+    // Sin proyecto_id disponible en este componente — navegar al dashboard genérico
+    this.router.navigate(['/']);
+  }
 
   volverAHuAprobadas(): void {
     const fid = this.featureId();
-    if (fid) this.router.navigate(['/hu-aprobadas', fid]);
-    else this.router.navigate(['/']);
+    if (fid) {
+      this.router.navigate(['/hu-aprobadas', fid]);
+      return;
+    }
+    // featureId aún no cargado — lo obtenemos de la API antes de navegar
+    this.hitlSvc.getPRD(this.prdId).subscribe({
+      next: (prd) => {
+        if (prd.feature_id) {
+          this.featureId.set(prd.feature_id);
+          this.router.navigate(['/hu-aprobadas', prd.feature_id]);
+        } else {
+          this.router.navigate(['/']);
+        }
+      },
+      error: () => this.router.navigate(['/'])
+    });
   }
 
   reintentar(): void {

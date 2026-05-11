@@ -288,7 +288,7 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
             this.router.navigate(['/hu-aprobadas', this.featureId]);
           } else {
             this.toast.info('Estado no coincide', `Feature en "${estado}". Redirigiendo.`);
-            this.router.navigate(['/']);
+            this.router.navigate(['/'], { queryParams: { proyecto: f.proyecto_id } });
           }
           return;
         }
@@ -759,7 +759,10 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
 
   // ── Helpers ────────────────────────────────────────────────────────────────
 
-  volver(): void { this.router.navigate(['/']); }
+  volver(): void {
+    const f = this.feature();
+    this.router.navigate(['/'], { queryParams: { proyecto: f?.proyecto_id } });
+  }
 
   volverAlEstadoActual(): void {
     const f = this.feature();
@@ -769,7 +772,7 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
       // Same component — strip query params reactively
       this.router.navigate([], { relativeTo: this.route, queryParams: {} });
     } else {
-      this.router.navigate(['/']);
+      this.router.navigate(['/'], { queryParams: { proyecto: f.proyecto_id } });
     }
   }
 

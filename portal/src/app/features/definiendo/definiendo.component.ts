@@ -385,7 +385,7 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
           } else {
             this.toast.info('Estado no coincide', `Feature en "${estado}". Redirigiendo.`);
           }
-          this.router.navigate(['/']);
+          this.router.navigate(['/'], { queryParams: { proyecto: f.proyecto_id } });
           return;
         }
         this.cargando.set(false);
@@ -1060,7 +1060,10 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
     });
   }
 
-  volver(): void { this.router.navigate(['/']); }
+  volver(): void {
+    const f = this.feature();
+    this.router.navigate(['/'], { queryParams: { proyecto: f?.proyecto_id } });
+  }
 
   volverAlEstadoActual(): void {
     const f = this.feature();
@@ -1076,7 +1079,7 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
     } else if (['GENERANDO_HU', 'HU_APROBADAS', 'LISTA_PARA_DESARROLLO'].includes(estado)) {
       this.router.navigate(['/generando-hu', this.featureId]);
     } else {
-      this.router.navigate(['/']);
+      this.router.navigate(['/'], { queryParams: { proyecto: f.proyecto_id } });
     }
   }
 
