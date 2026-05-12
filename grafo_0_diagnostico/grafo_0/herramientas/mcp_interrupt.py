@@ -21,6 +21,8 @@ from grafo_0.observabilidad.trazas import get_tracer
 
 logger = structlog.get_logger(__name__)
 
+_GRAFO_ID = "GRAFO_0"
+
 
 @retry(
     stop=stop_after_attempt(3),
@@ -52,7 +54,7 @@ async def crear_interrupt(
             result = await mcp_client.call_tool(
                 tool_name="interrupt_crear",
                 arguments={
-                    "grafo_id": "GRAFO_0",
+                    "grafo_id": _GRAFO_ID,
                     "feature_id": feature_id,
                     "tipo": tipo,
                     "thread_id": feature_id,  # thread_id == feature_id en este sistema
@@ -96,6 +98,7 @@ async def leer_interrupt_activo(feature_id: str) -> dict[str, Any] | None:
                 tool_name="interrupt_leer_activo",
                 arguments={
                     "feature_id": feature_id,
+                    "grafo_id": _GRAFO_ID,
                 },
             )
             span.set_attribute("mcp.duration_ms", round((time.monotonic() - t_start) * 1000, 2))

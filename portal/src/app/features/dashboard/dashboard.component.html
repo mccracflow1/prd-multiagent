@@ -103,6 +103,12 @@
             }
           </div>
           <div class="main-header-actions">
+            @if (diagnosticandoCount() > 0) {
+              <span class="pill-diagnosticando">
+                <span class="pill-dot"></span>
+                {{ diagnosticandoCount() }} diagnosticando{{ diagnosticandoCount() === 1 ? '' : '...' }}
+              </span>
+            }
             <!-- Toggle vista grid / lista -->
             <div class="view-toggle" role="group" aria-label="Cambiar vista">
               <button
@@ -167,9 +173,20 @@
               </button>
             }
           </div>
+        } @else if (hayPendientesDeSeDiag()) {
+          <div class="diag-loading-state">
+            <div class="diag-spinner-wrap">
+              <span class="diag-spinner"></span>
+            </div>
+            <p class="diag-loading-title">Analizando features</p>
+            <p class="diag-loading-sub">
+              El agente está evaluando {{ diagnosticandoCount() === 1 ? 'la feature' : 'las ' + diagnosticandoCount() + ' features' }}.
+              Si alguna es demasiado grande se descompondrá automáticamente.
+            </p>
+          </div>
         } @else {
           <div [class]="vistaLista() ? 'feature-list' : 'feature-grid'">
-            @for (f of features(); track f.id) {
+            @for (f of featuresOrdenadas(); track f.id) {
               <div class="feature-card" (click)="irAFeature(f)">
                 <div class="feature-card-top">
                   <span [class]="'estado-badge ' + estadoColor(f.estado_flujo_feature)">

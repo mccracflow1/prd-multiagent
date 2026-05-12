@@ -59,12 +59,9 @@ async def revisar_plan(estado: Grafo3Estado) -> dict[str, Any]:
 
     if tipo == "APROBAR_PLAN":
         # PO aprobó el plan → marcar APROBADO en MCP y lanzar workers
-        from grafo_3.config import get_settings
-        settings = get_settings()
-
         if plan_id:
             try:
-                await aprobar_plan(plan_id=plan_id, aprobado_por=settings.po_actor_id)
+                await aprobar_plan(plan_id=plan_id)
                 log.info("revisar_plan.PLAN_APROBADO_EN_MCP", plan_id=plan_id)
             except Exception as exc:
                 log.warning("revisar_plan.PLAN_APROBAR_MCP_ERROR", error=str(exc))

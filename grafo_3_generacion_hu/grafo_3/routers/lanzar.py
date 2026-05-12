@@ -5,7 +5,7 @@ import structlog
 from fastapi import APIRouter, HTTPException, status
 
 from grafo_3.schemas import LanzarGrafo3Request, LanzarGrafo3Response
-from grafo_3.servicios.lanzador import lanzar_grafo_3
+from grafo_3.servicios.lanzador import continuar_grafo_3, lanzar_grafo_3
 
 logger = structlog.get_logger(__name__)
 router = APIRouter(tags=["lanzar"])
@@ -38,4 +38,30 @@ async def lanzar_grafo(
         )
     except Exception as exc:
         log.error("router.lanzar.ERROR", error=str(exc))
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@router.post(
+    "/features/{feature_id}/continuar",
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def continuar_grafo(feature_id: str) -> dict:
+    """Retoma el Grafo 3 desde el último checkpoint guardado, sin resetear el estado.
+
+    Útil cuando la ejecución fue interrumpida por un error en un nodo y se quiere
+    reintentar desde donde se quedó (ej: workers fallaron por bug, ya corregido).
+    """
+    log = logger.bind(feature_id=feature_id)
+    log.info("router.continuar.RECIBIDO")
+
+    try:
+        continuar_grafo_3(feature_id=feature_id)
+        log.info("router.continuar.ACEPTADO")
+        return {
+            "status": "CONTINUANDO",
+            "feature_id": feature_id,
+            "mensaje": "Grafo 3 retomando desde checkpoint. Siga el progreso via WebSocket.",
+        }
+    except Exception as exc:
+        log.error("router.continuar.ERROR", error=str(exc))
         raise HTTPException(status_code=500, detail=str(exc)) from exc

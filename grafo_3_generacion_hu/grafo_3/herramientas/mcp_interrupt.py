@@ -67,7 +67,7 @@ async def crear_interrupt(
 
 @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10), reraise=True)
 async def leer_interrupt_activo(feature_id: str) -> dict[str, Any] | None:
-    """Lee el interrupt activo (ESPERANDO_RESPUESTA) para la feature."""
+    """Lee el interrupt activo (ESPERANDO_RESPUESTA) del GRAFO_3 para la feature."""
     log = logger.bind(feature_id=feature_id)
     tracer = get_tracer()
     with tracer.start_as_current_span("mcp.interrupt_leer_activo") as span:
@@ -75,7 +75,8 @@ async def leer_interrupt_activo(feature_id: str) -> dict[str, Any] | None:
         t = time.monotonic()
         try:
             result = await mcp_client.call_tool(
-                "interrupt_leer_activo", {"feature_id": feature_id}
+                "interrupt_leer_activo",
+                {"feature_id": feature_id, "grafo_id": _GRAFO_ID},
             )
             span.set_attribute("mcp.duration_ms", round((time.monotonic() - t) * 1000, 2))
             if result:

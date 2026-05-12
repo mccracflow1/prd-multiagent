@@ -21,19 +21,7 @@
   </nav>
 
   <!-- ── STEPPER ───────────────────────────────────────────────────────────── -->
-  <div class="bc">
-    @for (step of steps; track step.estado; let i = $index) {
-      @if (i < currentStepIndex()) {
-        <button class="bc-done" (click)="irAStep(step)">✓ {{ step.label }}</button><span class="bc-sep" aria-hidden="true">——</span>
-      } @else if (i === currentStepIndex()) {
-        <span class="bc-active">
-          <span class="bc-dot"></span>{{ step.label }}
-        </span>
-      } @else {
-        <span class="bc-sep" aria-hidden="true">——</span><span class="bc-pending">{{ step.label }}</span>
-      }
-    }
-  </div>
+  <app-stepper [featureId]="featureId" [currentStateIndex]="currentStepIndex()" />
 
   <!-- ── BANNER MODO HISTORIAL ───────────────────────────────────────────────── -->
   @if (modoHistorial()) {

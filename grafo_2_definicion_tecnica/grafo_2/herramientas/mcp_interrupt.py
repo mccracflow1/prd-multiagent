@@ -75,7 +75,7 @@ async def leer_interrupt_activo(feature_id: str) -> dict[str, Any] | None:
         t = time.monotonic()
         try:
             result = await mcp_client.call_tool(
-                "interrupt_leer_activo", {"feature_id": feature_id}
+                "interrupt_leer_activo", {"feature_id": feature_id, "grafo_id": _GRAFO_ID}
             )
             span.set_attribute("mcp.duration_ms", round((time.monotonic() - t) * 1000, 2))
             if result:

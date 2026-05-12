@@ -12,7 +12,8 @@ import { WebSocketService, WS_RECONECTADO } from '../../core/services/websocket.
 import { ToastService } from '../../core/services/toast.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { environment } from '../../../environments/environment';
-import { Feature, InterruptHITL, STEPS, StepInfo } from '../../core/models/domain';
+import { Feature, InterruptHITL, STEPS } from '../../core/models/domain';
+import { StepperComponent } from '../../shared/stepper/stepper.component';
 
 // ── Interfaces ────────────────────────────────────────────────────────────────
 
@@ -98,13 +99,12 @@ function chipClasePor(subagente: string): string {
 @Component({
   selector: 'app-definiendo',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, StepperComponent],
   templateUrl: './definiendo.component.html',
   styleUrl: './definiendo.component.css',
 })
 export class DefiniendoComponent implements OnInit, OnDestroy {
   readonly themeSvc = inject(ThemeService);
-  steps = STEPS;
 
   @ViewChild('chatEl') chatEl!: ElementRef<HTMLDivElement>;
 
@@ -315,8 +315,9 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
     return this.dsrChecklist().every(item => item.ok);
   }
 
-  private featureId = '';
+  featureId = '';
   private wsSub?: Subscription;
+  private queryParamSub?: Subscription;
 
   constructor(
     private route: ActivatedRoute,
@@ -338,15 +339,26 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.featureId = this.route.snapshot.paramMap.get('id') ?? '';
-    const historialParam = this.route.snapshot.queryParamMap.get('historial');
-    if (historialParam === 'true') {
-      this.modoHistorial.set(true);
-    }
+    this.queryParamSub = this.route.queryParamMap.subscribe(params => {
+      const historial = params.get('historial') === 'true';
+      const wasHistorial = this.modoHistorial();
+      this.modoHistorial.set(historial);
+      // When exiting historial mode on the same component instance, reconnect WS
+      if (wasHistorial && !historial && this.feature()) {
+        const estado = this.feature()!.estado_flujo_feature;
+        if (estado === 'DEFINIENDO_REQ_TECNICOS' || estado === 'GI_FINAL_PENDIENTE') {
+          this.wsSub?.unsubscribe();
+          this.wsSvc.disconnect();
+          this.conectarWS();
+        }
+      }
+    });
     this.cargarFeature();
   }
 
   ngOnDestroy(): void {
     this.wsSub?.unsubscribe();
+    this.queryParamSub?.unsubscribe();
     this.wsSvc.disconnect();
   }
 
@@ -357,11 +369,23 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
       next: (f) => {
         this.feature.set(f);
         const estado = f.estado_flujo_feature;
+        const estadoIndex = STEPS.find(s => s.estado === estado)?.index ?? -1;
         const estadosValidos = ['GI_BORRADOR', 'DEFINIENDO_REQ_TECNICOS', 'GI_FINAL_PENDIENTE', 'REQ_TECNICOS_APROBADOS'];
-        if (!estadosValidos.includes(estado)) {
+
+        // Modo historial: feature must have reached GI_BORRADOR (index ≥ 4) or beyond.
+        // Modo normal: must be exactly in one of the valid states.
+        const esValido = this.modoHistorial()
+          ? estadoIndex >= 4
+          : estadosValidos.includes(estado);
+
+        if (!esValido) {
           this.cargando.set(false);
-          this.toast.info('Estado no coincide', `Feature en "${estado}". Redirigiendo.`);
-          this.router.navigate(['/']);
+          if (this.modoHistorial()) {
+            this.toast.error('No disponible', 'Esta feature no pasó por el estado de Definición Técnica.');
+          } else {
+            this.toast.info('Estado no coincide', `Feature en "${estado}". Redirigiendo.`);
+          }
+          this.router.navigate(['/'], { queryParams: { proyecto: f.proyecto_id } });
           return;
         }
         this.cargando.set(false);
@@ -370,17 +394,24 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
 
         if (estado === 'DEFINIENDO_REQ_TECNICOS' || estado === 'GI_FINAL_PENDIENTE') {
           this.cargarGiFinal();
-          this.conectarWS();
-          this.cargarHistorial();
-        } else if (estado === 'REQ_TECNICOS_APROBADOS') {
+          if (!this.modoHistorial()) {
+            this.conectarWS();
+            this.cargarHistorial();
+          }
+        } else if (estado === 'REQ_TECNICOS_APROBADOS' || (this.modoHistorial() && estadoIndex > 7)) {
+          // REQ_TECNICOS_APROBADOS is the last state this component handles (index 7).
+          // In historial mode, states beyond index 7 (GENERANDO_HU, HU_APROBADAS, LISTA_PARA_DESARROLLO)
+          // are shown as the completed view.
           this.grafoTerminado.set(true);
           this.cargarGiFinal();
-          // No forzamos tab — GI Borrador sigue siendo el contexto principal
-          this.mensajes.set([{
-            tipo: 'sistema',
-            texto: 'Definición Técnica completada. GI Final aprobado por el LT.',
-            timestamp: new Date(),
-          }]);
+          if (estado === 'REQ_TECNICOS_APROBADOS') {
+            // No forzamos tab — GI Borrador sigue siendo el contexto principal
+            this.mensajes.set([{
+              tipo: 'sistema',
+              texto: 'Definición Técnica completada. GI Final aprobado por el LT.',
+              timestamp: new Date(),
+            }]);
+          }
         }
         // GI_BORRADOR: mostrar botón "Iniciar Definición Técnica"
       },
@@ -1029,15 +1060,26 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
     });
   }
 
-  volver(): void { this.router.navigate(['/']); }
+  volver(): void {
+    const f = this.feature();
+    this.router.navigate(['/'], { queryParams: { proyecto: f?.proyecto_id } });
+  }
 
-  irAStep(step: StepInfo): void {
-    if (step.index >= this.currentStepIndex()) return; // solo pasos ya completados
-    if (step.estado === 'BORRADOR') return;            // sin pantalla propia
-    if (step.estado === 'DIAGNOSTICANDO') {
-      this.router.navigate(['/diagnostico', this.featureId], { queryParams: { historial: 'true' } });
-    } else if (['ELICITANDO', 'ELICITACION_COMPLETADA', 'GI_BORRADOR'].includes(step.estado)) {
-      this.router.navigate(['/elicitando', this.featureId], { queryParams: { historial: 'true' } });
+  volverAlEstadoActual(): void {
+    const f = this.feature();
+    if (!f) { this.router.navigate(['/']); return; }
+    const estado = f.estado_flujo_feature;
+    if (estado === 'DIAGNOSTICANDO') {
+      this.router.navigate(['/diagnostico', this.featureId]);
+    } else if (['ELICITANDO', 'ELICITACION_COMPLETADA', 'GI_BORRADOR'].includes(estado)) {
+      this.router.navigate(['/elicitando', this.featureId]);
+    } else if (['DEFINIENDO_REQ_TECNICOS', 'GI_FINAL_PENDIENTE', 'REQ_TECNICOS_APROBADOS'].includes(estado)) {
+      // Same component — strip query params reactively
+      this.router.navigate([], { relativeTo: this.route, queryParams: {} });
+    } else if (['GENERANDO_HU', 'HU_APROBADAS', 'LISTA_PARA_DESARROLLO'].includes(estado)) {
+      this.router.navigate(['/generando-hu', this.featureId]);
+    } else {
+      this.router.navigate(['/'], { queryParams: { proyecto: f.proyecto_id } });
     }
   }
 

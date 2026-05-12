@@ -1,6 +1,7 @@
 """mcp_hu.py — Herramientas MCP para Historias de Usuario (Grafo 3).
 
 MCP tools:
+  hu_limpiar_plan(plan_desarrollo_id) → { plan_desarrollo_id, eliminadas }
   hu_crear_batch(plan_desarrollo_id, historias) → list[HistoriaUsuarioRead]
   hu_leer(plan_desarrollo_id, hu_ids) → list[HistoriaUsuarioRead]
   hu_actualizar(hu_id, titulo, descripcion, estado, comentario_po, criterios) → HistoriaUsuarioRead
@@ -18,6 +19,31 @@ from grafo_3.herramientas.mcp_cliente import mcp_client
 from grafo_3.observabilidad.trazas import get_tracer
 
 logger = structlog.get_logger(__name__)
+
+
+@retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10), reraise=True)
+async def limpiar_hus_plan(plan_desarrollo_id: str) -> int:
+    """Elimina todas las HUs (y criterios) del plan antes de una nueva ronda de generación.
+
+    Retorna la cantidad de HUs eliminadas.
+    """
+    log = logger.bind(plan_desarrollo_id=plan_desarrollo_id)
+    tracer = get_tracer()
+    with tracer.start_as_current_span("mcp.hu_limpiar_plan") as span:
+        span.set_attribute("mcp.tool", "hu_limpiar_plan")
+        t = time.monotonic()
+        try:
+            result = await mcp_client.call_tool(
+                "hu_limpiar_plan", {"plan_desarrollo_id": plan_desarrollo_id}
+            )
+            span.set_attribute("mcp.duration_ms", round((time.monotonic() - t) * 1000, 2))
+            eliminadas: int = result.get("eliminadas", 0) if isinstance(result, dict) else 0
+            log.info("mcp_hu.plan_limpiado", eliminadas=eliminadas)
+            return eliminadas
+        except Exception as exc:
+            span.set_attribute("mcp.duration_ms", round((time.monotonic() - t) * 1000, 2))
+            log.error("mcp_hu.limpiar_plan.error", error=str(exc))
+            raise
 
 
 @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10), reraise=True)

@@ -2,9 +2,9 @@
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
-from ..dependencies import DbSession
+from ..dependencies import DbSession, verify_service_token
 from ...services import interrupt_service
 from ...schemas.domain import (
     InterruptHITLCreate,
@@ -31,7 +31,6 @@ async def get_interrupt_activo(feature_id: uuid.UUID, db: DbSession):
 async def responder_interrupt(
     feature_id: uuid.UUID,
     data: InterruptResponder,
-    background_tasks: BackgroundTasks,
     db: DbSession,
 ):
     interrupt = await interrupt_service.get(db, data.interrupt_id)
@@ -45,7 +44,8 @@ async def responder_interrupt(
         interrupt_id=data.interrupt_id,
         respuesta={"texto": data.respuesta, "rol": data.rol, "respondido_en": datetime.now(timezone.utc).isoformat()},
     )
-    # TODO: background_tasks.add_task(reanudar_grafo, thread_id=interrupt.thread_id, respuesta=data.respuesta)
+    # Cada grafo LangGraph gestiona su propia reanudación vía su propio endpoint.
+    # El backend central solo persiste el registro del interrupt para trazabilidad.
     return resultado
 
 
@@ -70,3 +70,31 @@ async def eliminar_interrupt(interrupt_id: uuid.UUID, db: DbSession):
     ok = await interrupt_service.delete(db, id=interrupt_id)
     if not ok:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Interrupt no encontrado")
+
+
+@router.patch(
+    "/interrupts/{interrupt_id}/procesar",
+    status_code=status.HTTP_200_OK,
+    summary="Marca un interrupt como PROCESADO — FR-024 deduplicación",
+    description=(
+        "Endpoint interno usado por los grafos LangGraph (Grafo 3, etc.) para marcar "
+        "atómicamente un interrupt como PROCESADO antes de reanudar el grafo. "
+        "Retorna 404 si no existe, 409 si ya fue procesado o respondido."
+    ),
+)
+async def procesar_interrupt(
+    interrupt_id: uuid.UUID,
+    db: DbSession,
+    _token: str = Depends(verify_service_token),
+) -> dict:
+    """Marca el interrupt como PROCESADO de forma condicional (solo si está ESPERANDO_RESPUESTA)."""
+    obj = await interrupt_service.get(db, interrupt_id)
+    if not obj:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Interrupt no encontrado")
+    if obj.estado != EstadoInterruptHITL.ESPERANDO_RESPUESTA:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"El interrupt ya fue procesado (estado actual: {obj.estado})",
+        )
+    result = await interrupt_service.marcar_procesado(db, interrupt_id=interrupt_id)
+    return {"id": str(result.id), "estado": result.estado}

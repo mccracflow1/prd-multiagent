@@ -49,6 +49,7 @@ class EstadoFlujoFeature(str, enum.Enum):
     REQ_TECNICOS_APROBADOS = "REQ_TECNICOS_APROBADOS"
     GENERANDO_HU = "GENERANDO_HU"
     HU_APROBADAS = "HU_APROBADAS"
+    GENERANDO_PRD = "GENERANDO_PRD"
     LISTA_PARA_DESARROLLO = "LISTA_PARA_DESARROLLO"
 
 
@@ -155,6 +156,9 @@ class EscenarioGherkin(str, enum.Enum):
     EXITOSO = "EXITOSO"
     ERROR = "ERROR"
     REGLA_NEGOCIO = "REGLA_NEGOCIO"
+    PERFORMANCE = "PERFORMANCE"
+    SEGURIDAD = "SEGURIDAD"
+    CONCURRENCIA = "CONCURRENCIA"
 
 
 class EstadoPRD(str, enum.Enum):
@@ -231,11 +235,13 @@ class Feature(Base):
     )
     gi_artefacto_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     repo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    feature_padre_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("features.id", ondelete="SET NULL"), nullable=True)
     creado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     actualizado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     proyecto: Mapped["Proyecto"] = relationship("Proyecto", back_populates="features")
     lt_responsable: Mapped["Usuario | None"] = relationship("Usuario", back_populates="features_lt", foreign_keys=[lt_responsable_id])
+    feature_padre: Mapped["Feature | None"] = relationship("Feature", remote_side="Feature.id", foreign_keys="Feature.feature_padre_id")
     interrupts: Mapped[list["InterruptHITL"]] = relationship("InterruptHITL", back_populates="feature", cascade="all, delete-orphan")
     sesiones_elicitacion: Mapped[list["SesionElicitacion"]] = relationship("SesionElicitacion", back_populates="feature", cascade="all, delete-orphan")
     componentes_tecnicos: Mapped[list["ComponenteTecnico"]] = relationship("ComponenteTecnico", back_populates="feature", cascade="all, delete-orphan")
@@ -428,6 +434,13 @@ class HistoriaUsuario(Base):
     estado: Mapped[EstadoHU] = mapped_column(Enum(EstadoHU, name="estado_hu"), default=EstadoHU.BORRADOR, nullable=False)
     comentario_po: Mapped[str | None] = mapped_column(Text, nullable=True)
     creada_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # ── Campos enriquecidos ────────────────────────────────────────────────────
+    pasos_flujo: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    notas_tecnicas: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    story_points: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    dependencias: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    modulos_impactados: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    orden: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     plan_desarrollo: Mapped["PlanDesarrollo"] = relationship("PlanDesarrollo", back_populates="historias")
     criterios: Mapped[list["CriterioGherkin"]] = relationship("CriterioGherkin", back_populates="historia_usuario", cascade="all, delete-orphan")

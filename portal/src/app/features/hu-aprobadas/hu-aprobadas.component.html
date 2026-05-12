@@ -1,0 +1,363 @@
+<div class="shell">
+
+  <!-- ── NAV ──────────────────────────────────────────────────────────────────── -->
+  <nav class="nav">
+    <span class="logo">botsquad·studio</span>
+    <div class="nav-sp">
+      @if (feature(); as f) {
+        <span class="nav-title">{{ f.titulo_idea }}</span>
+      }
+    </div>
+    <div class="nav-right">
+      <button class="btn-theme" (click)="themeSvc.toggle()"
+        [title]="themeSvc.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
+        {{ themeSvc.isDark() ? '&#9788;' : '&#9790;' }}
+      </button>
+      <span class="rol-pill rol-pill-po">PO</span>
+      <span class="nav-user">Product Owner</span>
+    </div>
+  </nav>
+
+  <!-- ── STEPPER ───────────────────────────────────────────────────────────── -->
+  <app-stepper [featureId]="featureId" [currentStateIndex]="currentStepIndex()" />
+
+  <!-- ── BODY ─────────────────────────────────────────────────────────────── -->
+  @if (cargando()) {
+    <div class="loading-full">Cargando...</div>
+  } @else {
+
+    <!-- ── WORKSPACE ──────────────────────────────────────────────────────── -->
+    <div class="workspace">
+
+      <!-- ── PANEL IZQUIERDO: lista de HUs ─────────────────────────────────── -->
+      <div class="panel-hus">
+
+        <!-- Header -->
+        <div class="panel-hdr">
+          <span class="panel-hdr-title">Historias de Usuario</span>
+          @if (husDetalles().length > 0) {
+            <span class="panel-hdr-badge">{{ husDetalles().length }}</span>
+          }
+          <div style="flex:1"></div>
+          <span class="hu-aprobadas-chip">&#10003; HUs aprobadas</span>
+        </div>
+
+        <!-- Filter bar -->
+        <div class="filter-bar">
+          <button class="filter-btn" [class.filter-btn-active]="filtroHU() === 'todas'"
+            (click)="filtroHU.set('todas')">
+            Todas
+            <span class="filter-count">{{ husDetalles().length }}</span>
+          </button>
+          <button class="filter-btn" [class.filter-btn-active]="filtroHU() === 'sin_prd'"
+            (click)="filtroHU.set('sin_prd')">
+            Sin PRD
+            <span class="filter-count filter-count-amber">{{ husSinPrdCount() }}</span>
+          </button>
+          <button class="filter-btn" [class.filter-btn-active]="filtroHU() === 'con_prd'"
+            (click)="filtroHU.set('con_prd')">
+            Con PRD
+            <span class="filter-count filter-count-green">{{ husConPrdCount() }}</span>
+          </button>
+          <div style="flex:1"></div>
+          <!-- Select all visible (only non-covered) -->
+          @if (husSinPrdCount() > 0 && filtroHU() !== 'con_prd') {
+            <label class="select-all-label">
+              <input type="checkbox" class="hu-checkbox"
+                [checked]="todasSeleccionadas"
+                (change)="seleccionarTodas($any($event.target).checked)" />
+              Todas
+            </label>
+          }
+        </div>
+
+        <!-- Quick-select: Sin PRD -->
+        @if (husSinPrdCount() > 0) {
+          <div class="quick-bar">
+            <span class="quick-bar-lbl">Acceso rápido:</span>
+            <button class="quick-btn" (click)="seleccionarSinPRD()">
+              Seleccionar {{ husSinPrdCount() }} sin PRD
+            </button>
+          </div>
+        }
+
+        <!-- HU list -->
+        @if (cargandoHUs()) {
+          <div class="list-empty">
+            <span class="waiting-dot"></span>
+            <span class="waiting-text">Cargando HUs...</span>
+          </div>
+        } @else if (husAgrupadas().length > 0) {
+          <div class="hu-scroll">
+            @for (grupo of husAgrupadas(); track grupo.componente) {
+              <div class="hu-group">
+                <div class="hu-group-hdr">
+                  <span class="chip {{ chipClase(grupo.worker) }}">{{ grupo.worker }}</span>
+                  <span class="hu-group-nombre">{{ grupo.componente }}</span>
+                  <span class="hu-group-count">{{ grupo.hus.length }}</span>
+                </div>
+                @for (hu of grupo.hus; track hu.id) {
+                  <div class="hu-card"
+                    [class.hu-card-selected]="estaSeleccionada(hu.id)"
+                    [class.hu-card-cubierta]="esCubierta(hu.id)"
+                    [class.hu-card-expanded]="estaExpandida(hu.id)">
+
+                    <!-- ── HEADER ROW (siempre visible) ────────────────────── -->
+                    <div class="hu-card-hdr" (click)="toggleExpand(hu.id)">
+                      <!-- Checkbox / checkmark — stopPropagation para no expandir al hacer click -->
+                      <span class="hu-card-hdr-left" (click)="$event.stopPropagation()">
+                        @if (esCubierta(hu.id)) {
+                          <span class="hu-prd-done-icon">&#10003;</span>
+                        } @else {
+                          <input type="checkbox" class="hu-checkbox"
+                            [checked]="estaSeleccionada(hu.id)"
+                            (change)="toggleHU(hu.id)" />
+                        }
+                      </span>
+
+                      <span class="hu-id">{{ hu.id.slice(-6).toUpperCase() }}</span>
+                      @if (globalIndexMap().get(hu.id); as idx) {
+                        <span class="hu-orden-badge">#{{ idx }}</span>
+                      }
+                      @if (hu.story_points) {
+                        <span class="hu-sp-badge">{{ hu.story_points }} SP</span>
+                      }
+                      @if (esCubierta(hu.id)) {
+                        <span class="hu-prd-badge">PRD &#10003;</span>
+                      }
+
+                      <!-- Spacer + chevron -->
+                      <span class="hu-hdr-spacer"></span>
+                      <span class="hu-chevron" [class.hu-chevron-open]="estaExpandida(hu.id)">&#8250;</span>
+                    </div>
+
+                    <!-- Título + descripción (siempre visibles) -->
+                    <p class="hu-titulo">{{ hu.titulo }}</p>
+                    @if (hu.descripcion) {
+                      <p class="hu-desc">{{ hu.descripcion }}</p>
+                    }
+
+                    <!-- ── SECCIÓN EXPANDIDA ────────────────────────────────── -->
+                    @if (estaExpandida(hu.id)) {
+                      <div class="hu-expand-body">
+
+                        <!-- Pasos de flujo -->
+                        @if (hu.pasos_flujo && hu.pasos_flujo.length > 0) {
+                          <div class="hu-expand-section">
+                            <span class="hu-expand-label">Pasos de flujo</span>
+                            <ol class="hu-expand-list">
+                              @for (paso of hu.pasos_flujo; track $index) {
+                                <li>{{ paso }}</li>
+                              }
+                            </ol>
+                          </div>
+                        }
+
+                        <!-- Notas técnicas -->
+                        @if (hu.notas_tecnicas && hu.notas_tecnicas.length > 0) {
+                          <div class="hu-expand-section">
+                            <span class="hu-expand-label">Notas técnicas</span>
+                            <ul class="hu-expand-list">
+                              @for (nota of hu.notas_tecnicas; track $index) {
+                                <li>{{ nota }}</li>
+                              }
+                            </ul>
+                          </div>
+                        }
+
+                        <!-- Dependencias -->
+                        @if (hu.dependencias && hu.dependencias.length > 0) {
+                          <div class="hu-expand-section">
+                            <span class="hu-expand-label">Dependencias</span>
+                            <div class="hu-tag-row">
+                              @for (dep of hu.dependencias; track $index) {
+                                <span class="hu-tag hu-tag-dep">{{ dep }}</span>
+                              }
+                            </div>
+                          </div>
+                        }
+
+                        <!-- Módulos impactados -->
+                        @if (hu.modulos_impactados && hu.modulos_impactados.length > 0) {
+                          <div class="hu-expand-section">
+                            <span class="hu-expand-label">Módulos impactados</span>
+                            <div class="hu-tag-row">
+                              @for (mod of hu.modulos_impactados; track $index) {
+                                <span class="hu-tag hu-tag-mod">{{ mod }}</span>
+                              }
+                            </div>
+                          </div>
+                        }
+
+                        <!-- Criterios Gherkin -->
+                        @if (hu.criterios && hu.criterios.length > 0) {
+                          <div class="hu-expand-section">
+                            <span class="hu-expand-label">Criterios de aceptación</span>
+                            <div class="hu-criterios-list">
+                              @for (c of hu.criterios; track c.id) {
+                                <div class="hu-criterio">
+                                  <span class="hu-criterio-escenario {{ escenarioClase(c.escenario) }}">
+                                    {{ escenarioLabel(c.escenario) }}
+                                  </span>
+                                  <div class="hu-criterio-body">
+                                    <p><strong>Dado</strong> {{ c.dado }}</p>
+                                    <p><strong>Cuando</strong> {{ c.cuando }}</p>
+                                    <p><strong>Entonces</strong> {{ c.entonces }}</p>
+                                  </div>
+                                </div>
+                              }
+                            </div>
+                          </div>
+                        }
+
+                        <!-- Comentario PO -->
+                        @if (hu.comentario_po) {
+                          <div class="hu-expand-section">
+                            <span class="hu-expand-label">Comentario PO</span>
+                            <p class="hu-expand-text">{{ hu.comentario_po }}</p>
+                          </div>
+                        }
+
+                      </div>
+                    }
+
+                    <!-- "Ya tiene PRD" notice -->
+                    @if (esCubierta(hu.id)) {
+                      <div class="hu-ya-tiene-prd">
+                        <span class="hu-ya-tiene-prd-icon">&#10003;</span>
+                        <span class="hu-ya-tiene-prd-txt">Ya tiene PRD generado</span>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="list-empty">
+            <span class="waiting-text">No hay HUs para este filtro.</span>
+          </div>
+        }
+
+      </div><!-- /panel-hus -->
+
+      <!-- ── PANEL DERECHO: PRDs generados ─────────────────────────────────── -->
+      <div class="panel-prds">
+
+        <!-- Header -->
+        <div class="panel-hdr">
+          <span class="panel-hdr-title">PRDs generados</span>
+          @if (prdsLista().length > 0) {
+            <span class="panel-hdr-badge panel-hdr-badge-blue">{{ prdsLista().length }}</span>
+          }
+        </div>
+
+        <div class="prds-scroll">
+
+          <!-- Stats block -->
+          <div class="stats-block">
+            <span class="stats-block-hdr">Progreso de PRDs</span>
+            <div class="stats-row">
+              <div class="stat-card stat-green">
+                <span class="stat-n">{{ husConPrdCount() }}</span>
+                <span class="stat-l">Con PRD</span>
+              </div>
+              <div class="stat-card stat-blue">
+                <span class="stat-n">{{ husSinPrdCount() }}</span>
+                <span class="stat-l">Sin PRD</span>
+              </div>
+              <div class="stat-card stat-default">
+                <span class="stat-n">{{ husDetalles().length }}</span>
+                <span class="stat-l">Total HUs</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- PRD list -->
+          @if (cargandoPRDs()) {
+            <div class="prds-empty">
+              <span class="waiting-dot"></span>
+              <span class="waiting-text">Cargando PRDs...</span>
+            </div>
+          } @else if (prdsLista().length > 0) {
+            <div class="prds-list-section">
+              @for (prd of prdsLista(); track prd.id) {
+                <div class="prd-item" (click)="verPRD(prd.id)">
+                  <div class="prd-item-hdr">
+                    <span class="hu-id">{{ prd.id.slice(-6).toUpperCase() }}</span>
+                    @if (prd.version) {
+                      <span class="hu-orden-badge">v{{ prd.version }}</span>
+                    }
+                    <span class="prd-estado prd-estado-{{ prd.estado.toLowerCase() }}">
+                      {{ estadoPRDLabel(prd.estado) }}
+                    </span>
+                  </div>
+                  @if (prd.creado_en) {
+                    <p class="prd-item-date">Creado {{ prd.creado_en | date:'dd/MM/yyyy HH:mm' }}</p>
+                  }
+                  <button class="btn-ver-prd" (click)="$event.stopPropagation(); verPRD(prd.id)">
+                    Ver PRD &#8594;
+                  </button>
+                </div>
+              }
+            </div>
+          } @else {
+            <div class="prds-empty prds-empty-col">
+              <p class="waiting-text">No hay PRDs generados aún.</p>
+              <p class="prds-empty-hint">Selecciona HUs a la izquierda y usa "Generar PRD".</p>
+            </div>
+          }
+
+        </div><!-- /prds-scroll -->
+
+      </div><!-- /panel-prds -->
+
+    </div><!-- /workspace -->
+
+    <!-- ── ACTION BAR ─────────────────────────────────────────────────────── -->
+    <div class="action-bar">
+
+      <!-- Bandera: todas las HUs cubiertas y no en lista dev aún -->
+      @if (todasCubiertas() && !yaEnListaDev()) {
+        <div class="all-covered-banner">
+          <span class="all-covered-icon">&#10003;</span>
+          <span class="all-covered-text">
+            Todas las HUs tienen PRD. La feature está lista para pasar a desarrollo.
+          </span>
+          <button class="btn-lista-dev"
+            [disabled]="transitandoListaDev()"
+            (click)="pasarAListaDesarrollo()">
+            @if (transitandoListaDev()) { Procesando... } @else { &#9654; Pasar a Lista para Desarrollo }
+          </button>
+        </div>
+      }
+
+      <div class="action-row">
+        <div class="action-status">
+          @if (yaEnListaDev()) {
+            <span class="az-label">&#10003; Feature en Lista para Desarrollo</span>
+            <p class="az-sub">El PRD cubre todas las HUs. El equipo de desarrollo puede comenzar.</p>
+          } @else if (algunaSeleccionada()) {
+            <span class="az-label">{{ huSeleccionadas().size }} HU(s) seleccionada(s)</span>
+            <p class="az-sub">Listas para generar un nuevo PRD.</p>
+          } @else {
+            <span class="az-label">&#10003; Historias de Usuario aprobadas</span>
+            <p class="az-sub">Selecciona HUs en el panel izquierdo para generar un PRD.</p>
+          }
+        </div>
+        <div class="action-btns">
+          @if (!yaEnListaDev()) {
+            <button class="btn-prd"
+              [disabled]="!algunaSeleccionada() || generandoPRD()"
+              (click)="generarPRD()">
+              @if (generandoPRD()) { Lanzando... } @else { &#9654; Generar PRD }
+            </button>
+          }
+          <button class="btn-gray-sm" (click)="volver()">&#8592; Dashboard</button>
+        </div>
+      </div>
+    </div>
+
+  }
+
+</div>

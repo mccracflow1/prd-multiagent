@@ -1,0 +1,281 @@
+<div class="shell">
+
+  <!-- ── NAV ──────────────────────────────────────────────────────────────────── -->
+  <nav class="nav">
+    <span class="logo">botsquad·studio</span>
+    <div class="nav-sp">
+      <span class="nav-title">Generando PRD</span>
+      @if (prdId) {
+        <span class="nav-prd-id">{{ prdId.slice(-8).toUpperCase() }}</span>
+      }
+    </div>
+    <div class="nav-right">
+      <button class="btn-theme" (click)="themeSvc.toggle()"
+        [title]="themeSvc.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
+        {{ themeSvc.isDark() ? '&#9788;' : '&#9790;' }}
+      </button>
+      <span class="rol-pill rol-pill-lt">LT</span>
+      <span class="nav-user">Lead Técnico</span>
+    </div>
+  </nav>
+
+  <!-- ── BODY ──────────────────────────────────────────────────────────────── -->
+  @if (cargando()) {
+    <div class="loading-full">Cargando...</div>
+  } @else {
+
+    <!-- ── WORKSPACE (2 columnas) ─────────────────────────────────────────── -->
+    <div class="workspace">
+
+      <!-- ── PANEL IZQUIERDO: actividad ─────────────────────────────────── -->
+      <div class="panel-log">
+        <div class="rhdr">
+          <span class="rtab rtab-active" style="cursor:default">Actividad</span>
+          <div style="flex:1"></div>
+          @if (rondaActual() > 0 && !grafoTerminado()) {
+            <span class="ronda-badge">Ronda {{ rondaActual() }}</span>
+          }
+          @if (prdAprobado()) {
+            <span class="rtab-badge rtab-badge-green" style="margin-right:12px">PRD aprobado</span>
+          } @else if (tieneInterruptActivo()) {
+            <span class="rtab-badge rtab-badge-amber" style="margin-right:12px">Esperando LT</span>
+          } @else if (!grafoTerminado()) {
+            <span class="rtab-badge rtab-badge-live" style="margin-right:12px">
+              <span class="status-dot"></span>Generando
+            </span>
+          }
+        </div>
+
+        <div class="log-scroll" #logEl>
+          @if (mensajes().length === 0) {
+            <div class="log-empty">
+              <p>Iniciando Grafo 4...</p>
+              <p class="log-empty-sub">Las secciones del PRD apareceran aqui automaticamente.</p>
+            </div>
+          }
+
+          @for (msg of mensajes(); track msg.timestamp.getTime()) {
+
+            @if (msg.tipo === 'worker') {
+              <div class="log-msg">
+                <span class="chip {{ chipClase(msg.subagente ?? '') }}">{{ msg.subagente }}</span>
+                @if (msg.workerCard; as wc) {
+                  <div class="bubble bubble-worker">
+                    @if (wc.analisis) { <p class="msg-text">{{ wc.analisis }}</p> }
+                  </div>
+                }
+              </div>
+
+            } @else if (msg.tipo === 'ronda') {
+              <div class="sistema-msg sistema-ronda">
+                &#9839; {{ msg.texto }}
+              </div>
+
+            } @else if (msg.tipo === 'critico') {
+              <div class="log-msg">
+                <span class="chip chip-critico">{{ msg.subagente ?? 'Sub Critico PRD' }}</span>
+                @if (msg.criticoCard; as cc) {
+                  <div class="bubble bubble-critico">
+                    @if (cc.analisis) { <p class="msg-text">{{ cc.analisis }}</p> }
+                    @if (cc.implementable) {
+                      <div class="sistema-msg" style="margin-top:6px;background:rgba(34,197,94,.12);color:#4ade80;border-color:#4ade80">
+                        &#10003; PRD implementable — Pasando a redacción final
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+
+            } @else if (msg.tipo === 'lt') {
+              <div class="log-msg log-msg-po">
+                <span class="chip chip-po-actor">LT</span>
+                <div class="bubble bubble-po"><p class="msg-text">{{ msg.texto }}</p></div>
+              </div>
+
+            } @else if (msg.tipo === 'sistema') {
+              <div class="sistema-msg">{{ msg.texto }}</div>
+            }
+          }
+        </div>
+
+        <!-- Conflictos panel (if any) -->
+        @if (conflictosSinResolver().length > 0) {
+          <div class="conflictos-panel">
+            <span class="conflictos-lbl">
+              &#9888; {{ conflictosSinResolver().length }} conflicto(s) sin resolver
+            </span>
+            @for (c of conflictosSinResolver(); track c.id) {
+              <div class="conflicto-item">
+                <span class="conflicto-secciones">{{ c.secciones_afectadas.join(', ') }}</span>
+                <p class="conflicto-desc">{{ c.descripcion }}</p>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- ── PANEL DERECHO: pestañas Actividad | PRD ─────────────────────── -->
+      <div class="panel-content">
+
+        <!-- Tab bar -->
+        <div class="rhdr">
+          <button class="rtab" [class.rtab-active]="tabDer() === 'actividad'" (click)="tabDer.set('actividad')">
+            Secciones
+            @if (seccionesActivas().length > 0) {
+              <span class="rtab-badge rtab-badge-live">{{ seccionesActivas().length }}</span>
+            }
+          </button>
+          <button class="rtab" [class.rtab-active]="tabDer() === 'prd'" (click)="tabDer.set('prd')">
+            Documento PRD
+            @if (documentoFinal()) {
+              <span class="rtab-badge rtab-badge-green">listo</span>
+            }
+            @if (tieneInterruptActivo()) {
+              <span class="rtab-badge rtab-badge-amber">revision pendiente</span>
+            }
+          </button>
+        </div>
+
+        <!-- ── Secciones generadas ───────────────────────────────────────── -->
+        @if (tabDer() === 'actividad') {
+          @if (seccionesActivas().length > 0) {
+            <div class="content-scroll">
+              <div class="secciones-grid">
+                @for (seccion of seccionesActivas(); track seccion) {
+                  <div class="seccion-card">
+                    <span class="chip {{ chipClase(seccion) }}">{{ seccion }}</span>
+                    <span class="seccion-badge-ok">&#10003; generada</span>
+                  </div>
+                }
+              </div>
+            </div>
+          } @else {
+            <div class="content-empty">
+              <div class="content-empty-inner">
+                <span class="waiting-dot"></span>
+                <p class="waiting-text">Las secciones del PRD apareceran aqui.</p>
+              </div>
+            </div>
+          }
+        }
+
+        <!-- ── Documento PRD (markdown) ─────────────────────────────────── -->
+        @if (tabDer() === 'prd') {
+          @if (documentoFinal()) {
+            <div class="content-scroll prd-doc-scroll">
+              <div class="prd-doc" [innerHTML]="prdHtml()"></div>
+            </div>
+          } @else {
+            <div class="content-empty">
+              <div class="content-empty-inner">
+                <span class="waiting-dot"></span>
+                <p class="waiting-text">El documento PRD aparecera aqui una vez ensamblado.</p>
+              </div>
+            </div>
+          }
+        }
+
+      </div><!-- /panel-content -->
+    </div><!-- /workspace -->
+
+    <!-- ── ACTION BAR ─────────────────────────────────────────────────────── -->
+    <div class="action-bar">
+
+      @if (prdAprobado()) {
+        <div class="action-row">
+          <div class="action-status">
+            <span class="az-label">&#10003; PRD aprobado</span>
+            <p class="az-sub">El documento está listo. Puedes generar otro PRD con diferentes HUs.</p>
+          </div>
+          <div class="action-btns">
+            <button class="btn-prd" (click)="generarNuevoPRD()">&#43; Nuevo PRD</button>
+            @if (featureId()) {
+              <button class="btn-gray-sm" (click)="volverAHuAprobadas()">&#8592; Ver HUs</button>
+            }
+            <button class="btn-gray-sm" (click)="volver()">&#8592; Dashboard</button>
+          </div>
+        </div>
+
+      } @else if (grafoError()) {
+        <div class="action-row">
+          <div class="action-status">
+            <span class="az-label az-label-error">&#9888; Error en la generación</span>
+            <p class="az-sub">{{ grafoErrorMsg() }}</p>
+          </div>
+          <div class="action-btns">
+            <button class="btn-enviar" (click)="reintentar()">&#8635; Reintentar</button>
+            @if (featureId()) {
+              <button class="btn-gray-sm" (click)="volverAHuAprobadas()">&#8592; Ver HUs</button>
+            }
+            <button class="btn-gray-sm" (click)="volver()">&#8592; Dashboard</button>
+          </div>
+        </div>
+
+      } @else if (tieneInterruptActivo()) {
+
+        @if (modoRevision()) {
+          <!-- REVISION PUNTUAL -->
+          <div class="action-row action-row-col">
+            <textarea class="input-box input-box-ta"
+              placeholder="Secciones a revisar e instrucciones para el LT..."
+              [value]="modoRevisionText()"
+              (input)="modoRevisionText.set($any($event.target).value)"
+              rows="2"></textarea>
+            <div class="action-btns">
+              <button class="btn-enviar" [disabled]="respondiendo() || !modoRevisionText().trim()" (click)="solicitarRevisionPuntual()">
+                Revision puntual &#8635;
+              </button>
+              <button class="btn-gray-sm" (click)="modoRevision.set(false)">Cancelar</button>
+            </div>
+          </div>
+
+        } @else if (modoReconstruir()) {
+          <!-- RECONSTRUIR -->
+          <div class="action-row action-row-col">
+            <textarea class="input-box input-box-ta"
+              placeholder="Instrucciones detalladas para reconstruir el PRD..."
+              [value]="modoRevisionText()"
+              (input)="modoRevisionText.set($any($event.target).value)"
+              rows="2"></textarea>
+            <div class="action-btns">
+              <button class="btn-rechazar" [disabled]="respondiendo() || !modoRevisionText().trim()" (click)="solicitarReconstruir()">
+                Reconstruir PRD &#10005;
+              </button>
+              <button class="btn-gray-sm" (click)="modoReconstruir.set(false)">Cancelar</button>
+            </div>
+          </div>
+
+        } @else {
+          <!-- REVISION PRINCIPAL -->
+          <div class="action-row">
+            <span class="action-hint">&#8595; Revise el documento PRD (panel derecho) antes de aprobar.</span>
+            <div class="action-btns">
+              <button class="btn-aprobar" [disabled]="respondiendo()" (click)="aprobarPRD()">&#10003; Aprobar PRD</button>
+              <button class="btn-gray-sm" [disabled]="respondiendo()" (click)="modoRevision.set(true)">Revision puntual</button>
+              <button class="btn-gray-sm" [disabled]="respondiendo()" (click)="modoReconstruir.set(true)">Reconstruir</button>
+              @if (featureId()) {
+                <button class="btn-gray-sm" (click)="volverAHuAprobadas()">&#8592; Ver HUs</button>
+              }
+            </div>
+          </div>
+        }
+
+      } @else {
+        <div class="action-row">
+          <div class="waiting-indicator">
+            <span class="waiting-dot"></span>
+            <span class="waiting-text">Workers generando secciones del PRD...</span>
+          </div>
+          <div class="action-btns">
+            @if (featureId()) {
+              <button class="btn-gray-sm" (click)="volverAHuAprobadas()">&#8592; Ver HUs</button>
+            }
+            <button class="btn-gray-sm" (click)="volver()">&#8592; Dashboard</button>
+          </div>
+        </div>
+      }
+    </div><!-- /action-bar -->
+
+  }
+
+</div>

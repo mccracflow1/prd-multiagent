@@ -61,6 +61,18 @@ export const routes: Routes = [
       import('./features/generando-hu/generando-hu.component').then((m) => m.GenerandoHuComponent),
     canActivate: [authGuard, roleGuard],
   },
+  {
+    path: 'hu-aprobadas/:id',
+    loadComponent: () =>
+      import('./features/hu-aprobadas/hu-aprobadas.component').then((m) => m.HuAprobadasComponent),
+    canActivate: [authGuard, roleGuard],
+  },
+  {
+    path: 'generando-prd/:id',
+    loadComponent: () =>
+      import('./features/generando-prd/generando-prd.component').then((m) => m.GenerandoPrdComponent),
+    canActivate: [authGuard, roleGuard],
+  },
 
   // ── Wildcard
   { path: '**', redirectTo: 'dashboard' },

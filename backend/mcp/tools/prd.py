@@ -48,17 +48,18 @@ async def prd_leer(
 async def prd_crear(
     feature_id: str,
     hu_ids: list[str],
-    contenido_markdown: str,
+    contenido_markdown: str = "",
     conflictos_detectados: dict | None = None,
+    id: str | None = None,
+    titulo: str | None = None,  # informativo, no se persiste
 ) -> dict:
     """
-    Grafo 4 — Sub Redactor escribe el PRD (paso secuencial final de cada invocación).
+    Grafo 4 — Crea un PRD (puede ser un registro inicial vacío o el PRD final completo).
 
-    Estado inicial: EN_REVISION_LT (el LT debe aprobar con prd_aprobar).
-    hu_ids: lista de UUIDs de las HistoriasUsuario cubiertas por este PRD.
-
-    conflictos_detectados (opcional):
-      { secciones: [{ seccion: str, descripcion: str }] }
+    id (opcional): UUID deseado para el PRD. Si no se proporciona, se genera automáticamente.
+    titulo (opcional): título descriptivo, solo informativo.
+    contenido_markdown (opcional): contenido del PRD. Puede estar vacío en la creación inicial.
+    Estado inicial: EN_CONSTRUCCION. Cambia a EN_REVISION_LT cuando el Grafo 4 llama prd_actualizar.
 
     Respuesta: PRDRead
       { id, feature_id, contenido_markdown, conflictos_detectados,
@@ -66,15 +67,16 @@ async def prd_crear(
         aprobado_por, aprobado_en, creado_en }
     """
     async with get_session() as db:
-        prd = await prd_service.create(
-            db,
-            obj_in={
-                "feature_id": uuid.UUID(feature_id),
-                "contenido_markdown": contenido_markdown,
-                "conflictos_detectados": conflictos_detectados,
-                "estado": EstadoPRD.EN_REVISION_LT,
-            },
-        )
+        obj_in: dict = {
+            "feature_id": uuid.UUID(feature_id),
+            "contenido_markdown": contenido_markdown,
+            "estado": EstadoPRD.EN_CONSTRUCCION,
+        }
+        if id is not None:
+            obj_in["id"] = uuid.UUID(id)
+        if conflictos_detectados is not None:
+            obj_in["conflictos_detectados"] = conflictos_detectados
+        prd = await prd_service.create(db, obj_in=obj_in)
         if hu_ids:
             await prd_service.asociar_historias(
                 db,
@@ -88,35 +90,84 @@ async def prd_crear(
 @mcp.tool()
 async def prd_actualizar(
     prd_id: str,
-    contenido_markdown: str,
+    contenido_markdown: str | None = None,
     conflictos_detectados: dict | None = None,
+    conflictos_json: str | None = None,
+    estado: str | None = None,
 ) -> dict:
     """
-    Grafo 4 — Revisión puntual: workers actualizan las secciones marcadas por el LT.
+    Grafo 4 — Actualiza un PRD existente. Acepta actualizaciones parciales.
 
-    Incrementa la versión y vuelve a estado EN_REVISION_LT para que el LT
-    revise nuevamente. Solo actualiza contenido; no modifica las HUs asociadas.
+    contenido_markdown (opcional): nuevo contenido completo del PRD.
+    conflictos_detectados (opcional): dict con conflictos, tiene precedencia sobre conflictos_json.
+    conflictos_json (opcional): conflictos como JSON string (alternativa a conflictos_detectados).
+    estado (opcional): "EN_CONSTRUCCION" | "GENERANDO" (alias) | "EN_REVISION_LT" | "APROBADO".
+      "GENERANDO" es un alias de "EN_CONSTRUCCION".
+
+    Incrementa la versión en cada actualización.
 
     Respuesta: PRDRead
       { id, feature_id, contenido_markdown, conflictos_detectados,
         feedback_revision, estado, estado_feedback, version,
         aprobado_por, aprobado_en, creado_en }
     """
+    import json as _json
+
+    # Resolver conflictos
+    conflictos: dict | None = None
+    if conflictos_detectados is not None:
+        conflictos = conflictos_detectados
+    elif conflictos_json is not None:
+        try:
+            conflictos = _json.loads(conflictos_json)
+        except Exception:
+            conflictos = None
+
+    # Resolver estado (GENERANDO es alias de EN_CONSTRUCCION)
+    estado_enum = None
+    if estado is not None:
+        estado_norm = "EN_CONSTRUCCION" if estado == "GENERANDO" else estado
+        try:
+            estado_enum = EstadoPRD(estado_norm)
+        except ValueError:
+            pass  # estado desconocido ignorado
+
+    # Construir dict de campos a actualizar (solo los no-None)
+    obj_in: dict = {}
+    if contenido_markdown is not None:
+        obj_in["contenido_markdown"] = contenido_markdown
+    if conflictos is not None:
+        obj_in["conflictos_detectados"] = conflictos
+    if estado_enum is not None:
+        obj_in["estado"] = estado_enum
+
     async with get_session() as db:
-        prd = await prd_service.get(db, uuid.UUID(prd_id))
+        if obj_in:
+            prd = await prd_service.actualizar(db, id=uuid.UUID(prd_id), obj_in=obj_in)
+        else:
+            prd = await prd_service.get(db, uuid.UUID(prd_id))
         if not prd:
             raise ValueError(f"PRD {prd_id} no encontrado.")
-        prd = await prd_service.update(
-            db,
-            id=uuid.UUID(prd_id),
-            obj_in={
-                "contenido_markdown": contenido_markdown,
-                "conflictos_detectados": conflictos_detectados,
-                "estado": EstadoPRD.EN_REVISION_LT,
-                "version": prd.version + 1,
-            },
-        )
         return _ser(prd)
+
+
+@mcp.tool()
+async def prd_leer_por_feature(
+    feature_id: str,
+) -> list[dict]:
+    """
+    Grafo 4 — Lee todos los PRDs existentes del feature.
+
+    Alias de prd_leer para compatibilidad con el cliente del Grafo 4.
+
+    Respuesta: lista de PRDRead
+      [{ id, feature_id, contenido_markdown, conflictos_detectados,
+         feedback_revision, estado, estado_feedback, version,
+         aprobado_por, aprobado_en, creado_en }]
+    """
+    async with get_session() as db:
+        prds = await prd_service.listar_por_feature(db, feature_id=uuid.UUID(feature_id))
+        return _ser(prds)
 
 
 @mcp.tool()

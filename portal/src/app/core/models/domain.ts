@@ -11,6 +11,7 @@ export type EstadoFlujoFeature =
   | 'REQ_TECNICOS_APROBADOS'
   | 'GENERANDO_HU'
   | 'HU_APROBADAS'
+  | 'GENERANDO_PRD'
   | 'LISTA_PARA_DESARROLLO';
 
 export type RolUsuario = 'PO' | 'LT' | 'ADMIN';
@@ -78,6 +79,7 @@ export interface Feature {
   lt_responsable_id?: string;
   gi_artefacto_id?: string;
   repo_url?: string | null;
+  feature_padre_id?: string | null;
   creado_en: string;
   actualizado_en: string;
 }
@@ -88,6 +90,7 @@ export interface FeatureCreate {
   proyecto_id: string;
   lt_responsable_id?: string;
   repo_url?: string | null;
+  feature_padre_id?: string | null;
 }
 
 // ── Interrupt HITL ────────────────────────────────────────────────────────────
@@ -99,7 +102,8 @@ export type TipoInterrupt =
   | 'GI_BORRADOR_REVISION'
   | 'GI_REVISION'
   | 'PLAN_REVISION'
-  | 'HU_REVISION';
+  | 'HU_REVISION'
+  | 'PRD_REVISION';
 export type EstadoInterrupt = 'ESPERANDO_RESPUESTA' | 'RESPONDIDO' | 'ABANDONADO';
 
 export interface InterruptHITL {
@@ -434,4 +438,137 @@ export interface AuthSession {
   userId?: string;
   /** Rol BSS activo seleccionado por el usuario (null si aún no ha seleccionado). */
   activeRole?: BssRole;
+}
+
+// ── Stepper (10 nodes: 4 big phase circles + 6 small sub-state circles) ──────
+
+export interface StepperNode {
+  index: number;  // 1–10 (BORRADOR=0 is skipped)
+  label: string;
+  big:   boolean; // true = phase entry circle (24px), false = sub-state (14px)
+  route: string;  // absolute route prefix, e.g. '/diagnostico'
+}
+
+export const STEPPER_NODES: StepperNode[] = [
+  { index: 1,  label: 'Diagnosticando', big: true,  route: '/diagnostico'  },
+  { index: 2,  label: 'Elicitando',     big: true,  route: '/elicitando'   },
+  { index: 3,  label: 'Elic. Completa', big: false, route: '/elicitando'   },
+  { index: 4,  label: 'GI Borrador',    big: false, route: '/elicitando'   },
+  { index: 5,  label: 'Def. Técnica',   big: true,  route: '/definiendo'   },
+  { index: 6,  label: 'GI Final',       big: false, route: '/definiendo'   },
+  { index: 7,  label: 'Req. Aprobados', big: false, route: '/definiendo'   },
+  { index: 8,  label: 'Gen. HU',        big: true,  route: '/generando-hu' },
+  { index: 9,  label: 'HU Aprobadas',   big: false, route: '/hu-aprobadas' },
+  { index: 10, label: 'Lista Dev',       big: false, route: '/hu-aprobadas' },
+];
+
+// ── Historia de Usuario (Grafo 3) ─────────────────────────────────────────────
+
+export type EstadoHU =
+  | 'PENDIENTE'
+  | 'GENERANDO'
+  | 'GENERADA'
+  | 'APROBADA'
+  | 'CON_PRD';
+
+export interface HistoriaDeUsuario {
+  id: string;
+  feature_id: string;
+  plan_desarrollo_id: string;
+  titulo: string;
+  descripcion: string;
+  criterios_aceptacion: string[];
+  estado: EstadoHU;
+  orden?: number;
+  creado_en?: string;
+}
+
+// ── PRD — Product Requirements Document (Grafo 4) ─────────────────────────────
+
+export type EstadoPRD =
+  | 'INICIANDO'
+  | 'GENERANDO'
+  | 'EN_CONSTRUCCION'
+  | 'EN_REVISION_LT'
+  | 'APROBADO'
+  | 'ERROR';
+
+export type TipoRespuestaHITLGrafo4 =
+  | 'APROBADO'
+  | 'REVISION_PUNTUAL'
+  | 'RECONSTRUIR';
+
+export interface PRDConflicto {
+  id: string;
+  secciones_afectadas: string[];
+  descripcion: string;
+  resuelto: boolean;
+  resolucion?: string;
+}
+
+export interface SeccionPRD {
+  nombre: string;
+  contenido: string;
+  ronda?: number;
+}
+
+export interface PRD {
+  id: string;
+  feature_id: string;
+  estado: EstadoPRD;
+  // API v2 shape (Grafo 4 actual)
+  contenido_markdown?: string;
+  conflictos_detectados?: PRDConflicto[] | null;
+  feedback_revision?: string | null;
+  estado_feedback?: string | null;
+  version?: number;
+  aprobado_por?: string | null;
+  aprobado_en?: string | null;
+  creado_en?: string;
+  // Legacy / internal fields (kept for backward compat)
+  hu_ids?: string[];
+  secciones?: Record<string, SeccionPRD>;
+  conflictos?: PRDConflicto[];
+  documento_final?: string;
+  ronda_actual?: number;
+  max_rondas?: number;
+  notas_lt?: string;
+  actualizado_en?: string;
+}
+
+export interface LanzarPRDRequest {
+  feature_id: string;
+  proyecto_id: string;
+  hu_ids: string[];
+}
+
+export interface LanzarPRDResponse {
+  status: string;
+  prd_id: string;
+  mensaje: string;
+}
+
+export interface HITLPRDRequest {
+  interrupt_id: string;
+  tipo: TipoRespuestaHITLGrafo4;
+  payload: {
+    notas_lt?: string;
+    secciones_revisar?: string[];
+    [key: string]: unknown;
+  };
+}
+
+export interface HITLPRDResponse {
+  status: string;
+  interrupt_id: string;
+  mensaje: string;
+}
+
+export interface PRDInterruptPayload {
+  prd_id: string;
+  feature_id?: string;
+  ronda?: number;
+  prd_markdown: string;
+  mapa_conflictos?: { detectados: PRDConflicto[]; resueltos: PRDConflicto[] };
+  conflictos_sin_resolver?: PRDConflicto[];
 }

@@ -11,14 +11,43 @@ from ..models.domain import InterruptHITL, EstadoInterruptHITL
 class InterruptHITLService(CRUDBase[InterruptHITL]):
 
     async def get_activo(
-        self, db: AsyncSession, *, feature_id: uuid.UUID
+        self,
+        db: AsyncSession,
+        *,
+        feature_id: uuid.UUID,
+        grafo_id: str | None = None,
     ) -> InterruptHITL | None:
+        conditions = [
+            InterruptHITL.feature_id == feature_id,
+            InterruptHITL.estado == EstadoInterruptHITL.ESPERANDO_RESPUESTA,
+        ]
+        if grafo_id is not None:
+            conditions.append(InterruptHITL.grafo_id == grafo_id)
         result = await db.execute(
             select(InterruptHITL)
-            .where(
-                InterruptHITL.feature_id == feature_id,
-                InterruptHITL.estado == EstadoInterruptHITL.ESPERANDO_RESPUESTA,
-            )
+            .where(*conditions)
+            .order_by(InterruptHITL.creado_en.desc())
+            .limit(1)
+        )
+        return result.scalar_one_or_none()
+
+    async def get_activo_por_thread(
+        self,
+        db: AsyncSession,
+        *,
+        thread_id: str,
+        grafo_id: str | None = None,
+    ) -> InterruptHITL | None:
+        """Busca el interrupt activo por thread_id (para Grafo 4, thread_id = prd_id)."""
+        conditions = [
+            InterruptHITL.thread_id == thread_id,
+            InterruptHITL.estado == EstadoInterruptHITL.ESPERANDO_RESPUESTA,
+        ]
+        if grafo_id is not None:
+            conditions.append(InterruptHITL.grafo_id == grafo_id)
+        result = await db.execute(
+            select(InterruptHITL)
+            .where(*conditions)
             .order_by(InterruptHITL.creado_en.desc())
             .limit(1)
         )

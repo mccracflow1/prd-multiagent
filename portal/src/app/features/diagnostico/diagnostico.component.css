@@ -51,25 +51,6 @@
 }
 .btn-theme:hover { background: var(--btn-sec-bg); color: var(--tx-hi); border-color: var(--bdr); }
 
-/* ── Breadcrumb / Stepper ───────────────────────────────────────────────────── */
-.bc {
-  display: flex; align-items: center; flex-wrap: nowrap;
-  height: 40px; background: var(--bg-bc);
-  border-bottom: 1px solid var(--bdr-sub);
-  padding: 0 20px; gap: 0; overflow-x: auto; flex-shrink: 0;
-  font-size: 12px; transition: background 0.25s;
-}
-.bc-done { color: var(--tx-faint); white-space: nowrap; cursor: pointer; transition: color 0.15s; background: none; border: none; padding: 0; font: inherit; font-size: inherit; }
-.bc-done:hover { color: var(--tx-2nd); text-decoration: underline dotted; }
-.bc-pending { color: var(--tx-faint); white-space: nowrap; }
-.bc-sep { color: var(--tx-faint); padding: 0 4px; user-select: none; }
-.bc-active {
-  display: inline-flex; align-items: center; gap: 6px;
-  background: var(--tag-blue-bg); border-radius: 20px;
-  padding: 5px 14px; color: var(--tag-blue-txt); font-weight: 600; white-space: nowrap;
-}
-.bc-dot { width: 6px; height: 6px; border-radius: 3px; background: var(--tag-blue-txt); flex-shrink: 0; }
-
 /* ── Banner modo historial ──────────────────────────────────────────────────── */
 .historial-banner {
   display: flex; align-items: center; gap: 12px;

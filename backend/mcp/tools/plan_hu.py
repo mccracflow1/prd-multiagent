@@ -55,13 +55,11 @@ async def plan_crear(
         estado, aprobado_por, aprobado_en, version }
     """
     async with get_session() as db:
-        plan = await plan_service.create(
+        plan = await plan_service.upsert(
             db,
-            obj_in={
-                "feature_id": uuid.UUID(feature_id),
-                "componentes_desarrollo": componentes_desarrollo,
-                "total_hus_estimadas": total_hus_estimadas,
-            },
+            feature_id=uuid.UUID(feature_id),
+            componentes_desarrollo=componentes_desarrollo,
+            total_hus_estimadas=total_hus_estimadas,
         )
         return _ser(plan)
 
@@ -89,13 +87,13 @@ async def plan_leer(
 @mcp.tool()
 async def plan_aprobar(
     plan_id: str,
-    aprobado_por: str,
+    aprobado_por: str | None = None,
 ) -> dict:
     """
     Grafo 3 — Marca el PlanDesarrollo como APROBADO tras el interrupt del PO.
 
     Desbloquea la generación paralela de HUs (Send API de LangGraph).
-    aprobado_por: UUID del usuario PO que aprobó el plan.
+    aprobado_por: UUID del usuario PO que aprobó el plan (opcional).
 
     Respuesta: PlanDesarrolloRead
       { id, feature_id, componentes_desarrollo, total_hus_estimadas,
@@ -105,7 +103,7 @@ async def plan_aprobar(
         plan = await plan_service.aprobar(
             db,
             id=uuid.UUID(plan_id),
-            aprobado_por=uuid.UUID(aprobado_por),
+            aprobado_por=uuid.UUID(aprobado_por) if aprobado_por else None,
         )
         if not plan:
             raise ValueError(f"Plan {plan_id} no encontrado.")
@@ -265,6 +263,27 @@ async def hu_marcar_con_prd(
     async with get_session() as db:
         await historia_service.marcar_con_prd(db, hu_ids=parsed_ids)
     return hu_ids
+
+
+@mcp.tool()
+async def hu_limpiar_plan(
+    plan_desarrollo_id: str,
+) -> dict:
+    """
+    Grafo 3 — Limpia TODAS las HUs (y criterios Gherkin) de un plan antes de regenerar.
+
+    Llamar al inicio de ronda 1 cuando el PO rechaza el plan o se inicia un nuevo
+    ciclo de generación. Evita acumulación de HUs antiguas bajo el mismo plan_id.
+
+    La eliminación de criterios es automática vía ON DELETE CASCADE en la BD.
+
+    Respuesta: { plan_desarrollo_id, eliminadas }
+    """
+    async with get_session() as db:
+        count = await historia_service.delete_por_plan(
+            db, plan_desarrollo_id=uuid.UUID(plan_desarrollo_id)
+        )
+        return {"plan_desarrollo_id": plan_desarrollo_id, "eliminadas": count}
 
 
 @mcp.tool()

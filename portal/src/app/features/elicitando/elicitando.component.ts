@@ -13,6 +13,7 @@ import { ToastService } from '../../core/services/toast.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { environment } from '../../../environments/environment';
 import { Feature, InterruptHITL, GiBorrador, STEPS, StepInfo, BssRole, BSS_ROLE_LABELS } from '../../core/models/domain';
+import { StepperComponent } from '../../shared/stepper/stepper.component';
 
 // ── Interfaces de chat ────────────────────────────────────────────────────────
 
@@ -84,7 +85,7 @@ function chipClasePor(subagente: string): string {
 @Component({
   selector: 'app-elicitando',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, StepperComponent],
   templateUrl: './elicitando.component.html',
   styleUrl: './elicitando.component.css',
 })
@@ -152,7 +153,7 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
     'He revisado el Impacto en módulos existentes',
   ];
 
-  private featureId = '';
+  featureId = '';
   private wsSub?: Subscription;
   private queryParamSub?: Subscription;
 
@@ -290,7 +291,7 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
           this.cargando.set(false);
           if (this.modoHistorial()) {
             this.toast.error('No disponible', 'Esta feature no pasó por el estado de Elicitación.');
-            this.router.navigate(['/']);
+            this.router.navigate(['/'], { queryParams: { proyecto: f.proyecto_id } });
           } else {
             this.redirigirPorEstado(estado);
           }
@@ -324,23 +325,9 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
     } else {
       // BORRADOR u otros estados — volver al dashboard
       this.toast.info('Estado no coincide', `Esta feature está en estado "${estado}". Redirigiendo al dashboard.`);
-      this.router.navigate(['/']);
+      const f = this.feature();
+      this.router.navigate(['/'], { queryParams: { proyecto: f?.proyecto_id } });
     }
-  }
-
-  /** Navega a un paso anterior desde el stepper (modo historial) */
-  irAStep(step: StepInfo): void {
-    const currentIndex = this.currentStepIndex();
-    if (step.index >= currentIndex) return; // Solo pasos ya completados (bc-done)
-
-    if (step.estado === 'DIAGNOSTICANDO') {
-      // Diferente componente — navegación normal
-      this.router.navigate(['/diagnostico', this.featureId], { queryParams: { historial: 'true' } });
-    } else if (['ELICITANDO', 'ELICITACION_COMPLETADA', 'GI_BORRADOR'].includes(step.estado)) {
-      // Mismo componente — navegación relativa para que queryParamMap emita
-      this.router.navigate([], { relativeTo: this.route, queryParams: { historial: 'true' } });
-    }
-    // BORRADOR sin pantalla de vista previa — no navegar
   }
 
   /** Vuelve a la pantalla del estado actual (sale del modo historial) */
@@ -349,15 +336,16 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
     if (!f) { this.router.navigate(['/']); return; }
     const estado = f.estado_flujo_feature;
     if (estado === 'DIAGNOSTICANDO') {
-      // Diferente componente
       this.router.navigate(['/diagnostico', this.featureId]);
     } else if (['ELICITANDO', 'ELICITACION_COMPLETADA', 'GI_BORRADOR'].includes(estado)) {
       // Mismo componente — quitar query param reactivamente
       this.router.navigate([], { relativeTo: this.route, queryParams: {} });
-    } else if (['DEFINIENDO_REQ_TECNICOS', 'GI_FINAL_PENDIENTE'].includes(estado)) {
+    } else if (['DEFINIENDO_REQ_TECNICOS', 'GI_FINAL_PENDIENTE', 'REQ_TECNICOS_APROBADOS'].includes(estado)) {
       this.router.navigate(['/definiendo', this.featureId]);
+    } else if (['GENERANDO_HU', 'HU_APROBADAS', 'LISTA_PARA_DESARROLLO'].includes(estado)) {
+      this.router.navigate(['/generando-hu', this.featureId]);
     } else {
-      this.router.navigate(['/']);
+      this.router.navigate(['/'], { queryParams: { proyecto: f.proyecto_id } });
     }
   }
 
@@ -974,7 +962,10 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
     this.featureSvc.obtener(this.featureId).subscribe((f) => this.feature.set(f));
 
     // Redirigir al dashboard principal para que el PO vea el estado actualizado
-    setTimeout(() => this.router.navigate(['/']), 2000);
+    setTimeout(() => {
+      const f = this.feature();
+      this.router.navigate(['/'], { queryParams: { proyecto: f?.proyecto_id } });
+    }, 2000);
   }
 
   toggleChecklist(i: number): void {
@@ -985,7 +976,10 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
     });
   }
 
-  volver(): void { this.router.navigate(['/']); }
+  volver(): void {
+    const f = this.feature();
+    this.router.navigate(['/'], { queryParams: { proyecto: f?.proyecto_id } });
+  }
 
   // ── Computeds & getters ────────────────────────────────────────────────────
 

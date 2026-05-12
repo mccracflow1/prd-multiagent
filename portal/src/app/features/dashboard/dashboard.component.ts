@@ -1,12 +1,26 @@
-import { Component, OnInit, signal, inject, computed } from '@angular/core';
+import { Component, OnInit, OnDestroy, signal, inject, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router, RouterModule } from '@angular/router';
+import { Router, RouterModule, ActivatedRoute } from '@angular/router';
+import { interval, Subscription, of } from 'rxjs';
+import { switchMap, takeWhile, catchError } from 'rxjs/operators';
 import { ProyectoService } from '../../core/services/proyecto.service';
 import { FeatureService } from '../../core/services/feature.service';
+import { HitlService } from '../../core/services/hitl.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ThemeService } from '../../core/services/theme.service';
+import { EpicoDecomposerService } from '../../core/services/epico-decomposer.service';
 import { Proyecto, Feature, EstadoFlujoFeature, BSS_ROLE_LABELS, BssRole } from '../../core/models/domain';
+
+/** Estados que indican que el agente sigue trabajando — el dashboard debe refrescar. */
+const ESTADOS_EN_PROCESO: EstadoFlujoFeature[] = [
+  'DIAGNOSTICANDO',
+  'ELICITANDO',
+  'GENERANDO_HU',
+  'GENERANDO_PRD',
+];
+
+const POLL_INTERVAL_MS = 4000;
 
 @Component({
   selector: 'app-dashboard',
@@ -15,13 +29,16 @@ import { Proyecto, Feature, EstadoFlujoFeature, BSS_ROLE_LABELS, BssRole } from 
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
 })
-export class DashboardComponent implements OnInit {
+export class DashboardComponent implements OnInit, OnDestroy {
   readonly themeSvc = inject(ThemeService);
   private readonly auth = inject(AuthService);
   private readonly proyectoSvc = inject(ProyectoService);
   private readonly featureSvc = inject(FeatureService);
+  private readonly hitlSvc = inject(HitlService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
+  private readonly epicoDecomposer = inject(EpicoDecomposerService);
 
   // ── Signals de permisos expuestos al template ──────────────────────────────
   readonly canCreate   = this.auth.canCreate;
@@ -57,14 +74,48 @@ export class DashboardComponent implements OnInit {
   featureAEliminar = signal<Feature | null>(null);
   eliminando = signal(false);
 
+  private pollSub: Subscription | null = null;
+  /** IDs de features ya inspeccionadas y confirmadas como no-épicas — evita N requests por tick */
+  private noEpicas = new Set<string>();
+  /** IDs de features que ya recibieron su SE_DIAG (diagnóstico emitido por el agente) */
+  private conDiagnostico = new Set<string>();
+
+  /** Features ordenadas por título (orden jerárquico natural: 1., 1.1, 1.2, 2., ...) */
+  readonly featuresOrdenadas = computed(() =>
+    [...this.features()].sort((a, b) => a.titulo_idea.localeCompare(b.titulo_idea, undefined, { numeric: true, sensitivity: 'base' }))
+  );
+
+  /** Cantidad de features en DIAGNOSTICANDO */
+  readonly diagnosticandoCount = computed(() =>
+    this.features().filter(f => f.estado_flujo_feature === 'DIAGNOSTICANDO').length
+  );
+
+  /**
+   * True mientras haya al menos una feature en DIAGNOSTICANDO que todavía
+   * no tiene SE_DIAG emitido. En cuanto todas las features DIAGNOSTICANDO
+   * tienen su diagnóstico (sean FEATURE o ÉPICO), el grid puede mostrarse.
+   */
+  readonly hayPendientesDeSeDiag = computed(() => {
+    const fs = this.features();
+    const enDiag = fs.filter(f => f.estado_flujo_feature === 'DIAGNOSTICANDO');
+    return enDiag.length > 0 && enDiag.some(f => !this.conDiagnostico.has(f.id));
+  });
+
   ngOnInit(): void {
+    const proyectoIdParam = this.route.snapshot.queryParamMap.get('proyecto');
     // canViewAll: admin y viewer ven todos los proyectos; el resto solo los propios
     const propietarioId = this.auth.canViewAll() ? undefined : (this.auth.userId() ?? undefined);
 
     this.proyectoSvc.listar(propietarioId).subscribe({
       next: (data) => {
         this.proyectos.set(data);
-        if (data.length > 0) this.seleccionarProyecto(data[0]);
+        if (data.length > 0) {
+          // Si viene con ?proyecto=<id>, seleccionar ese proyecto; si no, el primero
+          const target = proyectoIdParam
+            ? (data.find(p => p.id === proyectoIdParam) ?? data[0])
+            : data[0];
+          this.seleccionarProyecto(target);
+        }
         this.cargandoProyectos.set(false);
       },
       error: (e) => {
@@ -74,13 +125,81 @@ export class DashboardComponent implements OnInit {
     });
   }
 
+  ngOnDestroy(): void {
+    this.pollSub?.unsubscribe();
+  }
+
+  private hayFeaturesEnProceso(): boolean {
+    return this.features().some(f => ESTADOS_EN_PROCESO.includes(f.estado_flujo_feature));
+  }
+
+  private iniciarPolling(proyectoId: string): void {
+    this.pollSub?.unsubscribe();
+    this.pollSub = interval(POLL_INTERVAL_MS).pipe(
+      takeWhile(() => this.hayFeaturesEnProceso()),
+      switchMap(() => this.featureSvc.listar(proyectoId)),
+    ).subscribe({
+      next: (data) => {
+        this.features.set(data);
+        // Detectar features DIAGNOSTICANDO que el LLM clasificó como ÉPICO en background
+        this.detectarYDescomponerEpicos(data);
+      },
+      error: () => { /* Silencioso — no interrumpir UX por fallo de polling */ },
+    });
+  }
+
+  /**
+   * Para cada feature en DIAGNOSTICANDO, consulta su SE_DIAG.
+   * Si el último diagnóstico es ÉPICO (sin comprensión todavía) y aún no fue
+   * descompuesto, delega al EpicoDecomposerService y refresca el listado.
+   */
+  private detectarYDescomponerEpicos(features: Feature[]): void {
+    const candidatas = features.filter(
+      f => f.estado_flujo_feature === 'DIAGNOSTICANDO'
+        && !this.epicoDecomposer.yaEnCurso(f.id)
+        && !this.noEpicas.has(f.id),
+    );
+    if (!candidatas.length) return;
+
+    candidatas.forEach(f => {
+      this.featureSvc.getDiagnosticoHistorial(f.id).pipe(
+        catchError(() => of({ diagnosticos: [], comprensiones: [] })),
+      ).subscribe(({ diagnosticos, comprensiones }) => {
+        if (!diagnosticos.length) return;
+
+        this.conDiagnostico.add(f.id);
+
+        if (comprensiones.length) return;
+
+        const ultimo = diagnosticos[diagnosticos.length - 1];
+        const contenido = ultimo.contenido as Record<string, unknown>;
+        const alcance = contenido['evaluacionAlcance'] as Record<string, string> | undefined;
+        if (alcance?.['tipo'] !== 'EPICO') {
+          this.noEpicas.add(f.id);
+          return;
+        }
+
+        this.epicoDecomposer.descomponer(f, contenido, () => {
+          const proyectoId = this.proyectoSeleccionado()?.id;
+          if (proyectoId) {
+            this.featureSvc.listar(proyectoId).subscribe(updated => this.features.set(updated));
+          }
+        });
+      });
+    });
+  }
+
   seleccionarProyecto(p: Proyecto): void {
+    this.pollSub?.unsubscribe();
+    this.noEpicas.clear();
+    this.conDiagnostico.clear();
     this.proyectoSeleccionado.set(p);
     this.cargandoFeatures.set(true);
     this.featureSvc.listar(p.id).subscribe({
       next: (data) => {
         this.features.set(data);
         this.cargandoFeatures.set(false);
+        if (this.hayFeaturesEnProceso()) this.iniciarPolling(p.id);
       },
       error: (e) => {
         this.toast.fromHttpError(e, 'Error al cargar features');
@@ -134,7 +253,6 @@ export class DashboardComponent implements OnInit {
   irAFeature(f: Feature): void {
     switch (f.estado_flujo_feature) {
       case 'BORRADOR':
-        // Sin pantalla propia — mostrar aviso; el usuario debe usar "Iniciar Diagnóstico"
         this.toast.info('Feature en Borrador', 'Esta feature todavía no inició el diagnóstico.');
         break;
       case 'DIAGNOSTICANDO':
@@ -151,12 +269,30 @@ export class DashboardComponent implements OnInit {
         this.router.navigate(['/definiendo', f.id]);
         break;
       case 'GENERANDO_HU':
-      case 'HU_APROBADAS':
-      case 'LISTA_PARA_DESARROLLO':
         this.router.navigate(['/generando-hu', f.id]);
         break;
+      case 'HU_APROBADAS':
+      case 'LISTA_PARA_DESARROLLO':
+        this.router.navigate(['/hu-aprobadas', f.id]);
+        break;
+      case 'GENERANDO_PRD':
+        this.hitlSvc.getPrdsPorFeature(f.id).subscribe({
+          next: (prds) => {
+            const prd = prds.sort((a, b) =>
+              (b.creado_en ?? '').localeCompare(a.creado_en ?? '')
+            )[0];
+            if (prd) {
+              this.router.navigate(['/generando-prd', prd.id]);
+            } else {
+              this.toast.error('PRD no encontrado', 'No se encontró un PRD activo para esta feature.');
+            }
+          },
+          error: () => {
+            this.toast.error('Error', 'No se pudo obtener el PRD activo.');
+          },
+        });
+        break;
       default:
-        // Estados futuros aún sin pantalla implementada
         this.toast.info(
           'Pantalla no disponible',
           `La pantalla para "${this.estadoLabel(f.estado_flujo_feature)}" aún no está implementada.`
@@ -166,7 +302,6 @@ export class DashboardComponent implements OnInit {
   }
 
   puedeEliminar(f: Feature): boolean {
-    // Solo roles con canEdit() pueden eliminar, y solo en estados iniciales
     return (
       this.auth.canEdit() &&
       (f.estado_flujo_feature === 'BORRADOR' || f.estado_flujo_feature === 'DIAGNOSTICANDO')
@@ -212,6 +347,7 @@ export class DashboardComponent implements OnInit {
       REQ_TECNICOS_APROBADOS: 'Req. Aprobados',
       GENERANDO_HU: 'Gen. HU',
       HU_APROBADAS: 'HU Aprobadas',
+      GENERANDO_PRD: 'Generando PRD',
       LISTA_PARA_DESARROLLO: 'Lista Dev',
     };
     return map[estado] ?? estado;
@@ -229,6 +365,7 @@ export class DashboardComponent implements OnInit {
       REQ_TECNICOS_APROBADOS: 'badge-aprobado',
       GENERANDO_HU: 'badge-hu',
       HU_APROBADAS: 'badge-hu',
+      GENERANDO_PRD: 'badge-hu',
       LISTA_PARA_DESARROLLO: 'badge-lista',
     };
     return map[estado] ?? 'badge-borrador';

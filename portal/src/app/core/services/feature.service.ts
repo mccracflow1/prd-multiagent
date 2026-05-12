@@ -123,6 +123,13 @@ export class FeatureService {
     return this.http.delete<void>(`${this.base}/${id}`);
   }
 
+  listarSubFeatures(padreId: string): Observable<Feature[]> {
+    // El backend aún no filtra por feature_padre_id, se filtra en cliente
+    return this.http.get<Feature[]>(`${this.base}/`).pipe(
+      map((features) => features.filter((f) => f.feature_padre_id === padreId))
+    );
+  }
+
   relanzarDiagnostico(id: string): Observable<Feature> {
     return this.http.post<Feature>(`${this.base}/${id}/relanzar-diagnostico`, {});
   }

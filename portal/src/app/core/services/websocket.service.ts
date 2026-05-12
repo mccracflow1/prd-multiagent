@@ -23,6 +23,7 @@ export class WebSocketService implements OnDestroy {
   private maxRetryDelay = 30000;
   private activeFeatureId: string | null = null;
   private activeBaseUrl: string | null = null;
+  private activeWsPath: string | null = null;
   private destroyed = false;
 
   /**
@@ -33,13 +34,14 @@ export class WebSocketService implements OnDestroy {
    */
   private connectionCount = 0; // cuántas veces se ha abierto el socket
 
-  connect(featureId: string, baseUrl: string): Observable<WsMessage> {
+  connect(featureId: string, baseUrl: string, wsPathPrefix = '/ws/features/'): Observable<WsMessage> {
     this.disconnect();
     this.activeFeatureId = featureId;
     this.activeBaseUrl = baseUrl;
+    this.activeWsPath = wsPathPrefix;
     this.destroyed = false;
     this.connectionCount = 0;
-    this.openSocket(featureId, baseUrl);
+    this.openSocket(featureId, baseUrl, wsPathPrefix);
     return this.messages$.asObservable();
   }
 
@@ -63,14 +65,14 @@ export class WebSocketService implements OnDestroy {
     this.messages$.complete();
   }
 
-  private openSocket(featureId: string, baseUrl: string): void {
+  private openSocket(featureId: string, baseUrl: string, wsPathPrefix = '/ws/features/'): void {
     const wsBase = baseUrl.replace(/^http/, 'ws');
-    const url = `${wsBase}/ws/features/${featureId}`;
+    const url = `${wsBase}${wsPathPrefix}${featureId}`;
 
     try {
       this.socket = new WebSocket(url);
     } catch {
-      this.scheduleRetry(featureId, baseUrl);
+      this.scheduleRetry(featureId, baseUrl, wsPathPrefix);
       return;
     }
 
@@ -99,15 +101,15 @@ export class WebSocketService implements OnDestroy {
     this.socket.onclose = () => {
       this.socket = null;
       if (!this.destroyed && this.activeFeatureId === featureId && this.activeBaseUrl === baseUrl) {
-        this.scheduleRetry(featureId, baseUrl);
+        this.scheduleRetry(featureId, baseUrl, wsPathPrefix);
       }
     };
   }
 
-  private scheduleRetry(featureId: string, baseUrl: string): void {
+  private scheduleRetry(featureId: string, baseUrl: string, wsPathPrefix = '/ws/features/'): void {
     this.retrySub = setTimeout(() => {
       if (!this.destroyed && this.activeFeatureId === featureId && this.activeBaseUrl === baseUrl) {
-        this.openSocket(featureId, baseUrl);
+        this.openSocket(featureId, baseUrl, wsPathPrefix);
         this.retryDelay = Math.min(this.retryDelay * 1.5, this.maxRetryDelay);
       }
     }, this.retryDelay);
