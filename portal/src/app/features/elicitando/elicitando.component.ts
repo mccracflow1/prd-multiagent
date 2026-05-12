@@ -1,17 +1,18 @@
 import {
-  Component, OnInit, OnDestroy, signal, computed, ViewChild, ElementRef, effect, inject,
+  Component, OnInit, OnDestroy, signal, computed, ViewChild, ElementRef, effect, inject, HostListener,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { AuthService } from '../../core/services/auth.service';
 import { FeatureService } from '../../core/services/feature.service';
 import { HitlService } from '../../core/services/hitl.service';
 import { WebSocketService } from '../../core/services/websocket.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { environment } from '../../../environments/environment';
-import { Feature, InterruptHITL, GiBorrador, STEPS, StepInfo } from '../../core/models/domain';
+import { Feature, InterruptHITL, GiBorrador, STEPS, StepInfo, BssRole, BSS_ROLE_LABELS } from '../../core/models/domain';
 
 // ── Interfaces de chat ────────────────────────────────────────────────────────
 
@@ -89,9 +90,16 @@ function chipClasePor(subagente: string): string {
 })
 export class ElicitandoComponent implements OnInit, OnDestroy {
   readonly themeSvc = inject(ThemeService);
+  private readonly authSvc = inject(AuthService);
+  readonly nombreUsuario = this.authSvc.session;
+  readonly activeRoleLabel = computed(() => {
+    const role = this.authSvc.activeRole();
+    return BSS_ROLE_LABELS[role as BssRole] ?? role ?? 'Usuario';
+  });
   steps = STEPS;
 
   @ViewChild('chatEl') chatEl!: ElementRef<HTMLDivElement>;
+  @ViewChild('chatInputEl') chatInputEl?: ElementRef<HTMLTextAreaElement | HTMLInputElement>;
 
   feature     = signal<Feature | null>(null);
   interrupt   = signal<InterruptHITL | null>(null);
@@ -106,8 +114,20 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
   // Input de respuesta a tanda
   respuestaTexto = signal('');
 
-  // Panel derecho
-  tabActivo = signal<'gi' | 'sesion' | 'contexto'>('gi');
+  // Panel derecho — patrón idéntico a DiagnosticoComponent
+  vistaPanel  = signal<'gi' | 'sesion' | 'contexto'>('gi');
+  panelAbierto = signal(true);
+
+  readonly PANEL_MIN_WIDTH = 200;
+  readonly PANEL_MAX_WIDTH = 680;
+  panelWidth = signal(420);
+
+  // Badge de notificación en el toggle GI cuando el panel está cerrado y llega nuevo GI
+  badgeGI = signal(false);
+
+  private resizing = false;
+  private resizeStartX = 0;
+  private resizeStartW = 0;
   giTab = signal<'resumen' | 'casos' | 'reglas' | 'datos' | 'calidad' | 'ux'>('resumen');
 
   // Checklist S4 — 5 ítems para habilitar confirmar cierre
@@ -154,8 +174,71 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
     });
   }
 
+  // ── Panel lateral — toggles, resize, shortcuts ────────────────────────────
+
+  /** Alterna entre vistas del panel o lo cierra si ya está activa la vista */
+  toggleVista(vista: 'gi' | 'sesion' | 'contexto'): void {
+    if (this.panelAbierto() && this.vistaPanel() === vista) {
+      this.panelAbierto.set(false);
+    } else {
+      this.vistaPanel.set(vista);
+      this.panelAbierto.set(true);
+      if (vista === 'gi') this.badgeGI.set(false);
+    }
+  }
+
+  onResizeStart(event: MouseEvent): void {
+    this.resizing = true;
+    this.resizeStartX = event.clientX;
+    this.resizeStartW = this.panelWidth();
+    event.preventDefault();
+  }
+
+  @HostListener('document:mousemove', ['$event'])
+  onResizeMove(event: MouseEvent): void {
+    if (!this.resizing) return;
+    const delta = this.resizeStartX - event.clientX;
+    const newW = Math.min(this.PANEL_MAX_WIDTH, Math.max(this.PANEL_MIN_WIDTH, this.resizeStartW + delta));
+    this.panelWidth.set(newW);
+  }
+
+  @HostListener('document:mouseup')
+  onResizeEnd(): void {
+    this.resizing = false;
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  onKeyDown(event: KeyboardEvent): void {
+    const tag = (event.target as HTMLElement).tagName;
+    const isEditing = tag === 'TEXTAREA' || tag === 'INPUT';
+    const metaOrCtrl = event.metaKey || event.ctrlKey;
+
+    if (metaOrCtrl && event.key === '1') {
+      event.preventDefault();
+      this.toggleVista('gi');
+      return;
+    }
+    if (metaOrCtrl && event.key === '2') {
+      event.preventDefault();
+      this.toggleVista('contexto');
+      return;
+    }
+    if (metaOrCtrl && event.key === '3') {
+      event.preventDefault();
+      if (this.sesionCerrada()) this.toggleVista('sesion');
+      return;
+    }
+    if (metaOrCtrl && event.key === 'k') {
+      event.preventDefault();
+      this.chatInputEl?.nativeElement.focus();
+      return;
+    }
+    if (event.key === 'Escape' && !isEditing) {
+      if (this.panelAbierto()) { this.panelAbierto.set(false); return; }
+    }
+  }
+
   ngOnInit(): void {
-    this.featureId = this.route.snapshot.paramMap.get('id') ?? '';
     // Suscripción reactiva a query params — necesaria porque Angular reutiliza la
     // instancia del componente en navegación mismo-componente (irAStep / volverAlEstadoActual)
     // y ngOnInit no vuelve a ejecutarse.
@@ -172,6 +255,7 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
         // ELICITACION_COMPLETADA / GI_BORRADOR: sesionCerrada ya es true, no necesita WS
       }
     });
+    this.featureId = this.route.snapshot.paramMap.get('id') ?? '';
     this.cargarFeature();
   }
 
@@ -184,6 +268,11 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
   // ── Carga inicial ──────────────────────────────────────────────────────────
 
   private cargarFeature(): void {
+    if (!this.featureId) {
+      this.toast.error('Error', 'ID de feature no válido.');
+      this.router.navigate(['/']);
+      return;
+    }
     this.featureSvc.obtener(this.featureId).subscribe({
       next: (f) => {
         this.feature.set(f);
@@ -584,7 +673,12 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
           texto: `He revisado el contenido acumulado de las ${rondas || 'todas las'} rondas. Todos los ítems están cerrados. El Borrador ha sido consolidado. Puede confirmar el cierre para avanzar a la Definición Técnica.`,
           timestamp: new Date(),
         }]);
-        this.tabActivo.set('gi');
+        if (!this.panelAbierto() || this.vistaPanel() !== 'gi') {
+          this.badgeGI.set(true);
+        } else {
+          this.vistaPanel.set('gi');
+          this.panelAbierto.set(true);
+        }
         this.toast.success('GI Borrador listo', 'Revisa el borrador del GI antes de confirmar el cierre.');
         break;
       }
@@ -594,7 +688,12 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
         const gi = payload['gi_borrador'] as GiBorrador | undefined;
         if (gi) {
           this.giBorrador.set(gi);
-          this.tabActivo.set('gi');
+          if (!this.panelAbierto() || this.vistaPanel() !== 'gi') {
+            this.badgeGI.set(true);
+          } else {
+            this.vistaPanel.set('gi');
+            this.panelAbierto.set(true);
+          }
         }
         this.mensajes.update((l) => [...l, {
           tipo: 'sistema',
@@ -733,7 +832,12 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
         texto: `He revisado el contenido acumulado de las ${rondas || 'todas las'} rondas. Todos los ítems están cerrados. El Borrador ha sido consolidado. Puede confirmar el cierre para avanzar a la Definición Técnica.`,
         timestamp: new Date(),
       }]);
-      this.tabActivo.set('gi');
+      if (!this.panelAbierto() || this.vistaPanel() !== 'gi') {
+        this.badgeGI.set(true);
+      } else {
+        this.vistaPanel.set('gi');
+        this.panelAbierto.set(true);
+      }
       return;
     }
 
