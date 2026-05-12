@@ -39,11 +39,11 @@ class ContraccionDetectada(BaseModel):
 
 
 class EvaluacionAlcance(BaseModel):
-    """Veredicto de alcance: FEATURE, EPICO o TAREA."""
+    """Veredicto de alcance: FEATURE, EPICO, HU o TAREA."""
 
-    tipo: Literal["FEATURE", "EPICO", "TAREA"]
+    tipo: Literal["FEATURE", "EPICO", "HU", "TAREA"]
     justificacion: str = Field(min_length=10)
-    recomendacion: str | None = None  # Solo si tipo=EPICO o TAREA
+    recomendacion: str | None = None  # Solo si tipo=EPICO, HU o TAREA
 
 
 class ConflictoADR(BaseModel):
@@ -68,11 +68,45 @@ class SubfeatureSugerida(BaseModel):
 
     titulo: str = Field(
         min_length=5,
-        description="Título imperativo que describe QUÉ se construye. Ej: 'Implementar conversión de divisas en tiempo real'. Sin mencionar el nombre del épico padre.",
+        description=(
+            "Título imperativo que describe QUÉ se construye. "
+            "Ej: 'Implementar conversión de divisas en tiempo real'. "
+            "Sin mencionar el nombre del épico padre."
+        ),
     )
     descripcion: str = Field(
-        min_length=20,
-        description="Descripción orientada a la construcción: qué debe hacer exactamente esta feature, criterios de aceptación mínimos, y qué tecnología o integración involucra. Redactada en términos del equipo de desarrollo.",
+        min_length=80,
+        description=(
+            "Descripción narrativa de 2-4 oraciones que explica: "
+            "(1) qué problema resuelve esta feature para el usuario o el negocio, "
+            "(2) qué debe hacer exactamente el sistema al implementarla, "
+            "(3) qué módulo, servicio o integración involucra. "
+            "Redactada en lenguaje claro, evitando jerga interna."
+        ),
+    )
+    valorNegocio: str = Field(
+        min_length=30,
+        description=(
+            "Una oración que explica el beneficio concreto que obtiene el usuario "
+            "o el negocio una vez que esta feature esté desplegada. "
+            "Ej: 'Permite al usuario ver el costo real de su compra antes de confirmar, "
+            "reduciendo el abandono de carrito por sorpresas en el precio final.'"
+        ),
+    )
+    criteriosAceptacion: list[str] = Field(
+        min_length=2,
+        description=(
+            "Lista de 2 a 5 condiciones verificables que deben cumplirse "
+            "para considerar esta feature completa. "
+            "Cada ítem en formato: 'DADO <contexto>, CUANDO <acción>, ENTONCES <resultado esperado>'."
+        ),
+    )
+    dependenciasInternas: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Nombres de otros módulos, servicios o features del mismo sistema "
+            "que esta feature necesita para funcionar. Lista vacía si no hay dependencias."
+        ),
     )
 
 

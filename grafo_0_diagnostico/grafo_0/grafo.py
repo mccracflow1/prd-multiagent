@@ -20,9 +20,13 @@ T042 (US3):
     CORRECCION → aplicar_corr_comp → persistir_se_comp
     ABANDONO   → terminar_sin_artefactos
 
-T051 (US5 — este update):
+T051 (US5):
   Inserta leer_adrs entre leer_contexto y validar_contenido.
   START → leer_contexto → leer_adrs → validar_contenido → ...
+
+T060 (contexto proyecto):
+  Inserta leer_contexto_proyecto entre leer_adrs y validar_contenido.
+  START → leer_contexto → leer_adrs → leer_contexto_proyecto → validar_contenido → ...
 """
 from __future__ import annotations
 
@@ -41,8 +45,9 @@ from grafo_0.nodos.aplicar_corr_comp import aplicar_corr_comp
 from grafo_0.nodos.aplicar_corr_diag import aplicar_corr_diag
 from grafo_0.nodos.contenido_invalido import contenido_invalido, routing_contenido_invalido
 from grafo_0.nodos.elaborar_comprension import elaborar_comprension
-from grafo_0.nodos.leer_adrs import leer_adrs  # T051: US5
+from grafo_0.nodos.leer_adrs import leer_adrs
 from grafo_0.nodos.leer_contexto import leer_contexto
+from grafo_0.nodos.leer_contexto_proyecto import leer_contexto_proyecto  # T060
 from grafo_0.nodos.persistir_se_comp import persistir_se_comp
 from grafo_0.nodos.persistir_se_diag import persistir_se_diag
 from grafo_0.nodos.revisar_comprension import revisar_comprension, routing_revisar_comprension
@@ -85,6 +90,7 @@ def compile_graph(checkpointer: BaseCheckpointSaver[Any]) -> Any:
     # ── Nodos ─────────────────────────────────────────────────────────────────
     builder.add_node("leer_contexto", leer_contexto)  # type: ignore[call-overload]
     builder.add_node("leer_adrs", leer_adrs)          # type: ignore[call-overload]
+    builder.add_node("leer_contexto_proyecto", leer_contexto_proyecto)  # type: ignore[call-overload]  # T060
     builder.add_node("validar_contenido", validar_contenido)  # type: ignore[call-overload]
     builder.add_node("contenido_invalido", contenido_invalido)  # type: ignore[call-overload]
     builder.add_node("terminar_sin_artefactos", terminar_sin_artefactos)  # type: ignore[call-overload]
@@ -101,8 +107,9 @@ def compile_graph(checkpointer: BaseCheckpointSaver[Any]) -> Any:
 
     # ── Aristas fijas ─────────────────────────────────────────────────────────
     builder.add_edge(START, "leer_contexto")
-    builder.add_edge("leer_contexto", "leer_adrs")     # T051: leer_adrs inserted here
-    builder.add_edge("leer_adrs", "validar_contenido")
+    builder.add_edge("leer_contexto", "leer_adrs")
+    builder.add_edge("leer_adrs", "leer_contexto_proyecto")   # T060: inserted here
+    builder.add_edge("leer_contexto_proyecto", "validar_contenido")
 
     # Contenido válido vs inválido
     builder.add_conditional_edges(
