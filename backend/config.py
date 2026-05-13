@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     GRAFO4_URL: str = "http://localhost:8007"
 
     # CORS
-    CORS_ORIGINS: str = '["http://localhost:4200","http://localhost:3000"]'
+    CORS_ORIGINS: str = '["http://localhost:4200","http://localhost:4201","http://localhost:3000"]'
 
     def get_cors_origins(self) -> List[str]:
         return json.loads(self.CORS_ORIGINS)
