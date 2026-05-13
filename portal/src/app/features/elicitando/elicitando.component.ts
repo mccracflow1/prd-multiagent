@@ -169,15 +169,25 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
 
   // ── Panel lateral — toggles, resize, shortcuts ────────────────────────────
 
-  /** Alterna entre vistas del panel o lo cierra si ya está activa la vista */
+  /**
+   * Alterna entre vistas del panel lateral.
+   * - Panel colapsado → expande y activa la vista
+   * - Panel expandido + misma vista → colapsa
+   * - Panel expandido + vista distinta → solo cambia la vista
+   */
   toggleVista(vista: 'gi' | 'sesion' | 'contexto'): void {
-    if (this.panelAbierto() && this.vistaPanel() === vista) {
-      this.panelAbierto.set(false);
-    } else {
+    if (!this.panelAbierto()) {
+      // Colapsado → expandir con la vista solicitada
       this.vistaPanel.set(vista);
       this.panelAbierto.set(true);
-      if (vista === 'gi') this.badgeGI.set(false);
+    } else if (this.vistaPanel() === vista) {
+      // Expandido + misma vista → colapsar
+      this.panelAbierto.set(false);
+    } else {
+      // Expandido + vista distinta → solo cambiar vista
+      this.vistaPanel.set(vista);
     }
+    if (vista === 'gi') this.badgeGI.set(false);
   }
 
   onResizeStart(event: MouseEvent): void {

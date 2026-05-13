@@ -200,17 +200,28 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
 
   // ── Paneles laterales ─────────────────────────────────────────────────────
 
-  /** Alterna entre vistas o cierra el panel si ya está activa la vista */
+  /**
+   * Alterna entre vistas del panel lateral.
+   * - Panel colapsado → expande y activa la vista
+   * - Panel expandido + misma vista → colapsa
+   * - Panel expandido + vista distinta → solo cambia la vista
+   */
   toggleVista(vista: 'idea' | 'artefacto' | 'comprension'): void {
-    if (this.panelDerAbierto() && this.vistaPanel() === vista) {
-      this.panelDerAbierto.set(false);
-    } else {
+    if (!this.panelDerAbierto()) {
+      // Colapsado → expandir con la vista solicitada
       this.vistaPanel.set(vista);
       this.panelDerAbierto.set(true);
       this.panelWidth.set(this.PANEL_WIDTH_ARTEFACTO);
-      if (vista === 'artefacto')    this.badgeArtefacto.set(false);
-      if (vista === 'comprension')  this.badgeComprension.set(false);
+    } else if (this.vistaPanel() === vista) {
+      // Expandido + misma vista → colapsar
+      this.panelDerAbierto.set(false);
+    } else {
+      // Expandido + vista distinta → solo cambiar vista
+      this.vistaPanel.set(vista);
+      this.panelWidth.set(this.PANEL_WIDTH_ARTEFACTO);
     }
+    if (vista === 'artefacto')    this.badgeArtefacto.set(false);
+    if (vista === 'comprension')  this.badgeComprension.set(false);
   }
 
   // ── Resize del panel ──────────────────────────────────────────────────────

@@ -45,14 +45,14 @@ import { StepperComponent } from '../stepper/stepper.component';
   template: `
     <!-- NAV -->
     <nav class="nav">
-      <span class="logo">botsquad<span class="logo-accent">·</span>studio</span>
+      <div class="logo">
+        <img class="logo-img" src="assets/bs-logo.png" alt="BotSquad logo" />
+        <span class="logo-text">botsquad<span class="logo-accent">·</span>studio</span>
+      </div>
 
-      <div class="nav-title">
-        @if (pageTitle()) {
-          {{ pageTitle() }}
-        } @else if (feature()?.titulo_idea) {
-          {{ feature()!.titulo_idea }}
-        }
+      <!-- Slot: título de la fase (proyectado por cada feature) -->
+      <div class="nav-title-slot">
+        <ng-content select="[slot=nav-title]" />
       </div>
 
       <div class="nav-right">
@@ -70,10 +70,7 @@ import { StepperComponent } from '../stepper/stepper.component';
       </div>
     </nav>
 
-    <!-- STEPPER -->
-    <app-stepper [featureId]="featureId()" [currentStateIndex]="currentStepIndex()" />
-
-    <!-- BANNER MODO HISTORIAL -->
+    <!-- BANNER MODO HISTORIAL (full-width, entre nav y body) -->
     @if (modoHistorial()) {
       <div class="historial-banner">
         <span class="historial-badge">MODO HISTORIAL</span>
@@ -87,8 +84,13 @@ import { StepperComponent } from '../stepper/stepper.component';
       </div>
     }
 
-    <!-- CONTENIDO DE LA FASE -->
-    <ng-content />
+    <!-- BODY: stepper lateral + contenido de la fase -->
+    <div class="shell-body">
+      <app-stepper [featureId]="featureId()" [currentStateIndex]="currentStepIndex()" />
+      <div class="shell-content">
+        <ng-content />
+      </div>
+    </div>
   `,
   styles: `
     :host {
@@ -121,10 +123,25 @@ import { StepperComponent } from '../stepper/stepper.component';
     }
 
     .logo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .logo-img {
+      height: 32px;
+      width: auto;
+      object-fit: contain;
+      display: block;
+      flex-shrink: 0;
+    }
+
+    .logo-text {
       font-size: 15px;
       font-weight: 700;
       color: var(--tx-hi);
-      white-space: nowrap;
       letter-spacing: -0.02em;
     }
 
@@ -133,13 +150,28 @@ import { StepperComponent } from '../stepper/stepper.component';
       margin: 0 1px;
     }
 
-    .nav-title {
+    .nav-title-slot {
       flex: 1;
-      text-align: center;
-      color: var(--tx-2nd);
-      font-size: 13px;
-      font-weight: 500;
-      letter-spacing: 0.01em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    /* Título proyectado en nav-title */
+    :host ::ng-deep [slot=nav-title] {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--tx-body);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .nav-right {
@@ -195,6 +227,24 @@ import { StepperComponent } from '../stepper/stepper.component';
       border-radius: 50%;
       background: var(--nav-badge-dot);
       flex-shrink: 0;
+    }
+
+    /* ── BODY: stepper lateral + contenido ───────────────────────────────── */
+
+    .shell-body {
+      display: flex;
+      flex-direction: row;
+      flex: 1;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .shell-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-width: 0;
     }
 
     /* ── HISTORIAL BANNER ─────────────────────────────────────────────────── */

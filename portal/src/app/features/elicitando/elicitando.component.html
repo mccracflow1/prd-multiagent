@@ -4,6 +4,16 @@
   #shell
 >
 
+  <!-- Título en el nav del shell -->
+  <span slot="nav-title">
+    Sesión de Elicitación
+    @if (sesionCerrada()) {
+      <span class="meta-fase meta-fase-green">✓ COMPLETADA · {{ totalRondas() }} rondas</span>
+    } @else {
+      <span class="meta-fase">live ●</span>
+    }
+  </span>
+
   <!-- ── BODY ──────────────────────────────────────────────────────────────── -->
   @if (cargando()) {
     <div class="loading-full">Cargando...</div>
@@ -14,57 +24,6 @@
            CHAT CENTER — columna principal
            ══════════════════════════════════════════════════════════════════ -->
       <div class="chat-center">
-
-        <!-- ── Barra superior del chat ──────────────────────────────────── -->
-        <div class="chat-topbar">
-          <div class="chat-topbar-center">
-            <span class="chat-topbar-title">Sesión de Elicitación</span>
-            @if (sesionCerrada()) {
-              <span class="meta-fase meta-fase-green">✓ COMPLETADA · {{ totalRondas() }} rondas</span>
-            } @else {
-              <span class="meta-fase">live ●</span>
-            }
-          </div>
-          <div class="chat-topbar-toggles">
-            <!-- Toggle GI Borrador (Cmd+1) -->
-            <button
-              class="panel-toggle"
-              [class.toggle-active]="panelAbierto() && vistaPanel() === 'gi'"
-              (click)="toggleVista('gi')"
-              title="GI Borrador (Cmd+1)"
-            >
-              <span class="toggle-label">GI Borrador</span>
-              @if (!sesionCerrada()) {
-                <span class="toggle-live-dot"></span>
-              }
-              @if (badgeGI() && (!panelAbierto() || vistaPanel() !== 'gi')) {
-                <span class="toggle-badge"></span>
-              }
-            </button>
-
-            <!-- Toggle Contexto (Cmd+2) -->
-            <button
-              class="panel-toggle"
-              [class.toggle-active]="panelAbierto() && vistaPanel() === 'contexto'"
-              (click)="toggleVista('contexto')"
-              title="Contexto (Cmd+2)"
-            >
-              <span class="toggle-label">Contexto</span>
-            </button>
-
-            <!-- Toggle Sesión — solo cuando cerrada (Cmd+3) -->
-            @if (sesionCerrada()) {
-              <button
-                class="panel-toggle"
-                [class.toggle-active]="panelAbierto() && vistaPanel() === 'sesion'"
-                (click)="toggleVista('sesion')"
-                title="Sesión de Elicitación (Cmd+3)"
-              >
-                <span class="toggle-label">Sesión</span>
-              </button>
-            }
-          </div>
-        </div>
 
         <!-- ── Chat ────────────────────────────────────────────────────── -->
         <div class="chat" #chatEl>
@@ -324,47 +283,78 @@
       <!-- ══════════════════════════════════════════════════════════════════
            PANEL LATERAL DERECHO — colapsable, drag-to-resize
            ══════════════════════════════════════════════════════════════════ -->
-      <aside
-        class="panel panel-der"
-        [class.panel-open]="panelAbierto()"
-        [style.width.px]="panelAbierto() ? panelWidth() : 0"
-      >
-        <!-- Handle de redimensionado -->
-        <div class="resize-handle" (mousedown)="onResizeStart($event)"></div>
+        <aside
+          class="panel panel-der"
+          [class.panel-collapsed]="!panelAbierto()"
+          [style.width.px]="panelAbierto() ? panelWidth() : null"
+        >
+          <!-- Handle de redimensionado — solo cuando expandido -->
+          @if (panelAbierto()) {
+            <div class="resize-handle" (mousedown)="onResizeStart($event)"></div>
+          }
 
-        <!-- Header del panel -->
-        <div class="panel-header">
-          <div class="panel-header-left">
-            <svg class="panel-header-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
-              @if (vistaPanel() === 'gi') {
-                <rect x="2" y="2" width="12" height="12" rx="2"/>
-                <path d="M5 8h6M5 5h6M5 11h4"/>
-              } @else if (vistaPanel() === 'contexto') {
-                <circle cx="8" cy="8" r="6"/>
-                <path d="M8 5v3l2 2"/>
-              } @else {
-                <path d="M3 4h10M3 8h10M3 12h6"/>
-              }
-            </svg>
-            <span class="panel-header-title">
-              @if (vistaPanel() === 'gi') { GI Borrador }
-              @else if (vistaPanel() === 'contexto') { Contexto }
-              @else { Sesión de Elicitación }
-            </span>
-            @if (vistaPanel() === 'gi') {
-              @if (!sesionCerrada()) {
-                <span class="panel-phase-badge">EN CONSTRUCCIÓN</span>
-              } @else {
-                <span class="panel-phase-badge badge-green">v1.0 · BORRADOR</span>
-              }
+          <!-- Franja de colapso con toggles de vistas -->
+          <div class="panel-collapse-header">
+            <!-- Botones toggle — izquierda, solo cuando expandido -->
+            @if (panelAbierto()) {
+              <div class="panel-toggles">
+                <button
+                  class="panel-toggle"
+                  [class.toggle-active]="vistaPanel() === 'gi'"
+                  (click)="toggleVista('gi')"
+                  title="GI Borrador (Cmd+1)"
+                >
+                  <span class="toggle-label">GI Borrador</span>
+                  @if (!sesionCerrada()) {
+                    <span class="toggle-live-dot"></span>
+                  }
+                  @if (badgeGI() && vistaPanel() !== 'gi') {
+                    <span class="toggle-badge"></span>
+                  }
+                </button>
+
+                <button
+                  class="panel-toggle"
+                  [class.toggle-active]="vistaPanel() === 'contexto'"
+                  (click)="toggleVista('contexto')"
+                  title="Contexto (Cmd+2)"
+                >
+                  <span class="toggle-label">Contexto</span>
+                </button>
+
+                @if (sesionCerrada()) {
+                  <button
+                    class="panel-toggle"
+                    [class.toggle-active]="vistaPanel() === 'sesion'"
+                    (click)="toggleVista('sesion')"
+                    title="Sesión de Elicitación (Cmd+3)"
+                  >
+                    <span class="toggle-label">Sesión</span>
+                  </button>
+                }
+              </div>
             }
+
+            <!-- Chevron colapso — derecha -->
+            <button
+              class="btn-panel-collapse"
+              (click)="panelAbierto.set(!panelAbierto())"
+              [title]="panelAbierto() ? 'Colapsar panel' : 'Expandir panel'"
+              aria-label="Alternar panel lateral"
+            >
+              @if (panelAbierto()) {
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                  <path d="M6 3l5 5-5 5" stroke="currentColor" stroke-width="1.7"
+                        stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              } @else {
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                  <path d="M10 3L5 8l5 5" stroke="currentColor" stroke-width="1.7"
+                        stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              }
+            </button>
           </div>
-          <button class="panel-close" (click)="panelAbierto.set(false)" title="Cerrar panel (Esc)">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M4 4l8 8M12 4l-8 8"/>
-            </svg>
-          </button>
-        </div>
 
         <!-- Body del panel -->
         <div class="panel-body">
