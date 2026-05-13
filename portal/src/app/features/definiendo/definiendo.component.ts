@@ -10,10 +10,9 @@ import { FeatureService, DSRChecklist } from '../../core/services/feature.servic
 import { HitlService } from '../../core/services/hitl.service';
 import { WebSocketService, WS_RECONECTADO } from '../../core/services/websocket.service';
 import { ToastService } from '../../core/services/toast.service';
-import { ThemeService } from '../../core/services/theme.service';
 import { environment } from '../../../environments/environment';
 import { Feature, InterruptHITL, STEPS } from '../../core/models/domain';
-import { StepperComponent } from '../../shared/stepper/stepper.component';
+import { FeatureShellComponent } from '../../shared/feature-shell/feature-shell.component';
 
 // ── Interfaces ────────────────────────────────────────────────────────────────
 
@@ -99,12 +98,11 @@ function chipClasePor(subagente: string): string {
 @Component({
   selector: 'app-definiendo',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, StepperComponent],
+  imports: [CommonModule, FormsModule, RouterModule, FeatureShellComponent],
   templateUrl: './definiendo.component.html',
   styleUrl: './definiendo.component.css',
 })
 export class DefiniendoComponent implements OnInit, OnDestroy {
-  readonly themeSvc = inject(ThemeService);
 
   @ViewChild('chatEl') chatEl!: ElementRef<HTMLDivElement>;
 
@@ -251,11 +249,6 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
     add(gi['criteriosAceptacion'],           'id', 'descripcion');
     add(gi['criteriosAceptacionPreliminares'],'id', 'descripcion');
     return map;
-  });
-
-  currentStepIndex = computed(() => {
-    const estado = this.feature()?.estado_flujo_feature;
-    return STEPS.find((s) => s.estado === estado)?.index ?? 5;
   });
 
   get tieneInterruptActivo(): boolean {

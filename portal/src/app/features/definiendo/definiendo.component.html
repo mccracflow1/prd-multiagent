@@ -1,41 +1,13 @@
-<div class="shell">
-
-  <!-- ── NAV ──────────────────────────────────────────────────────────────────── -->
-  <nav class="nav">
-    <span class="logo">botsquad·studio</span>
-    <div class="nav-sp">
-      @if (feature(); as f) {
-        <span class="nav-title">{{ f.titulo_idea }}</span>
-      }
-    </div>
-    <div class="nav-right">
-      <button class="btn-theme" (click)="themeSvc.toggle()"
-        [title]="themeSvc.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
-        {{ themeSvc.isDark() ? '&#9788;' : '&#9790;' }}
-      </button>
-      <span class="rol-pill rol-pill-lt">LT</span>
-      <span class="nav-user">Carlos Mendiola</span>
-    </div>
-  </nav>
-
-  <!-- ── STEPPER ───────────────────────────────────────────────────────────── -->
-  <app-stepper [featureId]="featureId" [currentStateIndex]="currentStepIndex()" />
+<app-feature-shell
+  [featureId]="featureId"
+  [feature]="feature()"
+  #shell
+>
 
   <!-- ── BODY ─────────────────────────────────────────────────────────────── -->
   @if (cargando()) {
     <div class="loading-full">Cargando...</div>
   } @else {
-
-    <!-- ── BANNER HISTORIAL ──────────────────────────────────────────────── -->
-    @if (modoHistorial()) {
-      <div class="historial-banner">
-        <span class="historial-badge">MODO HISTORIAL</span>
-        <span class="historial-label">Vista de lectura — estado actual:
-          <strong>{{ feature()?.estado_flujo_feature }}</strong>
-        </span>
-        <button class="historial-volver" (click)="volverAlEstadoActual()">Estado actual →</button>
-      </div>
-    }
 
     <div class="main">
 
@@ -925,4 +897,4 @@
     </div>
   }
 
-</div>
+</app-feature-shell>

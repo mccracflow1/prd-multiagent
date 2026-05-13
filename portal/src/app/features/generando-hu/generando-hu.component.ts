@@ -9,11 +9,10 @@ import { Subscription } from 'rxjs';
 import { HitlService } from '../../core/services/hitl.service';
 import { WebSocketService, WS_RECONECTADO } from '../../core/services/websocket.service';
 import { ToastService } from '../../core/services/toast.service';
-import { ThemeService } from '../../core/services/theme.service';
 import { FeatureService } from '../../core/services/feature.service';
 import { environment } from '../../../environments/environment';
-import { Feature, InterruptHITL, LanzarPRDResponse, STEPS } from '../../core/models/domain';
-import { StepperComponent } from '../../shared/stepper/stepper.component';
+import { Feature, InterruptHITL, LanzarPRDResponse } from '../../core/models/domain';
+import { FeatureShellComponent } from '../../shared/feature-shell/feature-shell.component';
 
 // ── Interfaces ────────────────────────────────────────────────────────────────
 
@@ -113,12 +112,11 @@ function chipClasePor(subagente: string): string {
 @Component({
   selector: 'app-generando-hu',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, StepperComponent],
+  imports: [CommonModule, FormsModule, RouterModule, FeatureShellComponent],
   templateUrl: './generando-hu.component.html',
   styleUrl: './generando-hu.component.css',
 })
 export class GenerandoHuComponent implements OnInit, OnDestroy {
-  readonly themeSvc = inject(ThemeService);
   private http = inject(HttpClient);
 
   @ViewChild('logEl') logEl!: ElementRef<HTMLDivElement>;
@@ -204,11 +202,6 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
     const map = new Map<string, number>();
     this.husOrdenadas().forEach((hu, i) => map.set(hu.id, i + 1));
     return map;
-  });
-
-  currentStepIndex = computed(() => {
-    const estado = this.feature()?.estado_flujo_feature;
-    return STEPS.find((s) => s.estado === estado)?.index ?? 7;
   });
 
   get tieneInterruptActivo(): boolean {

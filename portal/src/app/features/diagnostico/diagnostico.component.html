@@ -1,36 +1,9 @@
-<div class="shell">
-
-  <!-- ── NAV ────────────────────────────────────────────────────────────────── -->
-  <nav class="nav">
-    <span class="logo">botsquad<span class="logo-accent">·</span>studio</span>
-    <span class="nav-title">Diagnóstico del Agente</span>
-    <div class="nav-right">
-      <button
-        class="btn-theme"
-        (click)="themeSvc.toggle()"
-        [title]="themeSvc.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
-        aria-label="Cambiar tema"
-      >{{ themeSvc.isDark() ? '&#9788;' : '&#9790;' }}</button>
-      <span class="badge-user">
-        <span class="badge-dot"></span>
-        {{ activeRoleLabel() }} · {{ nombreUsuario()?.firstName ?? 'Usuario' }}
-      </span>
-    </div>
-  </nav>
-
-  <!-- ── STEPPER ────────────────────────────────────────────────────────── -->
-  <app-stepper [featureId]="featureId" [currentStateIndex]="currentStepIndex()" />
-
-  <!-- ── BANNER MODO HISTORIAL ────────────────────────────────────────────── -->
-  @if (modoHistorial()) {
-    <div class="historial-banner">
-      <span class="historial-badge">MODO HISTORIAL</span>
-      <span class="historial-label">Vista de lectura — estado actual:
-        <strong>{{ feature()?.estado_flujo_feature }}</strong>
-      </span>
-      <button class="historial-volver" (click)="volverAlEstadoActual()">Estado actual →</button>
-    </div>
-  }
+<app-feature-shell
+  [featureId]="featureId"
+  [feature]="feature()"
+  pageTitle="Diagnóstico del Agente"
+  #shell
+>
 
   <!-- ── BODY ─────────────────────────────────────────────────────────────── -->
   @if (cargando()) {
@@ -793,4 +766,5 @@
 
     </div>
   }
-</div>
+
+</app-feature-shell>

@@ -13,7 +13,7 @@ import { ProyectoService } from '../../core/services/proyecto.service';
 import { UsuarioService } from '../../core/services/usuario.service';
 import { AuthService } from '../../core/services/auth.service';
 import { environment } from '../../../environments/environment';
-import { StepperComponent } from '../../shared/stepper/stepper.component';
+import { FeatureShellComponent } from '../../shared/feature-shell/feature-shell.component';
 import {
   Feature,
   InterruptHITL,
@@ -107,14 +107,13 @@ function parseComprension(payload: Record<string, unknown>): Fase1Card {
 @Component({
   selector: 'app-diagnostico',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, JsonPipe, StepperComponent],
+  imports: [CommonModule, FormsModule, RouterModule, JsonPipe, FeatureShellComponent],
   templateUrl: './diagnostico.component.html',
   styleUrl: './diagnostico.component.css',
 })
 export class DiagnosticoComponent implements OnInit, OnDestroy {
   readonly themeSvc = inject(ThemeService);
   private readonly authSvc = inject(AuthService);
-  steps = STEPS;
 
   readonly nombreUsuario   = this.authSvc.session;
   readonly activeRoleLabel = computed(() => {
@@ -923,11 +922,6 @@ if (!this.panelDerAbierto() || this.vistaPanel() !== 'comprension') { this.badge
     if (this.diagnostico() || this.comprension()) return false;
     return true;
   }
-
-  currentStepIndex = computed(() => {
-    const estado = this.feature()?.estado_flujo_feature;
-    return STEPS.find((s) => s.estado === estado)?.index ?? 0;
-  });
 
   diagnosticoParsed(): {
     version: number;

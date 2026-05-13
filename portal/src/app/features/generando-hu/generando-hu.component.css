@@ -1,33 +1,4 @@
-﻿/* ── Shell ─────────────────────────────────────────────────────────────────── */
-.shell { display: flex; flex-direction: column; height: 100vh; overflow: hidden; background: var(--bg-app); color: var(--tx-body); font-family: "Inter", sans-serif; transition: background 0.25s ease, color 0.25s ease; }
-
-/* ── Nav ───────────────────────────────────────────────────────────────────── */
-.nav { display: flex; align-items: center; height: 56px; padding: 0 24px; background: var(--nav-bg); border-bottom: 1px solid var(--nav-bdr-b); flex-shrink: 0; }
-.logo { color: #a78bfa; font-size: 15px; font-weight: 700; white-space: nowrap; }
-.nav-sp { flex: 1; display: flex; justify-content: center; }
-.nav-title { color: var(--nav-user-clr); font-size: 14px; }
-.nav-right { width: 220px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
-.rol-pill { border-radius: 4px; padding: 3px 10px; font-size: 12px; font-weight: 700; }
-.rol-pill-po { background: rgba(30,58,138,0.5); border: 1px solid #2563eb; box-shadow: 0 0 4px 2px rgba(59,130,246,.25); color: #93c5fd; }
-.btn-theme { background: transparent; border: 1px solid var(--bdr); border-radius: 6px; color: var(--tx-2nd); padding: 4px 8px; font-size: 14px; cursor: pointer; }
-.btn-theme:hover { background: var(--bg-card); }
-.nav-user { font-size: 13px; color: var(--nav-user-clr); }
-
-/* ── Historial banner ──────────────────────────────────────────────────────── */
-.historial-banner {
-  display: flex; align-items: center; gap: 12px;
-  padding: 8px 20px; flex-shrink: 0;
-  background: var(--hist-bg); border-bottom: 1px solid var(--hist-bdr);
-  font-size: 12px;
-}
-.historial-badge { background: var(--hist-badge-bg); color: var(--hist-badge-txt); padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 700; letter-spacing: 0.05em; white-space: nowrap; }
-.historial-label { color: var(--hist-label); }
-.historial-label strong { color: var(--hist-label-strong); }
-.historial-volver { margin-left: auto; background: transparent; border: 1px solid var(--hist-btn-bdr); color: var(--hist-btn-txt); padding: 4px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; }
-.historial-volver:hover { background: var(--hist-btn-hvr-bg); color: var(--hist-btn-hvr-txt); }
-.historial-info-inline { color: var(--tx-muted); font-size: 12px; flex: 1; }
-
-/* ── Loading ───────────────────────────────────────────────────────────────── */
+﻿/* ── Loading ───────────────────────────────────────────────────────────────── */
 .loading-full { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--tx-faint); font-size: 14px; }
 .loading-inline { font-size: 11px; color: var(--tx-faint); font-weight: 400; text-transform: none; letter-spacing: 0; margin-left: 6px; }
 

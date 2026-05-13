@@ -7,10 +7,9 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { HitlService } from '../../core/services/hitl.service';
 import { FeatureService } from '../../core/services/feature.service';
 import { ToastService } from '../../core/services/toast.service';
-import { ThemeService } from '../../core/services/theme.service';
 import { environment } from '../../../environments/environment';
-import { Feature, PRD, LanzarPRDResponse, STEPS } from '../../core/models/domain';
-import { StepperComponent } from '../../shared/stepper/stepper.component';
+import { Feature, PRD, LanzarPRDResponse } from '../../core/models/domain';
+import { FeatureShellComponent } from '../../shared/feature-shell/feature-shell.component';
 
 // ── Interfaces ────────────────────────────────────────────────────────────────
 
@@ -72,12 +71,11 @@ function chipClase(subagente: string): string {
 @Component({
   selector: 'app-hu-aprobadas',
   standalone: true,
-  imports: [CommonModule, RouterModule, StepperComponent],
+  imports: [CommonModule, RouterModule, FeatureShellComponent],
   templateUrl: './hu-aprobadas.component.html',
   styleUrl: './hu-aprobadas.component.css',
 })
 export class HuAprobadasComponent implements OnInit {
-  readonly themeSvc = inject(ThemeService);
   private http = inject(HttpClient);
 
   featureId = '';
@@ -105,11 +103,6 @@ export class HuAprobadasComponent implements OnInit {
   filtroHU = signal<FiltroHU>('todas');
 
   // ── Computed ──────────────────────────────────────────────────────────────
-
-  currentStepIndex = computed(() => {
-    const estado = this.feature()?.estado_flujo_feature;
-    return STEPS.find((s) => s.estado === estado)?.index ?? 8;
-  });
 
   /** Set of HU IDs already covered by at least one PRD (derived from HU estado field) */
   huIdsCubiertos = computed<Set<string>>(() => {

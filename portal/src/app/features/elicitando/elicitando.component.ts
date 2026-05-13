@@ -5,15 +5,14 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { Subscription } from 'rxjs';
-import { AuthService } from '../../core/services/auth.service';
 import { FeatureService } from '../../core/services/feature.service';
 import { HitlService } from '../../core/services/hitl.service';
 import { WebSocketService } from '../../core/services/websocket.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { environment } from '../../../environments/environment';
-import { Feature, InterruptHITL, GiBorrador, STEPS, StepInfo, BssRole, BSS_ROLE_LABELS } from '../../core/models/domain';
-import { StepperComponent } from '../../shared/stepper/stepper.component';
+import { Feature, InterruptHITL, GiBorrador, STEPS, StepInfo } from '../../core/models/domain';
+import { FeatureShellComponent } from '../../shared/feature-shell/feature-shell.component';
 
 // ── Interfaces de chat ────────────────────────────────────────────────────────
 
@@ -85,19 +84,12 @@ function chipClasePor(subagente: string): string {
 @Component({
   selector: 'app-elicitando',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, StepperComponent],
+  imports: [CommonModule, FormsModule, RouterModule, FeatureShellComponent],
   templateUrl: './elicitando.component.html',
   styleUrl: './elicitando.component.css',
 })
 export class ElicitandoComponent implements OnInit, OnDestroy {
   readonly themeSvc = inject(ThemeService);
-  private readonly authSvc = inject(AuthService);
-  readonly nombreUsuario = this.authSvc.session;
-  readonly activeRoleLabel = computed(() => {
-    const role = this.authSvc.activeRole();
-    return BSS_ROLE_LABELS[role as BssRole] ?? role ?? 'Usuario';
-  });
-  steps = STEPS;
 
   @ViewChild('chatEl') chatEl!: ElementRef<HTMLDivElement>;
   @ViewChild('chatInputEl') chatInputEl?: ElementRef<HTMLTextAreaElement | HTMLInputElement>;
@@ -992,11 +984,6 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
   get esInterruptCierre(): boolean {
     return this.interrupt()?.tipo === 'GI_BORRADOR_REVISION';
   }
-
-  currentStepIndex = computed(() => {
-    const estado = this.feature()?.estado_flujo_feature;
-    return STEPS.find((s) => s.estado === estado)?.index ?? 2;
-  });
 
   chipClase(subagente: string): string {
     return chipClasePor(subagente);

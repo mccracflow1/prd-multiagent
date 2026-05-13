@@ -2,55 +2,6 @@
    ELICITANDO — Chat-centered layout · macOS aesthetic · consistente con Diagnóstico
    ══════════════════════════════════════════════════════════════════════════════ */
 
-/* ── Shell ──────────────────────────────────────────────────────────────────── */
-.shell {
-  display: flex; flex-direction: column; height: 100vh; overflow: hidden;
-  background: var(--bg-app); color: var(--tx-body);
-  font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
-  transition: background 0.25s ease, color 0.25s ease;
-}
-
-/* ── Nav ────────────────────────────────────────────────────────────────────── */
-.nav {
-  display: flex; align-items: center; height: 64px; padding: 0 28px;
-  background: var(--nav-blur-bg);
-  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
-  border-bottom: 1px solid var(--glass-border);
-  flex-shrink: 0; position: sticky; top: 0; z-index: 50;
-  transition: background 0.25s ease;
-}
-.logo {
-  font-size: 15px; font-weight: 700; color: var(--tx-hi);
-  white-space: nowrap; letter-spacing: -0.02em;
-}
-.logo-accent { color: #a78bfa; margin: 0 1px; }
-.nav-title {
-  flex: 1; text-align: center;
-  color: var(--tx-2nd); font-size: 13px; font-weight: 500; letter-spacing: 0.01em;
-}
-.nav-right {
-  display: flex; align-items: center; justify-content: flex-end; gap: 10px;
-}
-.badge-user {
-  display: flex; align-items: center; gap: 7px;
-  background: var(--nav-badge-bg); border-radius: 100px;
-  padding: 5px 14px; font-size: 12px; font-weight: 600;
-  color: var(--nav-badge-txt); white-space: nowrap;
-  overflow: hidden; text-overflow: ellipsis; max-width: 220px;
-}
-.badge-dot {
-  width: 7px; height: 7px; border-radius: 50%;
-  background: var(--nav-badge-dot); flex-shrink: 0;
-}
-.btn-theme {
-  background: transparent; border: 1px solid var(--bdr-sub); border-radius: 8px;
-  color: var(--tx-2nd); width: 34px; height: 34px;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 16px; cursor: pointer; flex-shrink: 0; padding: 0; font-family: inherit;
-  transition: background 0.15s, color 0.15s, border-color 0.15s;
-}
-.btn-theme:hover { background: var(--btn-sec-bg); color: var(--tx-hi); border-color: var(--bdr); }
-
 /* ── Breadcrumb / Stepper ───────────────────────────────────────────────────── */
 .bc {
   display: flex; align-items: center; flex-wrap: nowrap;
@@ -69,27 +20,6 @@
   padding: 5px 14px; color: var(--tag-blue-txt); font-weight: 600; white-space: nowrap;
 }
 .bc-dot { width: 6px; height: 6px; border-radius: 3px; background: var(--tag-blue-txt); flex-shrink: 0; }
-
-/* ── Banner modo historial ──────────────────────────────────────────────────── */
-.historial-banner {
-  display: flex; align-items: center; gap: 12px;
-  padding: 8px 20px; flex-shrink: 0;
-  background: var(--hist-bg); border-bottom: 1px solid var(--hist-bdr); font-size: 12px;
-}
-.historial-badge {
-  background: var(--hist-badge-bg); color: var(--hist-badge-txt);
-  padding: 2px 8px; border-radius: 4px;
-  font-size: 10px; font-weight: 700; letter-spacing: 0.05em; white-space: nowrap;
-}
-.historial-label { color: var(--hist-label); }
-.historial-label strong { color: var(--hist-label-strong); }
-.historial-volver {
-  margin-left: auto; background: transparent;
-  border: 1px solid var(--hist-btn-bdr); color: var(--hist-btn-txt);
-  padding: 4px 12px; border-radius: 6px; cursor: pointer; font-size: 12px;
-}
-.historial-volver:hover { background: var(--hist-btn-hvr-bg); color: var(--hist-btn-hvr-txt); }
-.historial-info-inline { color: var(--tx-muted); font-size: 12px; flex: 1; }
 
 /* ══════════════════════════════════════════════════════════════════════════════
    MAIN — chat-center | panel-der

@@ -1,0 +1,343 @@
+import {
+  Component,
+  ChangeDetectionStrategy,
+  computed,
+  inject,
+  input,
+  signal,
+  OnInit,
+  OnDestroy,
+} from '@angular/core';
+import { Router, ActivatedRoute } from '@angular/router';
+import { Subscription } from 'rxjs';
+import { map } from 'rxjs/operators';
+
+import { AuthService } from '../../core/services/auth.service';
+import { ThemeService } from '../../core/services/theme.service';
+import { NavigationStateService } from '../../core/services/navigation-state.service';
+import { Feature, BSS_ROLE_LABELS, BssRole, STEPS } from '../../core/models/domain';
+import { StepperComponent } from '../stepper/stepper.component';
+
+/**
+ * Shell unificado para todas las vistas de fase de un feature.
+ *
+ * Encapsula:
+ * - Barra de navegación superior (logo, título, theme toggle, badge de usuario)
+ * - Stepper de progreso (`<app-stepper>`)
+ * - Banner de modo historial
+ * - Slot de contenido (`<ng-content>`) para el cuerpo específico de cada fase
+ *
+ * Expone `modoHistorial` como signal pública de solo lectura para que los
+ * componentes hijos puedan deshabilitar sus acciones HITL en modo lectura.
+ *
+ * Uso:
+ * ```html
+ * <app-feature-shell [featureId]="featureId" [feature]="feature()" pageTitle="Diagnóstico">
+ *   <!-- contenido de la fase -->
+ * </app-feature-shell>
+ * ```
+ */
+@Component({
+  selector: 'app-feature-shell',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: true,
+  imports: [StepperComponent],
+  template: `
+    <!-- NAV -->
+    <nav class="nav">
+      <span class="logo">botsquad<span class="logo-accent">·</span>studio</span>
+
+      <div class="nav-title">
+        @if (pageTitle()) {
+          {{ pageTitle() }}
+        } @else if (feature()?.titulo_idea) {
+          {{ feature()!.titulo_idea }}
+        }
+      </div>
+
+      <div class="nav-right">
+        <button
+          class="btn-theme"
+          (click)="themeSvc.toggle()"
+          [title]="themeSvc.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+          aria-label="Cambiar tema"
+        >{{ themeSvc.isDark() ? '&#9788;' : '&#9790;' }}</button>
+
+        <span class="badge-user">
+          <span class="badge-dot"></span>
+          {{ activeRoleLabel() }} · {{ firstName() }}
+        </span>
+      </div>
+    </nav>
+
+    <!-- STEPPER -->
+    <app-stepper [featureId]="featureId()" [currentStateIndex]="currentStepIndex()" />
+
+    <!-- BANNER MODO HISTORIAL -->
+    @if (modoHistorial()) {
+      <div class="historial-banner">
+        <span class="historial-badge">MODO HISTORIAL</span>
+        <span class="historial-label">
+          Vista de lectura — estado actual:
+          <strong>{{ feature()?.estado_flujo_feature }}</strong>
+        </span>
+        <button class="historial-volver" (click)="volverAlEstadoActual()">
+          Estado actual →
+        </button>
+      </div>
+    }
+
+    <!-- CONTENIDO DE LA FASE -->
+    <ng-content />
+  `,
+  styles: `
+    :host {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--bg-app);
+      color: var(--tx-body);
+      font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    /* ── NAV ──────────────────────────────────────────────────────────────── */
+
+    .nav {
+      display: flex;
+      align-items: center;
+      height: 64px;
+      padding: 0 28px;
+      background: var(--nav-blur-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--glass-border);
+      flex-shrink: 0;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      transition: background 0.25s ease;
+    }
+
+    .logo {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--tx-hi);
+      white-space: nowrap;
+      letter-spacing: -0.02em;
+    }
+
+    .logo-accent {
+      color: #a78bfa;
+      margin: 0 1px;
+    }
+
+    .nav-title {
+      flex: 1;
+      text-align: center;
+      color: var(--tx-2nd);
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .btn-theme {
+      background: transparent;
+      border: 1px solid var(--bdr-sub);
+      border-radius: 8px;
+      color: var(--tx-2nd);
+      width: 34px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      cursor: pointer;
+      flex-shrink: 0;
+      padding: 0;
+      font-family: inherit;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .btn-theme:hover {
+      background: var(--btn-sec-bg);
+      color: var(--tx-hi);
+      border-color: var(--bdr);
+    }
+
+    .badge-user {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--nav-badge-bg);
+      border-radius: 100px;
+      padding: 5px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--nav-badge-txt);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 220px;
+    }
+
+    .badge-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--nav-badge-dot);
+      flex-shrink: 0;
+    }
+
+    /* ── HISTORIAL BANNER ─────────────────────────────────────────────────── */
+
+    .historial-banner {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 20px;
+      flex-shrink: 0;
+      background: var(--hist-bg);
+      border-bottom: 1px solid var(--hist-bdr);
+      font-size: 12px;
+    }
+
+    .historial-badge {
+      background: var(--hist-badge-bg);
+      color: var(--hist-badge-txt);
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+    }
+
+    .historial-label {
+      color: var(--hist-label);
+    }
+
+    .historial-label strong {
+      color: var(--hist-label-strong);
+    }
+
+    .historial-volver {
+      margin-left: auto;
+      background: transparent;
+      border: 1px solid var(--hist-btn-bdr);
+      color: var(--hist-btn-txt);
+      padding: 4px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    .historial-volver:hover {
+      background: var(--hist-btn-hvr-bg);
+      color: var(--hist-btn-hvr-txt);
+    }
+  `,
+})
+export class FeatureShellComponent implements OnInit, OnDestroy {
+  // ── Inputs ──────────────────────────────────────────────────────────────────
+
+  /** ID del feature — requerido para el stepper y la navegación de retorno. */
+  featureId = input.required<string>();
+
+  /** Feature actual — requerido para mostrar el título y calcular el paso activo. */
+  feature = input.required<Feature | null>();
+
+  /**
+   * Título opcional de la sección (ej. "Diagnóstico del Agente").
+   * Si no se proporciona, se usa `feature.titulo_idea`.
+   */
+  pageTitle = input<string>();
+
+  // ── Servicios ───────────────────────────────────────────────────────────────
+
+  readonly themeSvc = inject(ThemeService);
+  private readonly authSvc = inject(AuthService);
+  private readonly navSvc = inject(NavigationStateService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
+  // ── Estado de sesión ────────────────────────────────────────────────────────
+
+  readonly activeRoleLabel = computed(() => {
+    const role = this.authSvc.activeRole() as BssRole | null;
+    return (role ? BSS_ROLE_LABELS[role] : null) ?? 'Usuario';
+  });
+
+  readonly firstName = computed(
+    () => this.authSvc.session()?.firstName ?? 'Usuario'
+  );
+
+  // ── Estado de navegación ────────────────────────────────────────────────────
+
+  /** Índice del paso activo en el stepper, derivado del estado del feature. */
+  readonly currentStepIndex = computed(() =>
+    this.navSvc.stepIndexFor(this.feature())
+  );
+
+  /**
+   * True cuando la vista está en modo lectura (`?historial=true`).
+   * Signal pública para que los componentes hijos puedan deshabilitar acciones HITL.
+   */
+  readonly modoHistorial = signal(false);
+
+  private _sub?: Subscription;
+
+  // ── Lifecycle ───────────────────────────────────────────────────────────────
+
+  ngOnInit(): void {
+    this._sub = this.route.queryParamMap.subscribe(params => {
+      this.modoHistorial.set(params.get('historial') === 'true');
+    });
+  }
+
+  ngOnDestroy(): void {
+    this._sub?.unsubscribe();
+  }
+
+  // ── Navegación ──────────────────────────────────────────────────────────────
+
+  /**
+   * Navega hacia la ruta activa del feature actual, eliminando el query param
+   * `historial`. La ruta se determina desde `STEPS` y `feature.estado_flujo_feature`.
+   */
+  volverAlEstadoActual(): void {
+    const feature = this.feature();
+    if (!feature) return;
+
+    const estado = feature.estado_flujo_feature;
+    const id = this.featureId();
+
+    const ROUTE_MAP: Record<string, string> = {
+      DIAGNOSTICANDO:           '/diagnostico',
+      ELICITANDO:               '/elicitando',
+      ELICITACION_COMPLETADA:   '/elicitando',
+      GI_BORRADOR:              '/elicitando',
+      DEFINIENDO_REQ_TECNICOS:  '/definiendo',
+      GI_FINAL_PENDIENTE:       '/definiendo',
+      REQ_TECNICOS_APROBADOS:   '/definiendo',
+      GENERANDO_HU:             '/generando-hu',
+      HU_APROBADAS:             '/hu-aprobadas',
+      LISTA_PARA_DESARROLLO:    '/hu-aprobadas',
+    };
+
+    const route = ROUTE_MAP[estado];
+    if (route) {
+      this.router.navigate([route, id]);
+    } else {
+      this.router.navigate(['/dashboard']);
+    }
+  }
+}
