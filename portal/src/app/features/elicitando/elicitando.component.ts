@@ -64,20 +64,66 @@ function toPreguntasObj(val: unknown): Array<{texto: string; worker: string; id:
   });
 }
 
-/** Color chip por nombre de sub-agente */
+/** Nombre visible por clave de subagente (substring matching) */
+function nombreSubagentePor(raw: string): string {
+  const n = raw.toLowerCase();
+  if (n.includes('funcional'))                       return 'Analista Funcional';
+  if (n.includes('ux'))                              return 'Diseñador UX';
+  if (n.includes('datos') || n.includes('data'))     return 'Analista de Datos';
+  if (n.includes('tecnico') || n.includes('técnico')) return 'Asesor Técnico';
+  if (n.includes('critico') || n.includes('crítico')) return 'Revisor Crítico';
+  if (n.includes('po'))                              return 'Product Owner';
+  if (n.includes('lt'))                              return 'Lead Técnico';
+  return raw; // fallback: mostrar tal como llega si no hay mapeo
+}
+
+/** Clase CSS del chip por nombre de sub-agente */
 function chipClasePor(subagente: string): string {
   const n = subagente.toLowerCase();
-  if (n.includes('funcional')) return 'chip-funcional';
-  if (n.includes('ux'))        return 'chip-ux';
-  if (n.includes('datos'))     return 'chip-datos';
-  if (n.includes('impacto'))   return 'chip-impacto';
-  if (n.includes('legal'))     return 'chip-legal';
-  if (n.includes('po'))        return 'chip-po-sub';
-  if (n.includes('lt'))        return 'chip-lt';
-  if (n.includes('contexto'))  return 'chip-contexto';
+  if (n.includes('funcional'))                       return 'chip-funcional';
+  if (n.includes('ux'))                              return 'chip-ux';
+  if (n.includes('datos') || n.includes('data'))     return 'chip-data';
+  if (n.includes('tecnico') || n.includes('técnico')) return 'chip-tecnico';
   if (n.includes('critico') || n.includes('crítico')) return 'chip-critico';
+  if (n.includes('po'))                              return 'chip-po';
+  if (n.includes('lt'))                              return 'chip-orch';
+  if (n.includes('impacto') || n.includes('legal') || n.includes('contexto')) return 'chip-orch';
   return 'chip-orch';
 }
+
+/** Clase CSS del bubble-worker por nombre de sub-agente */
+function bubbleAgentClasePor(subagente: string): string {
+  const n = subagente.toLowerCase();
+  if (n.includes('funcional'))                       return 'bubble-agent-funcional';
+  if (n.includes('ux'))                              return 'bubble-agent-ux';
+  if (n.includes('datos') || n.includes('data'))     return 'bubble-agent-data';
+  if (n.includes('tecnico') || n.includes('técnico')) return 'bubble-agent-tecnico';
+  if (n.includes('critico') || n.includes('crítico')) return 'bubble-agent-critico';
+  if (n.includes('po'))                              return 'bubble-agent-po';
+  return 'bubble-agent-orch';
+}
+
+/** Clave normalizada de subagente para el set de activos */
+function agentKeyPor(raw: string): string {
+  const n = raw.toLowerCase();
+  if (n.includes('funcional'))                       return 'funcional';
+  if (n.includes('ux'))                              return 'ux';
+  if (n.includes('datos') || n.includes('data'))     return 'data';
+  if (n.includes('tecnico') || n.includes('técnico')) return 'tecnico';
+  if (n.includes('critico') || n.includes('crítico')) return 'critico';
+  if (n.includes('po'))                              return 'po';
+  return 'orch';
+}
+
+/** Lista estática de los 6 subagentes para el grid de chips */
+const SUBAGENTES_LISTA = [
+  { key: 'po',       nombre: 'Product Owner',      clase: 'chip-po' },
+  { key: 'funcional',nombre: 'Analista Funcional',  clase: 'chip-funcional' },
+  { key: 'critico',  nombre: 'Revisor Crítico',     clase: 'chip-critico' },
+  { key: 'tecnico',  nombre: 'Asesor Técnico',      clase: 'chip-tecnico' },
+  { key: 'ux',       nombre: 'Diseñador UX',        clase: 'chip-ux' },
+  { key: 'data',     nombre: 'Analista de Datos',   clase: 'chip-data' },
+] as const;
 
 // ── Componente ────────────────────────────────────────────────────────────────
 
@@ -128,6 +174,12 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
 
   // Filtro de workers activos en el chat
   filtroWorker = signal<string>('todos');
+
+  // Subagentes activos durante la sesión (para el grid de chips)
+  subagentesActivos = signal<Set<string>>(new Set());
+
+  // Lista estática de subagentes para el grid
+  readonly subagentesLista = SUBAGENTES_LISTA;
 
   // Estado de la sesión
   sesionCerrada = signal(false);
@@ -605,6 +657,12 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
           workerCard: card,
           timestamp: new Date(),
         }]);
+        // Marcar el subagente como activo en el grid de chips
+        this.subagentesActivos.update((s) => {
+          const next = new Set(s);
+          next.add(agentKeyPor(sub));
+          return next;
+        });
         break;
       }
 
@@ -698,6 +756,8 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
       case 'RONDA_COMPLETADA': {
         const ronda = Number(payload['ronda'] ?? 0);
         this.totalRondas.set(ronda);
+        // Resetear chips activos al completar la ronda
+        this.subagentesActivos.set(new Set());
         this.mensajes.update((l) => [...l, {
           tipo: 'sistema',
           texto: `Ronda ${ronda} completada.`,
@@ -997,6 +1057,16 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
 
   chipClase(subagente: string): string {
     return chipClasePor(subagente);
+  }
+
+  /** Nombre visible del subagente (sin jerga técnica) */
+  nombreSubagente(raw: string): string {
+    return nombreSubagentePor(raw);
+  }
+
+  /** Clase CSS de bubble según el subagente */
+  bubbleAgentClase(subagente: string): string {
+    return bubbleAgentClasePor(subagente);
   }
 
   /** Retorna los worker entries de preguntas_por_worker para iterar en el template */

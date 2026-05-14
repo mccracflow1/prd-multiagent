@@ -100,6 +100,19 @@
   --sidebar-item-active-bg:  rgba(139, 92, 246, 0.15);
   --sidebar-item-active-bdr: rgba(139, 92, 246, 0.4);
 
+  /* ── Agent color tokens (Elicitando) ────────────────────────────────────── */
+  --agent-po:        #60A5FA;   /* Product Owner — azul */
+  --agent-funcional: #A78BFA;   /* Analista Funcional — violeta */
+  --agent-critico:   #F87171;   /* Revisor Crítico — rojo */
+  --agent-tecnico:   #34D399;   /* Asesor Técnico — verde */
+  --agent-ux:        #FBBF24;   /* Diseñador UX — ámbar */
+  --agent-data:      #22D3EE;   /* Analista de Datos — cyan */
+
+  /* Global design tokens */
+  --radius-tag:      6px;
+  --font-ui:         "Inter", "SF Pro Text", system-ui, sans-serif;
+  --text-tertiary:   rgba(255, 255, 255, 0.35);
+
   /* Historial banner */
   --hist-bg:           #1e1b4b;
   --hist-bdr:          #3730a3;
@@ -189,6 +202,19 @@ body.light {
   --tag-purple-txt: #7c3aed;
   --tag-orange-bg:  #fff7ed;
   --tag-orange-txt: #c2410c;
+
+  /* ── Agent color tokens (Elicitando) ────────────────────────────────────── */
+  --agent-po:        #3B82F6;   /* Product Owner — azul */
+  --agent-funcional: #8B5CF6;   /* Analista Funcional — violeta */
+  --agent-critico:   #EF4444;   /* Revisor Crítico — rojo */
+  --agent-tecnico:   #10B981;   /* Asesor Técnico — verde */
+  --agent-ux:        #F59E0B;   /* Diseñador UX — ámbar */
+  --agent-data:      #06B6D4;   /* Analista de Datos — cyan */
+
+  /* Global design tokens */
+  --radius-tag:      6px;
+  --font-ui:         "Inter", "SF Pro Text", system-ui, sans-serif;
+  --text-tertiary:   rgba(0, 0, 0, 0.4);
 
   /* Chat bubble — PO: azul cohesivo */
   --bubble-po-bg: #dbeafe;

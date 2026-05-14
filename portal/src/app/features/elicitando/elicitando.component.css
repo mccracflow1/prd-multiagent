@@ -35,6 +35,16 @@
 .resize-handle:hover,
 .resize-handle:active { background: var(--tag-purple-bg); }
 
+/* ── Título del panel derecho ────────────────────────────────────────────────── */
+.panel-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--tx-muted);
+  flex: 1;
+}
+
 /* ── Franja de colapso — espejo del stepper-header ──────────────────────────── */
 .panel-collapse-header {
   display: flex;
@@ -90,7 +100,7 @@
 
 /* Panel body */
 .panel-body {
-  flex: 1; overflow-y: auto; padding: 16px;
+  flex: 1; overflow-y: auto; padding: 5px 16px 16px;
   display: flex; flex-direction: column; gap: 16px;
   min-width: 200px;
 }
@@ -176,24 +186,83 @@
 .msg-worker, .msg-po { display: flex; flex-direction: column; gap: 10px; }
 .msg-po { align-items: flex-end; align-self: flex-end; }
 
-/* Chips por sub-agente */
-.chip { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 5px; align-self: flex-start; }
-.chip-orch       { background: #1e1b4b; color: #a5b4fc; }
-.chip-funcional  { background: #3b0764; color: #d8b4fe; }
-.chip-ux         { background: #052e16; color: #86efac; }
-.chip-datos      { background: var(--bg-card); color: var(--tx-muted); border: 1px solid var(--bdr); }
-.chip-impacto    { background: #1c0505; color: #fca5a5; }
-.chip-legal      { background: #1c1004; color: #fbbf24; }
-.chip-po-sub     { background: #1e3a5f; color: #93c5fd; }
-.chip-lt         { background: #14532d; color: #86efac; }
-.chip-contexto   { background: var(--bg-card); color: var(--tx-2nd); border: 1px solid var(--bdr); }
-.chip-critico    { background: #3b0764; color: #d8b4fe; }
-.chip-po-actor   { background: #1e40af; color: #bfdbfe; align-self: flex-end; }
+/* ── Chips de sub-agente — sistema basado en tokens --agent-* ──────────────
+   Cada clase de agente declara la variable local --agent apuntando al token
+   global. El estilo base (.chip) aplica background, border y color mediante
+   color-mix() desde esa variable. Un único token por agente, compartido entre
+   el chip y el borde del bubble.
+   ─────────────────────────────────────────────────────────────────────────── */
 
-.bubble { border-radius: 8px; padding: 14px 16px; }
-.bubble-worker  { background: var(--bg-card); border: 1px solid var(--bdr-sub); border-left: 3px solid #3b82f6; transition: background 0.25s; }
-.bubble-critico { background: var(--bg-card); border: 1px solid var(--bdr-sub); border-left: 3px solid #a855f7; transition: background 0.25s; }
-.bubble-po      { background: var(--bubble-po-bg); align-self: flex-end; max-width: 85%; }
+/* Base */
+.chip {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--radius-tag, 6px);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 450;
+  letter-spacing: 0.01em;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  white-space: nowrap;
+  /* Colores aplicados vía cascada desde --agent */
+  background: color-mix(in srgb, var(--agent, var(--tx-muted)) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--agent, var(--tx-muted)) 35%, transparent);
+  color: color-mix(in srgb, var(--agent, var(--tx-muted)) 80%, #1a1a1a);
+}
+:host-context(body.light) .chip {
+  color: color-mix(in srgb, var(--agent, var(--tx-muted)) 80%, #1a1a1a);
+}
+:host-context(body:not(.light)) .chip {
+  color: color-mix(in srgb, var(--agent, var(--tx-muted)) 90%, #ffffff);
+}
+
+/* Token por agente */
+.chip-po        { --agent: var(--agent-po); }
+.chip-funcional { --agent: var(--agent-funcional); }
+.chip-critico   { --agent: var(--agent-critico); }
+.chip-tecnico   { --agent: var(--agent-tecnico); }
+.chip-ux        { --agent: var(--agent-ux); }
+.chip-data      { --agent: var(--agent-data); }
+.chip-orch      { --agent: var(--tx-muted); }
+
+/* Chip del PO como actor (alineado a la derecha en el chat) */
+.chip-po-actor  { --agent: var(--agent-po); align-self: flex-end; }
+
+.bubble { border-radius: 0 8px 8px 0; padding: 14px 16px; }
+
+/* Bubble base para workers — el color viene de la clase específica del agente */
+.bubble-worker  {
+  background: var(--bg-card);
+  border: 1px solid var(--bdr-sub);
+  border-left: 2px solid var(--agent-bubble, #3b82f6);
+  padding-left: 12px;
+  background: color-mix(in srgb, var(--agent-bubble, #3b82f6) 4%, var(--bg-card));
+  transition: background 0.25s;
+}
+
+/* Bubble del Sub Crítico */
+.bubble-critico {
+  background: color-mix(in srgb, var(--agent-critico) 4%, var(--bg-card));
+  border: 1px solid var(--bdr-sub);
+  border-left: 2px solid var(--agent-critico);
+  padding-left: 12px;
+  transition: background 0.25s;
+}
+
+/* Bubble del PO (respuesta del usuario) */
+.bubble-po      { background: var(--bubble-po-bg); align-self: flex-end; max-width: 85%; border-radius: 8px; }
+
+/* Colores de bubble por agente — declaran --agent-bubble para que .bubble-worker los use */
+.bubble-agent-po        { --agent-bubble: var(--agent-po); }
+.bubble-agent-funcional { --agent-bubble: var(--agent-funcional); }
+.bubble-agent-critico   { --agent-bubble: var(--agent-critico); }
+.bubble-agent-tecnico   { --agent-bubble: var(--agent-tecnico); }
+.bubble-agent-ux        { --agent-bubble: var(--agent-ux); }
+.bubble-agent-data      { --agent-bubble: var(--agent-data); }
+.bubble-agent-orch      { --agent-bubble: var(--tx-muted); }
 .msg-text { font-size: 13px; color: var(--tx-chat); margin: 0; white-space: pre-wrap; font-family: inherit; line-height: 1.5; }
 
 /* Sub Crítico */
@@ -302,50 +371,109 @@
 .seg-btn-active { background: var(--bg-surface); color: var(--tx-body); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.18), 0 0 0 0.5px var(--bdr-sub); }
 
 /* ── Action Zone (S4) ──────────────────────────────────────────────────────── */
-.action-zone { flex-shrink: 0; background: var(--bg-deep); border-top: 1px solid #4ade80; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
-.az-label  { font-size: 12px; font-weight: 700; color: #4ade80; }
-.az-sub    { font-size: 13px; color: var(--tx-2nd); margin: 0; line-height: 1.5; }
-.az-patch  { font-size: 12px; color: var(--tx-faint); font-family: 'Fira Code', monospace; }
-.az-sep    { height: 1px; background: var(--bdr-sub); }
-.az-note   { font-size: 12px; color: var(--tx-faint); line-height: 1.5; }
+.action-zone {
+  flex-shrink: 0;
+  background: var(--bg-surface);
+  border-top: 1px solid var(--bdr-sub);
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: background 0.25s;
+}
+:host-context(body.light) .action-zone { background: rgba(255,255,255,0.88); }
 
-.btn-confirmar-cierre { align-self: flex-start; padding: 12px 24px; background: #052e16; color: #4ade80; border: 1px solid #4ade80; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit; box-shadow: 0 0 4px 2px rgba(59,130,246,.35); }
-.btn-confirmar-cierre:hover { background: #064e3b; }
-.btn-confirmar-cierre:disabled { opacity: 0.5; cursor: not-allowed; }
+.az-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--tx-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.az-sub  { font-size: 13px; color: var(--tx-2nd); margin: 0; line-height: 1.55; max-width: 480px; }
+.az-note { font-size: 12px; color: var(--tx-faint); line-height: 1.5; }
+
+.btn-confirmar-cierre {
+  align-self: flex-start;
+  height: 32px;
+  padding: 0 16px;
+  background: var(--tag-green-bg);
+  color: var(--tag-green-txt);
+  border: 1px solid rgba(74, 222, 128, 0.35);
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+}
+.btn-confirmar-cierre:hover {
+  background: color-mix(in srgb, var(--tag-green-bg) 80%, var(--bg-card));
+  border-color: rgba(74, 222, 128, 0.6);
+}
+.btn-confirmar-cierre:disabled { opacity: 0.4; cursor: not-allowed; }
 
 /* ── Checklist Zone (S4) ───────────────────────────────────────────────────── */
-.checklist-zone { flex-shrink: 0; background: var(--bg-deep); border: 1px solid #f59e0b; border-radius: 8px; margin: 0; padding: 20px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; max-height: 220px; }
-.cl-hdr  { font-size: 13px; font-weight: 700; color: #f59e0b; }
-.cl-sub  { font-size: 12px; font-weight: 600; color: #fbbf24; }
+.checklist-zone {
+  flex-shrink: 0;
+  background: var(--bg-surface);
+  border-top: 1px solid var(--bdr-sub);
+  border-left: 2px solid var(--tag-amber-txt);
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: background 0.25s;
+}
+:host-context(body.light) .checklist-zone { background: rgba(255,255,255,0.88); }
+
+.cl-hdr {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--tx-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.cl-sub  { font-size: 12px; font-weight: 400; color: var(--tx-faint); }
 .cl-row  { display: flex; align-items: center; gap: 10px; cursor: pointer; }
-.cl-box  { width: 20px; height: 20px; border: 2px solid var(--bdr); border-radius: 4px; background: var(--bg-card); display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: border-color .15s, background .15s; }
-.cl-box-checked { background: #052e16; border-color: #4ade80; box-shadow: 0 0 4px 2px rgba(59,130,246,.35); }
-.cl-check { font-size: 14px; font-weight: 700; color: #4ade80; }
-.cl-lbl   { font-size: 13px; color: var(--tx-2nd); }
-.cl-lbl-checked { color: #86efac; }
+.cl-box  {
+  width: 16px; height: 16px;
+  border: 1px solid var(--bdr);
+  border-radius: 4px;
+  background: var(--bg-card);
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  transition: border-color .15s, background .15s;
+}
+.cl-box-checked {
+  background: color-mix(in srgb, var(--agent-tecnico) 15%, var(--bg-card));
+  border-color: var(--agent-tecnico);
+}
+.cl-check { font-size: 10px; color: var(--agent-tecnico); line-height: 1; }
+.cl-lbl         { font-size: 13px; color: var(--tx-2nd); }
+.cl-lbl-checked { color: var(--tx-faint); text-decoration: line-through; }
 
 /* ── GI Borrador panel ─────────────────────────────────────────────────────── */
-.gi-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 4px; }
-.gi-title  { font-size: 15px; font-weight: 700; color: var(--tx-hi); }
-.gi-badge  { font-size: 11px; font-weight: 700; border-radius: 4px; padding: 3px 8px; }
-.gi-badge-amber { background: var(--tag-amber-bg); border: 1px solid #b45309; color: var(--tag-amber-txt); }
-.gi-badge-green { background: var(--tag-green-bg); border: 1px solid #16a34a; color: var(--tag-green-txt); }
+.gi-header { display: none; align-items: center; justify-content: space-between; }
+.gi-title  { font-size: 14px; font-weight: 600; color: var(--tx-hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gi-badge  { font-size: 10px; font-weight: 400; color: var(--tx-faint); text-transform: uppercase; letter-spacing: .06em; flex-shrink: 0; }
+.gi-badge-amber { color: var(--tag-amber-txt); }
+.gi-badge-green { color: var(--tag-green-txt); }
 
 .gi-progreso { height: 4px; background: var(--bdr-sub); border-radius: 2px; overflow: hidden; }
 .gi-progreso-bar { height: 100%; background: #3b82f6; border-radius: 2px; transition: width .4s; }
 .gi-progreso-lbl { font-size: 11px; color: var(--tx-muted); }
 
 /* ── CI Cards ──────────────────────────────────────────────────────────────── */
-.ci-card { display: flex; gap: 14px; align-items: flex-start; border-radius: 10px; padding: 14px 16px; border-left: 3px solid transparent; transition: background 0.25s; }
-.ci-card-blue   { background: var(--ci-blue);   border-left-color: #3b82f6; }
-.ci-card-indigo { background: var(--ci-indigo); border-left-color: #6366f1; }
-.ci-card-green  { background: var(--ci-green);  border-left-color: #22c55e; }
-.ci-card-amber  { background: var(--ci-amber);  border-left-color: #f59e0b; }
-.ci-card-red    { background: var(--ci-red);    border-left-color: #ef4444; }
-.ci-card-slate  { background: var(--ci-slate);  border-left-color: #334155; }
-.ci-icon { font-size: 16px; flex-shrink: 0; width: 24px; text-align: center; padding-top: 2px; }
+.ci-card { display: flex; gap: 12px; align-items: flex-start; border-radius: 8px; padding: 10px 12px; border-left: 2px solid transparent; background: var(--bg-card); }
+.ci-card-blue   { border-left-color: #3b82f6; }
+.ci-card-indigo { border-left-color: #6366f1; }
+.ci-card-green  { border-left-color: #22c55e; }
+.ci-card-amber  { border-left-color: #f59e0b; }
+.ci-card-red    { border-left-color: #ef4444; }
+.ci-card-slate  { border-left-color: #64748b; }
 .ci-body { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
-.ci-label { font-size: 11px; font-weight: 700; color: var(--tx-muted); text-transform: uppercase; letter-spacing: .04em; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ci-label { font-size: 11px; font-weight: 500; color: var(--tx-faint); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .ci-value { font-size: 13px; color: var(--tx-chat); margin: 0; line-height: 1.65; }
 .ci-value-muted { color: var(--tx-faint); font-style: italic; }
 .ci-italic { font-style: italic; }
@@ -377,22 +505,23 @@
 .moscow-other  { background: var(--bg-card); color: var(--tx-muted); border: 1px solid var(--bdr); }
 
 /* ── GI Sub-tabs ───────────────────────────────────────────────────────────── */
-.gi-subtabs { display: flex; gap: 4px; flex-wrap: wrap; padding: 4px 0 8px; border-bottom: 1px solid var(--bdr-sub); }
-.gi-stab { height: 30px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--bdr-sub); background: var(--bg-surface); color: var(--tx-muted); font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all .15s; white-space: nowrap; }
-.gi-stab:hover { color: var(--tx-2nd); border-color: var(--bdr); }
-.gi-stab.gi-stab-active { background: var(--tag-blue-bg); color: var(--tag-blue-txt); border-color: #3b82f6; box-shadow: 0 0 4px 2px rgba(59,130,246,.25); }
-.gi-stab-amber { border-color: #92400e; color: #f59e0b; }
-.gi-stab-amber.gi-stab-active { background: var(--tag-amber-bg); color: var(--tag-amber-txt); border-color: #f59e0b; box-shadow: 0 0 4px 2px rgba(245,158,11,.25); }
-.gi-stab-cnt { font-size: 10px; background: var(--bg-card); border-radius: 10px; padding: 1px 6px; color: var(--tx-faint); }
-.gi-stab.gi-stab-active .gi-stab-cnt { background: var(--tag-blue-bg); color: var(--tag-blue-txt); }
-.gi-stab-warn { font-size: 10px; font-weight: 900; color: #f59e0b; background: #1c1004; border-radius: 10px; padding: 1px 5px; }
+.gi-subtabs { display: flex; gap: 0; flex-wrap: wrap; padding: 4px 0 0; border-bottom: 1px solid var(--bdr-sub); }
+.gi-stab { height: 32px; padding: 0 12px; border-radius: 0; border: none; border-bottom: 2px solid transparent; background: transparent; color: var(--tx-muted); font-family: inherit; font-size: 12px; font-weight: 400; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: color .15s, border-color .15s; white-space: nowrap; }
+.gi-stab:hover { color: var(--tx-2nd); }
+.gi-stab.gi-stab-active { color: #3b82f6; border-bottom-color: #3b82f6; font-weight: 600; }
+.gi-stab-amber { color: #f59e0b; }
+.gi-stab-amber.gi-stab-active { color: #f59e0b; border-bottom-color: #f59e0b; font-weight: 600; }
+.gi-stab-cnt { font-size: 10px; color: var(--tx-faint); }
+.gi-stab.gi-stab-active .gi-stab-cnt { color: var(--tx-muted); }
+.gi-stab-warn { font-size: 10px; font-weight: 900; color: #f59e0b; }
 
 /* GI Group headers */
-.gi-group-hdr { display: flex; align-items: center; gap: 8px; padding: 4px 0 2px; }
-.gi-group-sep { margin-top: 8px; }
-.gi-group-lbl { font-size: 12px; font-weight: 700; color: var(--tx-2nd); text-transform: uppercase; letter-spacing: .05em; }
-.gi-group-cnt { font-size: 11px; font-weight: 700; background: var(--bg-card); border: 1px solid var(--bdr); border-radius: 10px; padding: 1px 8px; color: var(--tx-muted); }
-.gi-group-cnt-amber { border-color: #92400e; color: var(--tag-amber-txt); background: var(--tag-amber-bg); }
+.gi-tab-body { display: flex; flex-direction: column; gap: 8px; }
+.gi-group-hdr { display: flex; align-items: center; gap: 8px; padding: 0px 0 2px;}
+/* .gi-group-sep { margin-top: 12px; } */
+.gi-group-lbl { font-size: 11px; font-weight: 500; color: var(--tx-muted); text-transform: uppercase; letter-spacing: .05em; }
+.gi-group-cnt { font-size: 11px; color: var(--tx-faint); }
+.gi-group-cnt-amber { color: var(--tag-amber-txt); }
 
 /* Casos de uso */
 .cu-section { display: flex; flex-direction: column; gap: 4px; padding: 8px 0 0; border-top: 1px solid rgba(255,255,255,.04); }
@@ -479,31 +608,79 @@
 .sesion-resp-sep { border: none; border-top: 1px solid var(--bdr); margin: 10px 0; }
 .sesion-resp-ts  { display: block; margin-top: 8px; }
 
-/* ── Agent Working (preloader suave) ─────────────────────────────────────────── */
-.agent-working {
+/* ── Sección "Elicitando…" — estado inicial del chat ────────────────────────
+   Muestra el título y el grid 2×3 de chips de subagentes. Los chips inactivos
+   aparecen recesados (opacity 0.35) y los activos pulsan suavemente.
+   ─────────────────────────────────────────────────────────────────────────── */
+.elicitando-chips-section {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
-  padding: 64px 24px 32px;
+  padding: 40px 0 24px;
 }
-.agent-working svg {
-  width: 24px;
-  height: 24px;
-  color: var(--tx-faint);
-  opacity: 0.4;
-}
-.agent-working-title {
+
+.elicitando-title {
   font-size: 13px;
-  color: var(--tx-muted);
+  font-family: var(--font-ui);
+  color: var(--text-tertiary);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   margin: 0;
   display: flex;
   align-items: center;
   gap: 6px;
 }
-.agent-working-sub {
-  font-size: 12px;
-  color: var(--tx-faint);
-  margin: 0;
-  text-align: center;
+
+.elicitando-title .typing-dots-sm span {
+  background: var(--text-tertiary);
+}
+
+.elicitando-chips-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  width: 100%;
+}
+
+/* Chip de subagente dentro del grid — extiende .chip */
+.agent-chip {
+  opacity: 0.35;
+  transition: opacity 200ms ease, transform 200ms ease;
+  cursor: default;
+}
+
+.agent-chip--active {
+  opacity: 1;
+  animation: chip-activate 200ms ease forwards;
+}
+
+@keyframes chip-activate {
+  0%   { transform: scale(1); }
+  50%  { transform: scale(1.02); }
+  100% { transform: scale(1); }
+}
+
+/* Dot de estado dentro del chip */
+.agent-chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--agent, var(--tx-muted));
+}
+
+/* Dot pulsa cuando el chip está activo */
+.agent-chip--active .agent-chip-dot {
+  animation: dot-pulse 1.4s ease-in-out infinite;
+}
+
+/* Chip activo: borde más visible */
+.agent-chip--active {
+  border: 1px solid color-mix(in srgb, var(--agent, var(--tx-muted)) 60%, transparent);
+}
+
+@keyframes dot-pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.4; }
 }
