@@ -1,11 +1,12 @@
 """Tool PRD — solo Grafo 4.
 
 Herramientas:
-  prd_leer           — Sub Consistencia lee todos los PRDs existentes al inicio
-  prd_leer_uno       — lee un PRD específico por su ID
-  prd_crear          — Sub Redactor escribe el PRD (paso secuencial final)
-  prd_actualizar     — revisión puntual: workers actualizan secciones marcadas
-  prd_aprobar        — LT aprueba el PRD; luego llamar hu_marcar_con_prd
+  prd_leer             — Sub Consistencia lee todos los PRDs existentes al inicio
+  prd_leer_uno         — lee un PRD específico por su ID
+  prd_leer_por_feature — alias de prd_leer para compatibilidad con cliente Grafo 4
+  prd_crear            — Sub Redactor escribe el PRD (paso secuencial final)
+  prd_actualizar       — revisión puntual: workers actualizan secciones marcadas
+  prd_aprobar          — LT aprueba el PRD; luego llamar hu_marcar_con_prd
   prd_guardar_feedback — LT registra feedback antes de solicitar reconstrucción
 
 Respuesta de todas las herramientas: PRDRead
@@ -15,13 +16,19 @@ Respuesta de todas las herramientas: PRDRead
 """
 from __future__ import annotations
 
+import json as _json
 import uuid
 
 from ...database import get_session
-from ...models.domain import EstadoPRD, EstadoFeedback
+from ...models.domain import EstadoFeedback, EstadoPRD
 from ...services import prd_service
 from ..instance import mcp
 from ..serializer import _ser
+
+# ─── Constantes ───────────────────────────────────────────────────────────────
+_ESTADO_ALIAS_GENERANDO = "GENERANDO"
+_ESTADO_GENERANDO_REAL = "EN_CONSTRUCCION"
+_MSG_PRD_NO_ENCONTRADO = "PRD {prd_id} no encontrado."
 
 
 @mcp.tool()
@@ -111,28 +118,25 @@ async def prd_actualizar(
         feedback_revision, estado, estado_feedback, version,
         aprobado_por, aprobado_en, creado_en }
     """
-    import json as _json
-
-    # Resolver conflictos
+    # Resolver conflictos: dict tiene precedencia sobre JSON string
     conflictos: dict | None = None
     if conflictos_detectados is not None:
         conflictos = conflictos_detectados
     elif conflictos_json is not None:
         try:
             conflictos = _json.loads(conflictos_json)
-        except Exception:
+        except ValueError:
             conflictos = None
 
-    # Resolver estado (GENERANDO es alias de EN_CONSTRUCCION)
-    estado_enum = None
+    # Resolver estado ("GENERANDO" es alias de "EN_CONSTRUCCION")
+    estado_enum: EstadoPRD | None = None
     if estado is not None:
-        estado_norm = "EN_CONSTRUCCION" if estado == "GENERANDO" else estado
+        estado_norm = _ESTADO_GENERANDO_REAL if estado == _ESTADO_ALIAS_GENERANDO else estado
         try:
             estado_enum = EstadoPRD(estado_norm)
         except ValueError:
-            pass  # estado desconocido ignorado
+            pass  # estado desconocido: se ignora silenciosamente
 
-    # Construir dict de campos a actualizar (solo los no-None)
     obj_in: dict = {}
     if contenido_markdown is not None:
         obj_in["contenido_markdown"] = contenido_markdown
@@ -147,7 +151,7 @@ async def prd_actualizar(
         else:
             prd = await prd_service.get(db, uuid.UUID(prd_id))
         if not prd:
-            raise ValueError(f"PRD {prd_id} no encontrado.")
+            raise ValueError(_MSG_PRD_NO_ENCONTRADO.format(prd_id=prd_id))
         return _ser(prd)
 
 
@@ -193,7 +197,7 @@ async def prd_aprobar(
             aprobado_por=uuid.UUID(aprobado_por),
         )
         if not prd:
-            raise ValueError(f"PRD {prd_id} no encontrado.")
+            raise ValueError(_MSG_PRD_NO_ENCONTRADO.format(prd_id=prd_id))
         return _ser(prd)
 
 
@@ -248,5 +252,5 @@ async def prd_guardar_feedback(
             comentarios=comentarios,
         )
         if not prd:
-            raise ValueError(f"PRD {prd_id} no encontrado.")
+            raise ValueError(_MSG_PRD_NO_ENCONTRADO.format(prd_id=prd_id))
         return _ser(prd)

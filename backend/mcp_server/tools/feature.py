@@ -68,16 +68,21 @@ async def feature_listar_por_proyecto(
         features = await feature_service.listar_por_proyecto(
             db, proyecto_id=uuid.UUID(proyecto_id)
         )
-        # Proyectar solo los campos relevantes para el contexto del grafo
         resultado = []
         for f in features:
             if excluir_feature_id and str(f.id) == excluir_feature_id:
                 continue
-            resultado.append({
-                "id": str(f.id),
-                "titulo_idea": f.titulo_idea,
-                "descripcion_idea": f.descripcion_idea,
-                "estado_flujo_feature": f.estado_flujo_feature.value if f.estado_flujo_feature else None,
-                "feature_padre_id": str(f.feature_padre_id) if f.feature_padre_id else None,
-            })
+            resultado.append(
+                {
+                    "id": str(f.id),
+                    "titulo_idea": f.titulo_idea,
+                    "descripcion_idea": f.descripcion_idea,
+                    "estado_flujo_feature": (
+                        f.estado_flujo_feature.value if f.estado_flujo_feature else None
+                    ),
+                    "feature_padre_id": (
+                        str(f.feature_padre_id) if f.feature_padre_id else None
+                    ),
+                }
+            )
         return resultado

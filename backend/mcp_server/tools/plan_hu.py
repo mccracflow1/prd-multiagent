@@ -8,6 +8,7 @@ Herramientas:
   hu_leer           — lee HUs por plan o por IDs específicos
   hu_actualizar     — itera HUs marcadas EN_ITERACION por el PO
   hu_marcar_con_prd — tras aprobación de PRD, marca HUs como CON_PRD
+  hu_limpiar_plan   — elimina todas las HUs de un plan antes de regenerar
   criterio_leer     — lee los criterios Gherkin de una HU
 
 Respuestas:
@@ -30,6 +31,11 @@ from ...models.domain import EstadoHU
 from ...services import criterio_service, historia_service, plan_service
 from ..instance import mcp
 from ..serializer import _ser
+
+# ─── Constantes ───────────────────────────────────────────────────────────────
+_MSG_PLAN_NO_ENCONTRADO = "Plan {plan_id} no encontrado."
+_MSG_HISTORIA_NO_ENCONTRADA = "Historia {hu_id} no encontrada."
+_MSG_HU_LEER_PARAMS = "Proporcionar plan_desarrollo_id o hu_ids (no ambos vacíos)."
 
 
 @mcp.tool()
@@ -106,7 +112,7 @@ async def plan_aprobar(
             aprobado_por=uuid.UUID(aprobado_por) if aprobado_por else None,
         )
         if not plan:
-            raise ValueError(f"Plan {plan_id} no encontrado.")
+            raise ValueError(_MSG_PLAN_NO_ENCONTRADO.format(plan_id=plan_id))
         return _ser(plan)
 
 
@@ -184,8 +190,7 @@ async def hu_leer(
     async with get_session() as db:
         if hu_ids:
             historias = [
-                await historia_service.get(db, uuid.UUID(hid))
-                for hid in hu_ids
+                await historia_service.get(db, uuid.UUID(hid)) for hid in hu_ids
             ]
             historias = [h for h in historias if h is not None]
         elif plan_desarrollo_id:
@@ -193,7 +198,7 @@ async def hu_leer(
                 db, plan_desarrollo_id=uuid.UUID(plan_desarrollo_id)
             )
         else:
-            raise ValueError("Proporcionar plan_desarrollo_id o hu_ids (no ambos vacíos).")
+            raise ValueError(_MSG_HU_LEER_PARAMS)
         return _ser(historias)
 
 
@@ -233,7 +238,7 @@ async def hu_actualizar(
             db, id=uuid.UUID(hu_id), obj_in=update_data
         )
         if not historia:
-            raise ValueError(f"Historia {hu_id} no encontrada.")
+            raise ValueError(_MSG_HISTORIA_NO_ENCONTRADA.format(hu_id=hu_id))
         if criterios is not None:
             existentes = await criterio_service.listar_por_hu(db, hu_id=uuid.UUID(hu_id))
             for c in existentes:

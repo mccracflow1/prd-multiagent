@@ -18,11 +18,14 @@ from ..acl import check_acl_artefacto
 from ..instance import mcp
 from ..serializer import _ser
 
+# ─── Constantes ───────────────────────────────────────────────────────────────
+_TIPO_GI_DEFAULT = "GI_FINAL"
+
 
 @mcp.tool()
 async def gi_leer(
     feature_id: str,
-    tipo: str = "GI_FINAL",
+    tipo: str = _TIPO_GI_DEFAULT,
 ) -> dict | None:
     """
     Lee el GI más reciente (GI_BORRADOR o GI_FINAL) de una feature.

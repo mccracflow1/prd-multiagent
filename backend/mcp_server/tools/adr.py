@@ -23,6 +23,19 @@ from ..acl import check_acl_adr
 from ..instance import mcp
 from ..serializer import _ser
 
+# ─── Constantes ───────────────────────────────────────────────────────────────
+_GRAFO_ACTUALIZAR_ESTADO = "GRAFO_2"
+_ESTADO_ADR_DEFAULT = "BORRADOR"
+_MIN_ALTERNATIVAS_FORMAL = 2
+
+_MSG_PROYECTO_VACIO = "proyecto_id no puede ser vacío."
+_MSG_ADR_FORMAL_ALT = (
+    "ADR FORMAL requiere mínimo 2 alternativas "
+    "con formato [{ titulo, pros: [str], contras: [str] }]."
+)
+_MSG_SOLO_G2_ESTADO = "ACL: solo GRAFO_2 puede actualizar el estado de un ADR."
+_MSG_ADR_NO_ENCONTRADO = "ADR {adr_id} no encontrado."
+
 
 @mcp.tool()
 async def adr_consulta_inicial(
@@ -96,7 +109,7 @@ async def adr_crear(
     proyecto_id: str,
     feature_id: str | None = None,
     alternativas: list[dict] | None = None,
-    estado: str = "BORRADOR",
+    estado: str = _ESTADO_ADR_DEFAULT,
 ) -> dict:
     """
     Crea un ADR (FORMAL o DECISION_IMPLEMENTACION).
@@ -117,11 +130,10 @@ async def adr_crear(
     tipo = TipoADR(tipo_adr)
     check_acl_adr(grafo_id, tipo)
 
-    if tipo == TipoADR.FORMAL and (not alternativas or len(alternativas) < 2):
-        raise ValueError(
-            "ADR FORMAL requiere mínimo 2 alternativas "
-            "con formato [{ titulo, pros: [str], contras: [str] }]."
-        )
+    if tipo == TipoADR.FORMAL and (
+        not alternativas or len(alternativas) < _MIN_ALTERNATIVAS_FORMAL
+    ):
+        raise ValueError(_MSG_ADR_FORMAL_ALT)
 
     obj_in = {
         "titulo": titulo,
@@ -159,8 +171,8 @@ async def adr_actualizar_estado(
     Respuesta: ADRRead
       { id, titulo, alcance, capa, estado, creado_en, ... }
     """
-    if grafo_id != "GRAFO_2":
-        raise ValueError("ACL: solo GRAFO_2 puede actualizar el estado de un ADR.")
+    if grafo_id != _GRAFO_ACTUALIZAR_ESTADO:
+        raise ValueError(_MSG_SOLO_G2_ESTADO)
 
     async with get_session() as db:
         adr = await adr_service.update(
@@ -169,7 +181,7 @@ async def adr_actualizar_estado(
             obj_in={"estado": EstadoADR(nuevo_estado)},
         )
         if not adr:
-            raise ValueError(f"ADR {adr_id} no encontrado.")
+            raise ValueError(_MSG_ADR_NO_ENCONTRADO.format(adr_id=adr_id))
         return _ser(adr)
 
 

@@ -1,14 +1,16 @@
 """Tool Sesión Elicitación — Grafo 1: sesión, tandas, respuestas.
 
 Herramientas:
-  sesion_crear        — crea la sesión (Orquestador al arrancar Grafo 1)
-  sesion_leer         — lee la sesión activa
-  sesion_avanzar_ronda — incrementa numero_rondas
-  sesion_cerrar       — cierra la sesión (Sub Crítico aprueba cierre)
-  tanda_crear         — escribe la tanda de preguntas (Sub Crítico)
-  tanda_leer          — lista todas las tandas de una sesión
-  respuesta_registrar — registra respuesta del PO tras interrupt HITL
-  respuesta_leer      — lee la respuesta registrada para una tanda
+  sesion_crear              — crea la sesión (Orquestador al arrancar Grafo 1)
+  sesion_leer               — lee la sesión activa
+  sesion_avanzar_ronda      — incrementa numero_rondas
+  sesion_cerrar             — cierra la sesión (Sub Crítico aprueba cierre)
+  sesion_registrar_cierre   — persiste el resumen de cierre de la sesión
+  tanda_crear               — escribe la tanda de preguntas (Sub Crítico)
+  tanda_leer                — lista todas las tandas de una sesión
+  tanda_actualizar_aportes  — persiste aportes de workers y Sub Crítico de una tanda
+  respuesta_registrar       — registra respuesta del PO tras interrupt HITL
+  respuesta_leer            — lee la respuesta registrada para una tanda
 
 Respuestas:
   sesion_*       → SesionElicitacionRead
@@ -29,6 +31,13 @@ from ...services import respuesta_service, sesion_service, tanda_service
 from ..instance import mcp
 from ..serializer import _ser
 
+# ─── Constantes ───────────────────────────────────────────────────────────────
+_NUMERO_RONDAS_INICIAL = 0
+_MSG_SESION_NO_ENCONTRADA = "Sesión {sesion_id} no encontrada."
+_MSG_SESION_YA_CERRADA = "Sesión {sesion_id} ya está cerrada (cerrada_en={cerrada_en})."
+_MSG_TANDA_NO_ENCONTRADA = "Tanda {tanda_id} no encontrada."
+_LIMIT_RESPUESTA_LEER = 1
+
 
 @mcp.tool()
 async def sesion_crear(
@@ -48,7 +57,7 @@ async def sesion_crear(
             db,
             obj_in={
                 "feature_id": uuid.UUID(feature_id),
-                "numero_rondas": 0,
+                "numero_rondas": _NUMERO_RONDAS_INICIAL,
             },
         )
         return _ser(sesion)
@@ -89,7 +98,7 @@ async def sesion_avanzar_ronda(
     async with get_session() as db:
         sesion = await sesion_service.get(db, uuid.UUID(sesion_id))
         if not sesion:
-            raise ValueError(f"Sesión {sesion_id} no encontrada.")
+            raise ValueError(_MSG_SESION_NO_ENCONTRADA.format(sesion_id=sesion_id))
         sesion = await sesion_service.update(
             db,
             id=uuid.UUID(sesion_id),
@@ -115,10 +124,12 @@ async def sesion_cerrar(
     async with get_session() as db:
         sesion = await sesion_service.get(db, uuid.UUID(sesion_id))
         if not sesion:
-            raise ValueError(f"Sesión {sesion_id} no encontrada.")
+            raise ValueError(_MSG_SESION_NO_ENCONTRADA.format(sesion_id=sesion_id))
         if sesion.estado == EstadoSesion.CERRADA:
             raise ValueError(
-                f"Sesión {sesion_id} ya está cerrada (cerrada_en={sesion.cerrada_en})."
+                _MSG_SESION_YA_CERRADA.format(
+                    sesion_id=sesion_id, cerrada_en=sesion.cerrada_en
+                )
             )
         sesion = await sesion_service.update(
             db,
@@ -231,7 +242,7 @@ async def respuesta_leer(
     """
     async with get_session() as db:
         resultados = await respuesta_service.list(
-            db, tanda_id=uuid.UUID(tanda_id), limit=1
+            db, tanda_id=uuid.UUID(tanda_id), limit=_LIMIT_RESPUESTA_LEER
         )
         return _ser(resultados[0]) if resultados else None
 
@@ -277,7 +288,7 @@ async def tanda_actualizar_aportes(
             aportes_workers=aportes_workers,
         )
         if tanda is None:
-            raise ValueError(f"Tanda {tanda_id} no encontrada.")
+            raise ValueError(_MSG_TANDA_NO_ENCONTRADA.format(tanda_id=tanda_id))
         return _ser(tanda)
 
 
@@ -310,5 +321,5 @@ async def sesion_registrar_cierre(
             resumen_cierre=resumen_cierre,
         )
         if sesion is None:
-            raise ValueError(f"Sesión {sesion_id} no encontrada.")
+            raise ValueError(_MSG_SESION_NO_ENCONTRADA.format(sesion_id=sesion_id))
         return _ser(sesion)

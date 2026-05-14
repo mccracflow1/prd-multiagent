@@ -11,14 +11,30 @@ puede ser serializado a JSON por FastMCP. Maneja correctamente:
 """
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import datetime
 from enum import Enum
 from typing import Any
 
+_logger = logging.getLogger(__name__)
+
+# Prefijo que SQLAlchemy usa para atributos internos del estado del ORM
+_ORM_PRIVATE_PREFIX = "_"
+
 
 def _ser(obj: Any) -> Any:
-    """Convierte objetos SQLAlchemy/Python a dict completamente serializable."""
+    """Convierte objetos SQLAlchemy/Python a dict completamente serializable.
+
+    Aplica conversiones recursivas para tipos comunes de manera que el
+    resultado pueda ser serializado a JSON sin errores de tipo.
+
+    Args:
+        obj: Cualquier objeto Python, incluyendo instancias del ORM.
+
+    Returns:
+        Un valor JSON-serializable equivalente al objeto recibido.
+    """
     if obj is None:
         return None
 
@@ -40,15 +56,17 @@ def _ser(obj: Any) -> Any:
     if hasattr(obj, "__dict__"):
         result: dict[str, Any] = {}
         for k, v in vars(obj).items():
-            if k.startswith("_"):
-                # Excluye _sa_instance_state y otros privados de SQLAlchemy
+            if k.startswith(_ORM_PRIVATE_PREFIX):
                 continue
             try:
                 result[k] = _ser(v)
-            except Exception:
-                # Salta relaciones no cargadas u atributos problemáticos
-                pass
+            except Exception as exc:  # noqa: BLE001 — atributo inesperado, se registra y se omite
+                _logger.warning(
+                    "No pudo serializar atributo '%s' de %s: %s",
+                    k,
+                    type(obj).__name__,
+                    exc,
+                )
         return result
 
-    # Primitivos: str, int, float, bool, etc.
     return obj

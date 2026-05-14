@@ -21,6 +21,9 @@ from ...services import artefacto_service
 from ..instance import mcp
 from ..serializer import _ser
 
+# ─── Constante: identificador fijo del grafo propietario de estas herramientas ─
+_GRAFO_DIAGNOSTICO = "GRAFO_0"
+
 
 @mcp.tool()
 async def diagnostico_escribir(
@@ -49,7 +52,7 @@ async def diagnostico_escribir(
         artefacto = await artefacto_service.upsert(
             db,
             feature_id=uuid.UUID(feature_id),
-            grafo_id="GRAFO_0",
+            grafo_id=_GRAFO_DIAGNOSTICO,
             tipo_artefacto=TipoArtefacto.SE_DIAG,
             contenido=contenido,
         )
@@ -85,7 +88,7 @@ async def comprension_escribir(
         artefacto = await artefacto_service.upsert(
             db,
             feature_id=uuid.UUID(feature_id),
-            grafo_id="GRAFO_0",
+            grafo_id=_GRAFO_DIAGNOSTICO,
             tipo_artefacto=TipoArtefacto.SE_COMP,
             contenido=contenido,
         )

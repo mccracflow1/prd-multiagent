@@ -26,6 +26,9 @@ from ...services import componente_service, nfr_service, tecnologia_service
 from ..instance import mcp
 from ..serializer import _ser
 
+# ─── Constantes ───────────────────────────────────────────────────────────────
+_MSG_NFR_NO_ENCONTRADO = "NFR {nfr_id} no encontrado."
+
 
 @mcp.tool()
 async def componente_crear(
@@ -186,5 +189,5 @@ async def nfr_actualizar_estado(
             obj_in={"estado": EstadoNFR(estado)},
         )
         if not nfr:
-            raise ValueError(f"NFR {nfr_id} no encontrado.")
+            raise ValueError(_MSG_NFR_NO_ENCONTRADO.format(nfr_id=nfr_id))
         return _ser(nfr)

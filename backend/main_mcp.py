@@ -1,27 +1,48 @@
 """Entrypoint MCP Server — puerto 8001 (streamable-http)."""
+from __future__ import annotations
+
 import logging
 import re
 
 from backend.config import settings
-from backend.mcp.server import mcp
+from backend.mcp_server.server import mcp
 
+_MCP_TRANSPORT = "streamable-http"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Logging filter
+# ─────────────────────────────────────────────────────────────────────────────
 
 class _SuppressMCPNoise(logging.Filter):
-    """Elimina del log de acceso las peticiones de bajo interés en el MCP server:
-    - DELETE /mcp  → cierre de sesión del protocolo MCP streamable-http (containers Podman)
-    """
-    _SKIP = re.compile(r'"DELETE /mcp HTTP')
+    """Suppress low-interest MCP access-log lines.
 
-    def filter(self, record: logging.LogRecord) -> bool:
+    Filtered patterns:
+    - ``DELETE /mcp`` — protocol session teardown (Podman containers).
+    """
+
+    _SKIP: re.Pattern[str] = re.compile(r'"DELETE /mcp HTTP')
+
+    def filter(self, record: logging.LogRecord) -> bool:  # noqa: A003
         return not self._SKIP.search(record.getMessage())
 
 
-logging.getLogger("uvicorn.access").addFilter(_SuppressMCPNoise())
+def _install_mcp_log_filter() -> None:
+    """Attach :class:`_SuppressMCPNoise` to the uvicorn access logger."""
+    logging.getLogger("uvicorn.access").addFilter(_SuppressMCPNoise())
 
+
+# Install at import time so the filter is active before uvicorn starts.
+_install_mcp_log_filter()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Entrypoint
+# ─────────────────────────────────────────────────────────────────────────────
 
 def main() -> None:
+    """Start the MCP server using settings from the environment."""
     mcp.run(
-        transport="streamable-http",
+        transport=_MCP_TRANSPORT,
         host=settings.MCP_HOST,
         port=settings.MCP_PORT,
     )
