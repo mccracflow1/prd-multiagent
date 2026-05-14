@@ -1,27 +1,16 @@
 """Factory de la aplicación FastAPI."""
-import logging
-import re
+from __future__ import annotations
+
 from contextlib import asynccontextmanager
+from typing import AsyncIterator
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-
-class _SuppressAccessNoise(logging.Filter):
-    """Elimina del log de acceso las peticiones de bajo interés:
-    - GET /health  → healthcheck de docker-compose (cada 10 s)
-    """
-    _SKIP = re.compile(r'"GET /health HTTP')
-
-    def filter(self, record: logging.LogRecord) -> bool:
-        return not self._SKIP.search(record.getMessage())
-
-
-logging.getLogger("uvicorn.access").addFilter(_SuppressAccessNoise())
-
+from .logging_filters import install_suppress_access_noise
 from ..config import settings
 from ..database import engine
-from ..models.domain import Base  # asegura que las tablas estén registradas
+from ..models.domain import Base  # noqa: F401  (ensures tables are registered)
 
 from .routers import (
     proyectos,
@@ -43,26 +32,71 @@ from .routers import (
     internal,
 )
 
+install_suppress_access_noise()
+
+_API_TITLE = "BotSquad Studio API"
+_API_VERSION = "0.1.0"
+_API_DESCRIPTION = "API REST para el portal BotSquad Studio (canal aplicación)."
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Lifespan
+# ─────────────────────────────────────────────────────────────────────────────
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
-    # Startup — crear tablas si no existen (desarrollo; en producción usar Alembic)
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:  # noqa: ARG001
+    """Create DB tables on startup; dispose engine on shutdown.
+
+    Note: In production use Alembic migrations instead of ``create_all``.
+    """
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     yield
-    # Shutdown
     await engine.dispose()
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Router registration helper
+# ─────────────────────────────────────────────────────────────────────────────
+
+def _register_routers(app: FastAPI, prefix: str = "") -> None:
+    """Include all domain routers into *app*."""
+    routers = [
+        proyectos.router,
+        features.router,
+        usuarios.router,
+        interrupts.router,
+        sesiones.router,
+        tandas.router,
+        respuestas.router,
+        componentes.router,
+        tecnologias.router,
+        adrs.router,
+        nfrs.router,
+        artefactos.router,
+        planes.router,
+        historias.router,
+        criterios.router,
+        prds.router,
+        internal.router,
+    ]
+    for router in routers:
+        app.include_router(router, prefix=prefix)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# App factory
+# ─────────────────────────────────────────────────────────────────────────────
+
 def create_app() -> FastAPI:
+    """Build and return the configured :class:`FastAPI` application."""
     app = FastAPI(
-        title="BotSquad Studio API",
-        version="0.1.0",
-        description="API REST para el portal BotSquad Studio (canal aplicación).",
+        title=_API_TITLE,
+        version=_API_VERSION,
+        description=_API_DESCRIPTION,
         lifespan=lifespan,
     )
 
-    # CORS
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.get_cors_origins(),
@@ -71,28 +105,10 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    # Routers
-    prefix = ""
-    app.include_router(proyectos.router, prefix=prefix)
-    app.include_router(features.router, prefix=prefix)
-    app.include_router(usuarios.router, prefix=prefix)
-    app.include_router(interrupts.router, prefix=prefix)
-    app.include_router(sesiones.router, prefix=prefix)
-    app.include_router(tandas.router, prefix=prefix)
-    app.include_router(respuestas.router, prefix=prefix)
-    app.include_router(componentes.router, prefix=prefix)
-    app.include_router(tecnologias.router, prefix=prefix)
-    app.include_router(adrs.router, prefix=prefix)
-    app.include_router(nfrs.router, prefix=prefix)
-    app.include_router(artefactos.router, prefix=prefix)
-    app.include_router(planes.router, prefix=prefix)
-    app.include_router(historias.router, prefix=prefix)
-    app.include_router(criterios.router, prefix=prefix)
-    app.include_router(prds.router, prefix=prefix)
-    app.include_router(internal.router, prefix=prefix)
+    _register_routers(app)
 
     @app.get("/health", tags=["health"])
-    async def health():
+    async def health() -> dict[str, str]:
         return {"status": "ok", "service": "botsquad-studio-api"}
 
     return app
