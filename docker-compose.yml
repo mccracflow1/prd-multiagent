@@ -1,7 +1,9 @@
-﻿services:
-  # ────────────────────────────────────────────────────────────────────────────
-  # PostgreSQL
-  # ────────────────────────────────────────────────────────────────────────────
+services:
+
+  # ════════════════════════════════════════════════════════════════════════════
+  # TIER 0 — Base de datos
+  # ════════════════════════════════════════════════════════════════════════════
+
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -18,155 +20,276 @@
       interval: 5s
       timeout: 5s
       retries: 10
+      start_period: 10s
+    networks:
+      - botsquad-net
 
-  # ────────────────────────────────────────────────────────────────────────────
-  # API Backend — FastAPI (puerto 8000)
-  # ────────────────────────────────────────────────────────────────────────────
-  api:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile.api
-    restart: unless-stopped
-    ports:
-      - "8000:8000"
-    environment:
-      PYTHONUNBUFFERED: "1"
-      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/botsquad_studio
-      API_HOST: "0.0.0.0"
-      API_PORT: "8000"
-      SECRET_KEY: ${SECRET_KEY:-changeme-use-a-real-secret-in-production}
-      SERVICE_TOKEN: ${SERVICE_TOKEN:-changeme-internal-service-token}
-      CORS_ORIGINS: '["http://localhost:4200","http://localhost:3000"]'
-      GRAFO0_URL: http://grafo0:8002
-      GRAFO1_URL: http://grafo1:8003
-      GRAFO2_URL: http://grafo2:8004
-      GRAFO3_URL: http://grafo3:8005
-      GRAFO4_URL: http://grafo4:8005
-    depends_on:
-      postgres:
-        condition: service_healthy
-      postgres-init:
-        condition: service_completed_successfully
-    command: >
-      python -m uvicorn backend.api.app:create_app
-      --factory
-      --host 0.0.0.0
-      --port 8000
-      --reload
-    volumes:
-      - .:/workspace
-    working_dir: /workspace
-    healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+  # ════════════════════════════════════════════════════════════════════════════
+  # TIER 1 — Inicialización de bases de datos auxiliares (grafos)
+  # Crea botsquad_grafoN si no existen. Idempotente.
+  # ════════════════════════════════════════════════════════════════════════════
 
-  # ────────────────────────────────────────────────────────────────────────────
-  # MCP Server — FastMCP v2 streamable-http (puerto 8001)
-  # Endpoint principal: http://mcp:8001/mcp
-  # ────────────────────────────────────────────────────────────────────────────
-  mcp:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile.api
-    restart: unless-stopped
-    ports:
-      - "8001:8001"
-    environment:
-      PYTHONUNBUFFERED: "1"
-      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/botsquad_studio
-      MCP_HOST: "0.0.0.0"
-      MCP_PORT: "8001"
-      SERVICE_TOKEN: ${SERVICE_TOKEN:-changeme-internal-service-token}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      postgres-init:
-        condition: service_completed_successfully
-    command: >
-      python -m backend.main_mcp
-    volumes:
-      - .:/workspace
-    working_dir: /workspace
-    healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8001/health || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  # ────────────────────────────────────────────────────────────────────────────
-  # Init Postgres — asegura que botsquad_grafo0, botsquad_grafo1 y botsquad_grafo2 existan.
-  # Se ejecuta DESPUES de que postgres esté healthy.
-  # Funciona incluso si el volumen ya tiene datos (a diferencia de initdb.d).
-  # ────────────────────────────────────────────────────────────────────────────
   postgres-init:
     image: postgres:16-alpine
+    restart: "no"
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       PGPASSWORD: postgres
     volumes:
       - ./docker/init-dbs.sql:/init.sql:ro
-    entrypoint: ["sh", "-c", "until pg_isready -h postgres -p 5432 -U postgres; do sleep 1; done && psql -v ON_ERROR_STOP=1 -h postgres -p 5432 -U postgres -d postgres -f /init.sql"]
+    entrypoint:
+      - sh
+      - -c
+      - |
+        until pg_isready -h postgres -p 5432 -U postgres; do
+          echo "[postgres-init] esperando postgres..."; sleep 2;
+        done
+        echo "[postgres-init] postgres listo — ejecutando init-dbs.sql"
+        psql -v ON_ERROR_STOP=1 -h postgres -p 5432 -U postgres -d postgres -f /init.sql
+        echo "[postgres-init] completado"
     depends_on:
       postgres:
         condition: service_healthy
-    restart: "no"
+    networks:
+      - botsquad-net
+    # podman-compose compat: service_completed_successfully no soportado;
+    # los servicios dependientes usan sleep guards en sus entrypoints.
 
-  # ────────────────────────────────────────────────────────────────────────────
-  # Grafo 0 — Diagnóstico y Comprensión (puerto 8002)
-  # WebSocket: ws://localhost:8002/ws/{feature_id}
-  # ────────────────────────────────────────────────────────────────────────────
+  # ════════════════════════════════════════════════════════════════════════════
+  # TIER 2 — Migraciones Alembic
+  # Se ejecuta DESPUÉS de postgres-init. api y mcp esperan su éxito.
+  # ════════════════════════════════════════════════════════════════════════════
+
+  migrate:
+    build:
+      context: ./backend
+    image: botsquad-studio-backend:latest
+    restart: "no"
+    environment:
+      PYTHONUNBUFFERED: "1"
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/botsquad_studio
+    entrypoint:
+      - sh
+      - -c
+      - |
+        echo "[migrate] esperando a que botsquad_studio esté accesible..."
+        python - <<'PYEOF'
+        import time, psycopg2, sys
+        for i in range(30):
+            try:
+                c = psycopg2.connect("postgresql://postgres:postgres@postgres:5432/botsquad_studio")
+                c.close()
+                print("[migrate] botsquad_studio listo")
+                sys.exit(0)
+            except Exception as e:
+                print(f"[migrate] reintentando ({i+1}/30): {e}")
+                time.sleep(3)
+        print("[migrate] timeout esperando DB")
+        sys.exit(1)
+        PYEOF
+        echo "[migrate] ejecutando alembic upgrade head"
+        python -m alembic -c backend/alembic.ini upgrade head
+        echo "[migrate] migraciones completadas"
+        echo "[migrate] sembrando usuarios fijos del sistema..."
+        python - <<'SEEDEOF'
+        import psycopg2
+        conn = psycopg2.connect("postgresql://postgres:postgres@postgres:5432/botsquad_studio")
+        cur = conn.cursor()
+        cur.execute("""
+            INSERT INTO usuarios (id, nombre, email, rol)
+            VALUES
+              ('d0e1f4db-3d1c-4d48-a15d-511095073b92', 'Maria Garcia',    'maria@botsquad.com',  'PO'),
+              ('28101c20-6916-4e89-ada2-4504cf1c2564', 'Carlos Mendiola', 'carlos@botsquad.com', 'LT')
+            ON CONFLICT (id) DO NOTHING;
+        """)
+        conn.commit()
+        cur.close()
+        conn.close()
+        print("[migrate] usuarios fijos sembrados (o ya existían)")
+        SEEDEOF
+        echo "[migrate] seed completado"
+    volumes:
+      - .:/workspace
+    working_dir: /workspace
+    depends_on:
+      postgres:
+        condition: service_healthy
+      postgres-init:
+        condition: service_started
+    networks:
+      - botsquad-net
+
+  # ════════════════════════════════════════════════════════════════════════════
+  # TIER 3 — Backend principal (API + MCP)
+  # Esperan que migrate complete exitosamente.
+  # api arranca primero; mcp espera 5s adicionales para dejar que api levante.
+  # ════════════════════════════════════════════════════════════════════════════
+
+  api:
+    build:
+      context: ./backend
+    image: botsquad-studio-backend:latest
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      PYTHONUNBUFFERED: "1"
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/botsquad_studio
+      DATABASE__DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/botsquad_studio
+      API_HOST: "0.0.0.0"
+      API__API_HOST: "0.0.0.0"
+      API_PORT: "8000"
+      API__API_PORT: "8000"
+      SECRET_KEY: ${SECRET_KEY:-changeme-use-a-real-secret-in-production}
+      API__SECRET_KEY: ${SECRET_KEY:-changeme-use-a-real-secret-in-production}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-changeme-internal-service-token}
+      SERVICE__SERVICE_TOKEN: ${SERVICE_TOKEN:-changeme-internal-service-token}
+      CORS_ORIGINS: '["http://localhost:4200","http://localhost:3000","http://localhost:8080"]'
+      API__CORS_ORIGINS: '["http://localhost:4200","http://localhost:3000","http://localhost:8080"]'
+      GRAFO0_URL: http://grafo0:8002
+      GRAFO1_URL: http://grafo1:8003
+      GRAFO2_URL: http://grafo2:8004
+      GRAFO3_URL: http://grafo3:8005
+      GRAFO4_URL: http://grafo4:8005
+      GRAFO__GRAFO0_URL: http://grafo0:8002
+      GRAFO__GRAFO1_URL: http://grafo1:8003
+      GRAFO__GRAFO2_URL: http://grafo2:8004
+      GRAFO__GRAFO3_URL: http://grafo3:8005
+      GRAFO__GRAFO4_URL: http://grafo4:8005
+    command: >
+      python -m uvicorn backend.api.app:create_app
+      --factory
+      --host 0.0.0.0
+      --port 8000
+    volumes:
+      - .:/workspace
+    working_dir: /workspace
+    depends_on:
+      postgres:
+        condition: service_healthy
+      postgres-init:
+        condition: service_started
+      migrate:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    networks:
+      - botsquad-net
+
+  mcp:
+    build:
+      context: ./backend
+    image: botsquad-studio-backend:latest
+    restart: unless-stopped
+    ports:
+      - "8001:8001"
+    environment:
+      PYTHONUNBUFFERED: "1"
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/botsquad_studio
+      DATABASE__DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/botsquad_studio
+      MCP_HOST: "0.0.0.0"
+      MCP__MCP_HOST: "0.0.0.0"
+      MCP_PORT: "8001"
+      MCP__MCP_PORT: "8001"
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-changeme-internal-service-token}
+      SERVICE__SERVICE_TOKEN: ${SERVICE_TOKEN:-changeme-internal-service-token}
+    entrypoint:
+      - sh
+      - -c
+      - |
+        echo "[mcp] esperando 5s para que api esté activo..."
+        sleep 5
+        exec python -m backend.main_mcp
+    volumes:
+      - .:/workspace
+    working_dir: /workspace
+    depends_on:
+      postgres:
+        condition: service_healthy
+      postgres-init:
+        condition: service_started
+      migrate:
+        condition: service_started
+      api:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8001/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    networks:
+      - botsquad-net
+
+  # ════════════════════════════════════════════════════════════════════════════
+  # TIER 4 — Grafos (agentes LangGraph)
+  # Cada grafo arranca con un delay escalonado para evitar race conditions en
+  # la inicialización del checkpointer y la conexión al MCP/API.
+  #
+  # grafo0 → +10s  (primero en levantar)
+  # grafo1 → +15s
+  # grafo2 → +20s
+  # grafo3 → +25s
+  # grafo4 → +30s
+  # ════════════════════════════════════════════════════════════════════════════
+
   grafo0:
     build:
       context: ./grafo_0_diagnostico
       dockerfile: Dockerfile
+    image: botsquad-studio-grafo0:latest
     restart: unless-stopped
     ports:
       - "8002:8002"
     environment:
       PYTHONUNBUFFERED: "1"
-      # Formato de logs: "console" = legible en terminal | "json" = para log aggregators
       LOG_FORMAT: "console"
-      # LLM (Azure OpenAI)
       AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}
       AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT:-}
       AZURE_OPENAI_DEPLOYMENT: ${AZURE_OPENAI_DEPLOYMENT:-gpt-4o}
       OPENAI_API_VERSION: ${OPENAI_API_VERSION:-2024-12-01-preview}
-      # Servicios internos (nombres de servicio Docker)
       MCP_SERVER_URL: http://mcp:8001
       API_BACKEND_URL: http://api:8000
       SERVICE_TOKEN: ${SERVICE_TOKEN:-changeme-internal-service-token}
-      # PostgreSQL — checkpointer LangGraph (psycopg3, DB separada)
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/botsquad_grafo0
+    entrypoint:
+      - sh
+      - -c
+      - |
+        echo "[grafo0] esperando 10s antes de arrancar..."
+        sleep 10
+        exec python -m grafo_0
+    volumes:
+      - ./grafo_0_diagnostico:/workspace
+    working_dir: /workspace
     depends_on:
       postgres:
         condition: service_healthy
       postgres-init:
-        condition: service_completed_successfully
+        condition: service_started
       api:
-        condition: service_healthy
+        condition: service_started
       mcp:
-        condition: service_healthy
-    command: python -m grafo_0
-    volumes:
-      - ./grafo_0_diagnostico:/workspace
-    working_dir: /workspace
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8002/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 20s
+    networks:
+      - botsquad-net
 
-  # ────────────────────────────────────────────────────────────────────────────
-  # Grafo 1 — Elicitación Funcional (puerto 8003)
-  # SSE: http://localhost:8003/features/{feature_id}/sse
-  # ────────────────────────────────────────────────────────────────────────────
   grafo1:
     build:
       context: ./grafo_1_elicitacion
       dockerfile: Dockerfile
+    image: botsquad-studio-grafo1:latest
     restart: unless-stopped
     ports:
       - "8003:8003"
@@ -181,33 +304,39 @@
       API_BACKEND_URL: http://api:8000
       SERVICE_TOKEN: ${SERVICE_TOKEN:-changeme-internal-service-token}
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/botsquad_grafo1
+    entrypoint:
+      - sh
+      - -c
+      - |
+        echo "[grafo1] esperando 15s antes de arrancar..."
+        sleep 15
+        exec python -m grafo_1
+    volumes:
+      - ./grafo_1_elicitacion:/workspace
+    working_dir: /workspace
     depends_on:
       postgres:
         condition: service_healthy
       postgres-init:
-        condition: service_completed_successfully
+        condition: service_started
       api:
-        condition: service_healthy
+        condition: service_started
       mcp:
-        condition: service_healthy
-    command: python -m grafo_1
-    volumes:
-      - ./grafo_1_elicitacion:/workspace
-    working_dir: /workspace
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8003/health')\" || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 25s
+    networks:
+      - botsquad-net
 
-  # ────────────────────────────────────────────────────────────────────────────
-  # Grafo 2 — Definición Técnica (puerto 8004)
-  # WebSocket: ws://localhost:8004/ws/{feature_id}
-  # ────────────────────────────────────────────────────────────────────────────
   grafo2:
     build:
       context: ./grafo_2_definicion_tecnica
       dockerfile: Dockerfile
+    image: botsquad-studio-grafo2:latest
     restart: unless-stopped
     ports:
       - "8004:8004"
@@ -222,35 +351,39 @@
       API_BACKEND_URL: http://api:8000
       SERVICE_TOKEN: ${SERVICE_TOKEN:-changeme-internal-service-token}
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/botsquad_grafo2
+    entrypoint:
+      - sh
+      - -c
+      - |
+        echo "[grafo2] esperando 20s antes de arrancar..."
+        sleep 20
+        exec python -m grafo_2
+    volumes:
+      - ./grafo_2_definicion_tecnica:/workspace
+    working_dir: /workspace
     depends_on:
       postgres:
         condition: service_healthy
       postgres-init:
-        condition: service_completed_successfully
+        condition: service_started
       api:
-        condition: service_healthy
+        condition: service_started
       mcp:
-        condition: service_healthy
-    command: python -m grafo_2
-    volumes:
-      - ./grafo_2_definicion_tecnica:/workspace
-    working_dir: /workspace
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8004/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 30s
+    networks:
+      - botsquad-net
 
-  # ────────────────────────────────────────────────────────────────────────────
-  # ────────────────────────────────────────────────────────────────────────────
-  # Grafo 3 — Generacion de Historias de Usuario (host:8006 → container:8005)
-  # WebSocket: ws://localhost:8006/ws/{feature_id}
-  # Nota: puerto host 8005 está reservado por Windows HTTP.SYS (Microsoft-HTTPAPI)
-  # ────────────────────────────────────────────────────────────────────────────
   grafo3:
     build:
       context: ./grafo_3_generacion_hu
       dockerfile: Dockerfile
+    image: botsquad-studio-grafo3:latest
     restart: unless-stopped
     ports:
       - "8006:8005"
@@ -265,34 +398,39 @@
       API_BACKEND_URL: http://api:8000
       SERVICE_TOKEN: ${SERVICE_TOKEN:-changeme-internal-service-token}
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/botsquad_grafo3
+    entrypoint:
+      - sh
+      - -c
+      - |
+        echo "[grafo3] esperando 25s antes de arrancar..."
+        sleep 25
+        exec python -m grafo_3
+    volumes:
+      - ./grafo_3_generacion_hu:/workspace
+    working_dir: /workspace
     depends_on:
       postgres:
         condition: service_healthy
       postgres-init:
-        condition: service_completed_successfully
+        condition: service_started
       api:
-        condition: service_healthy
+        condition: service_started
       mcp:
-        condition: service_healthy
-    command: python -m grafo_3
-    volumes:
-      - ./grafo_3_generacion_hu:/workspace
-    working_dir: /workspace
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8005/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 35s
+    networks:
+      - botsquad-net
 
-  # ────────────────────────────────────────────────────────────────────────────
-  # Grafo 4 — Generación de PRD (host:8007 → container:8005)
-  # WebSocket: ws://localhost:8007/ws/prds/{prd_id}
-  # Nota: puertos host 8005 y 8006 ya en uso
-  # ────────────────────────────────────────────────────────────────────────────
   grafo4:
     build:
       context: ./grafo_4_generacion_prd
       dockerfile: Dockerfile
+    image: botsquad-studio-grafo4:latest
     restart: unless-stopped
     ports:
       - "8007:8005"
@@ -307,49 +445,86 @@
       API_BACKEND_URL: http://api:8000
       SERVICE_TOKEN: ${SERVICE_TOKEN:-changeme-internal-service-token}
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/botsquad_grafo4
+    entrypoint:
+      - sh
+      - -c
+      - |
+        echo "[grafo4] esperando 30s antes de arrancar..."
+        sleep 30
+        exec python -m grafo_4
+    volumes:
+      - ./grafo_4_generacion_prd:/workspace
+    working_dir: /workspace
     depends_on:
       postgres:
         condition: service_healthy
       postgres-init:
-        condition: service_completed_successfully
+        condition: service_started
       api:
-        condition: service_healthy
+        condition: service_started
       mcp:
-        condition: service_healthy
-    command: python -m grafo_4
-    volumes:
-      - ./grafo_4_generacion_prd:/workspace
-    working_dir: /workspace
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8005/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 40s
+    networks:
+      - botsquad-net
 
-  # MCP Inspector — UI interactiva para explorar y probar las tools del MCP
-  # Proxy:   http://localhost:3000  (el inspector lo usa internamente)
-  #
-  # Cómo conectar desde el browser:
-  #   1. Abrir http://localhost:5173
-  #   2. Transport: Streamable HTTP
-  #   3. URL: http://mcp:8001/mcp
-  #      (el proxy resuelve "mcp" via red Docker interna)
-  # ────────────────────────────────────────────────────────────────────────────
+  # ════════════════════════════════════════════════════════════════════════════
+  # TIER 5 — Frontends y herramientas
+  # Portal e inspector arrancan después de api+mcp con un pequeño delay.
+  # ════════════════════════════════════════════════════════════════════════════
+
+  portal:
+    build:
+      context: ./portal
+    image: botsquad-studio-portal:latest
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    depends_on:
+      api:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    networks:
+      - botsquad-net
+
   mcp-inspector:
     image: node:20-slim
-    command: npx -y @modelcontextprotocol/inspector
+    restart: unless-stopped
     ports:
       - "5173:5173"   # Vite — Web UI
-      - "6277:6277"   # Proxy — puerto default hardcodeado en el cliente v0.15.0
+      - "6277:6277"   # Proxy — puerto default del cliente v0.15.0
     environment:
-      HOST: "0.0.0.0"              # Vite y proxy escuchan en todas las interfaces
+      HOST: "0.0.0.0"
       CLIENT_PORT: "5173"
-      SERVER_PORT: "6277"          # Debe coincidir con lo que el cliente pre-compilado espera
-      DANGEROUSLY_OMIT_AUTH: "true"  # Dev: desactiva el token de sesión
+      SERVER_PORT: "6277"
+      DANGEROUSLY_OMIT_AUTH: "true"
+    entrypoint:
+      - sh
+      - -c
+      - |
+        echo "[mcp-inspector] esperando 10s para que mcp esté activo..."
+        sleep 10
+        exec npx -y @modelcontextprotocol/inspector
     depends_on:
       mcp:
-        condition: service_healthy
-    restart: unless-stopped
+        condition: service_started
+    networks:
+      - botsquad-net
+
+# ══════════════════════════════════════════════════════════════════════════════
+networks:
+  botsquad-net:
+    driver: bridge
 
 volumes:
   postgres_data:
