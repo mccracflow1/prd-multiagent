@@ -1,17 +1,26 @@
+"""Servicio CRUD para PlanDesarrollo con soporte de upsert y aprobación."""
+from __future__ import annotations
+
 import uuid
+from datetime import datetime, timezone
 
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .base import CRUDBase
 from ..models.domain import PlanDesarrollo, EstadoPlan
 
+ESTADO_BORRADOR = EstadoPlan.BORRADOR
+
 
 class PlanDesarrolloService(CRUDBase[PlanDesarrollo]):
+    """Servicio CRUD para PlanDesarrollo con upsert por feature y aprobación."""
 
     async def get_por_feature(
         self, db: AsyncSession, *, feature_id: uuid.UUID
     ) -> PlanDesarrollo | None:
+        """Obtiene el plan de desarrollo asociado a una feature."""
         result = await db.execute(
             select(PlanDesarrollo).where(PlanDesarrollo.feature_id == feature_id)
         )
@@ -30,9 +39,11 @@ class PlanDesarrolloService(CRUDBase[PlanDesarrollo]):
         - Primera llamada: crea el plan con version=1, estado=BORRADOR.
         - Re-plan (rechazo del PO): actualiza campos, limpia datos de aprobación,
           incrementa version para trazabilidad.
-        """
-        from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+        La expresión PlanDesarrollo.__table__.c.version + 1 es necesaria porque
+        el objeto ORM no tiene la columna version disponible directamente en el
+        set_ del ON CONFLICT (se requiere referencia de columna de la tabla).
+        """
         stmt = (
             pg_insert(PlanDesarrollo)
             .values(
@@ -40,7 +51,7 @@ class PlanDesarrolloService(CRUDBase[PlanDesarrollo]):
                 feature_id=feature_id,
                 componentes_desarrollo=componentes_desarrollo,
                 total_hus_estimadas=total_hus_estimadas,
-                estado=EstadoPlan.BORRADOR,
+                estado=ESTADO_BORRADOR,
                 version=1,
             )
             .on_conflict_do_update(
@@ -48,7 +59,7 @@ class PlanDesarrolloService(CRUDBase[PlanDesarrollo]):
                 set_=dict(
                     componentes_desarrollo=componentes_desarrollo,
                     total_hus_estimadas=total_hus_estimadas,
-                    estado=EstadoPlan.BORRADOR,
+                    estado=ESTADO_BORRADOR,
                     aprobado_por=None,
                     aprobado_en=None,
                     version=PlanDesarrollo.__table__.c.version + 1,
@@ -69,7 +80,13 @@ class PlanDesarrolloService(CRUDBase[PlanDesarrollo]):
         id: uuid.UUID,
         aprobado_por: uuid.UUID | None = None,
     ) -> PlanDesarrollo | None:
-        from datetime import datetime, timezone
+        """Aprueba el plan de desarrollo.
+
+        Args:
+            db: Sesión de base de datos.
+            id: UUID del plan a aprobar.
+            aprobado_por: UUID del aprobador (opcional, puede ser None).
+        """
         plan = await self.get(db, id)
         if plan is None:
             return None

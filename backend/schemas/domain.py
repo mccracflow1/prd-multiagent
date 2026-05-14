@@ -611,3 +611,13 @@ class FeatureResumen(BaseModel):
     adrs: list[ADRRead] = Field(default_factory=list)
     nfrs: list[NFRRead] = Field(default_factory=list)
     plan_desarrollo: PlanDesarrolloRead | None = None
+
+
+class IniciarGeneracionPRDRequest(BaseModel):
+    """Body para POST /features/{fid}/iniciar-generacion-prd."""
+    hu_ids: list[uuid.UUID]
+
+
+class PrdAprobadoPayload(BaseModel):
+    """Body para PATCH /internal/features/{fid}/prd-aprobado."""
+    prd_id: str
