@@ -16,10 +16,13 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column(
-        'features',
-        sa.Column('repo_url', sa.Text(), nullable=True),
-    )
+    conn = op.get_bind()
+    exists = conn.execute(sa.text(
+        "SELECT 1 FROM information_schema.columns "
+        "WHERE table_name = 'features' AND column_name = 'repo_url'"
+    )).fetchone()
+    if not exists:
+        op.add_column('features', sa.Column('repo_url', sa.Text(), nullable=True))
 
 
 def downgrade() -> None:
