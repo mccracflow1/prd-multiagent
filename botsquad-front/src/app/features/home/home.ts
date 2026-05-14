@@ -138,8 +138,12 @@ export class Home implements OnInit, OnDestroy {
           console.log('[Home] User info stored successfully');
 
           // Guardar el token en localStorage para que /welcome lo use al construir la URL del Studio
+          const appToken = mfaResponse.values.access_token;
+          if (!appToken) {
+            throw new Error('Token de aplicación no recibido del API Gateway');
+          }
           if (typeof localStorage !== 'undefined') {
-            localStorage.setItem('auth_token', mfaResponse.values.access_token || '');
+            localStorage.setItem('auth_token', appToken);
             console.log('[Home] Token guardado en localStorage');
           }
         }),

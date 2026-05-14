@@ -21,9 +21,8 @@
   </header>
 
   <!-- Carta de bienvenida -->
-  @if (showWelcomeCard) {
-    <div class="welcome-overlay">
-      <div class="welcome-card">
+  <div class="welcome-overlay">
+    <div class="welcome-card">
 
         <div class="welcome-header">
           <div class="welcome-icon">
@@ -54,17 +53,6 @@
 
       </div>
     </div>
-  }
 
-  <!-- iframe de BotSquad Studio -->
-  @if (showIframe) {
-    <iframe
-      #iframeRef
-      class="studio-iframe"
-      [src]="studioUrl"
-      title="BotSquad Studio"
-      sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation">
-    </iframe>
-  }
 
 </div>

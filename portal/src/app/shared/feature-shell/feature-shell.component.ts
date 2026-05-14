@@ -47,7 +47,7 @@ import { StepperComponent } from '../stepper/stepper.component';
     <nav class="nav">
       <div class="logo">
         <img class="logo-img" src="assets/bs-logo.png" alt="BotSquad logo" />
-        <span class="logo-text">botsquad<span class="logo-accent">·</span>studio</span>
+        <span class="logo-text">Botsquad<span class="logo-accent">·</span>studio</span>
       </div>
 
       <!-- Slot: título de la fase (proyectado por cada feature) -->
@@ -130,12 +130,19 @@ import { StepperComponent } from '../stepper/stepper.component';
       flex-shrink: 0;
     }
 
+    @keyframes levitate {
+      0%   { transform: translateY(0px);  filter: drop-shadow(0px 5px 4px rgba(0, 0, 0, 0.30)); }
+      50%  { transform: translateY(-6px); filter: drop-shadow(0px 10px 3px rgba(0, 0, 0, 0.10)); }
+      100% { transform: translateY(0px);  filter: drop-shadow(0px 5px 4px rgba(0, 0, 0, 0.30)); }
+    }
+
     .logo-img {
-      height: 32px;
+      height: 40px;
       width: auto;
       object-fit: contain;
       display: block;
       flex-shrink: 0;
+      animation: levitate 3s ease-in-out infinite;
     }
 
     .logo-text {

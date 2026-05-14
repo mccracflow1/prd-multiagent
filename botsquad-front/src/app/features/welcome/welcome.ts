@@ -1,8 +1,8 @@
-import { Component, OnInit, ViewChild, ElementRef } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { UserInfoService } from '../../core/services/user-info.service';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-welcome',
@@ -13,18 +13,12 @@ import { UserInfoService } from '../../core/services/user-info.service';
 })
 export class Welcome implements OnInit {
 
-  @ViewChild('iframeRef') iframeRef!: ElementRef<HTMLIFrameElement>;
-
   userName: string = '';
-  showWelcomeCard = true;
-  showIframe = false;
-  studioUrl: SafeResourceUrl = '';
   errorMessage: string | null = null;
 
   constructor(
     private userInfoService: UserInfoService,
-    private router: Router,
-    private sanitizer: DomSanitizer
+    private router: Router
   ) {}
 
   ngOnInit(): void {
@@ -44,18 +38,14 @@ export class Welcome implements OnInit {
     const token = typeof localStorage !== 'undefined' ? localStorage.getItem('auth_token') : null;
 
     if (!token) {
-      console.error('[Welcome] Token no encontrado en localStorage');
+      console.error('[Welcome] Token vacío o no encontrado en localStorage. Valor actual:', JSON.stringify(token));
       this.errorMessage = 'No se pudo obtener el token de sesión. Por favor, inicia sesión nuevamente.';
       return;
     }
 
-    const studioBaseUrl = 'http://localhost:4201';
-    const url = `${studioBaseUrl}/?token=${encodeURIComponent(token)}`;
-    this.studioUrl = this.sanitizer.bypassSecurityTrustResourceUrl(url);
-
-    this.showWelcomeCard = false;
-    this.showIframe = true;
-    console.log('[Welcome] Navegando a BotSquad Studio con token en URL');
+    const url = `${environment.portalUrl}/?token=${encodeURIComponent(token)}`;
+    console.log('[Welcome] Redirigiendo a BotSquad Studio con token en URL');
+    window.location.href = url;
   }
 
   logout(): void {

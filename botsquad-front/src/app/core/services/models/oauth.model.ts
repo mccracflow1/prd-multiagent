@@ -17,7 +17,7 @@ export interface AppTokenResponse {
     group: string[];
     first_name: string;
     last_name: string;
-    access_token?: string;
+    access_token: string;
   };
   code: number;
 }

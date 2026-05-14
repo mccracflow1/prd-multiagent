@@ -6,6 +6,9 @@ export const environment = {
   production: false,
   name: 'development',
 
+  // Portal URL
+  portalUrl: 'http://localhost:4201',
+
   // OAuth Configuration
   oauth: {
     clientId: '9p7xGCyn8b3nMumEZL8obccMnIsyKI4HGQMeojW4',
