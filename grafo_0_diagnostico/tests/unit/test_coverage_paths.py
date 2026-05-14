@@ -96,13 +96,14 @@ async def test_mcp_interrupt_marcar_procesado_exitoso() -> None:
     """marcar_procesado retorna True cuando el interrupt se marca correctamente.
 
     Cubre herramientas/mcp_interrupt.py happy path de marcar_procesado.
+    marcar_procesado delega a cliente_interno.marcar_interrupt_procesado via lazy import.
     """
     from grafo_0.herramientas.mcp_interrupt import marcar_procesado
 
     with patch(
-        "grafo_0.herramientas.mcp_cliente.mcp_client.call_tool",
+        "grafo_0.servicios.cliente_interno.marcar_interrupt_procesado",
         new_callable=AsyncMock,
-        return_value={"exitoso": True},
+        return_value=True,
     ):
         result = await marcar_procesado("interrupt-id-xyz")
 
@@ -113,13 +114,14 @@ async def test_mcp_interrupt_marcar_procesado_duplicado() -> None:
     """marcar_procesado retorna False cuando el interrupt ya fue respondido (duplicado).
 
     Cubre herramientas/mcp_interrupt.py rama exitoso=False.
+    marcar_procesado delega a cliente_interno.marcar_interrupt_procesado via lazy import.
     """
     from grafo_0.herramientas.mcp_interrupt import marcar_procesado
 
     with patch(
-        "grafo_0.herramientas.mcp_cliente.mcp_client.call_tool",
+        "grafo_0.servicios.cliente_interno.marcar_interrupt_procesado",
         new_callable=AsyncMock,
-        return_value={"exitoso": False},
+        return_value=False,
     ):
         result = await marcar_procesado("interrupt-id-xyz")
 
@@ -127,11 +129,11 @@ async def test_mcp_interrupt_marcar_procesado_duplicado() -> None:
 
 
 async def test_mcp_contexto_error_path_via_wrapped() -> None:
-    """leer_contexto_feature exception handler se ejecuta cuando call_tool falla.
+    """leer_contexto_sesion exception handler se ejecuta cuando call_tool falla.
 
     Cubre herramientas/mcp_contexto.py exception path (líneas 40-43) via __wrapped__.
     """
-    from grafo_0.herramientas.mcp_contexto import leer_contexto_feature
+    from grafo_0.herramientas.mcp_contexto import leer_contexto_sesion
 
     with patch(
         "grafo_0.herramientas.mcp_cliente.mcp_client.call_tool",
@@ -139,7 +141,7 @@ async def test_mcp_contexto_error_path_via_wrapped() -> None:
         side_effect=RuntimeError("MCP caído"),
     ), pytest.raises(RuntimeError, match="MCP caído"):
         # __wrapped__ bypasses the tenacity retry decorator (no waits)
-        await leer_contexto_feature.__wrapped__("test-feature-id")  # type: ignore[attr-defined]
+        await leer_contexto_sesion.__wrapped__("test-feature-id")  # type: ignore[attr-defined]
 
 
 async def test_mcp_sesion_se_diag_error_path_via_wrapped() -> None:

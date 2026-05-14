@@ -22,8 +22,11 @@ def configure_tracing(otlp_endpoint: str = "") -> None:
 
             exporter = OTLPSpanExporter(endpoint=otlp_endpoint)
             _provider.add_span_processor(BatchSpanProcessor(exporter))
-        except Exception:
-            pass  # OTLP opcional — no bloquea el arranque
+        except Exception as exc:  # noqa: BLE001 — OTLP opcional, no bloquea el arranque
+            import logging as _logging
+            _logging.getLogger(__name__).warning(
+                "OTLP exporter no disponible; trazas deshabilitadas: %s", exc
+            )
 
     trace.set_tracer_provider(_provider)
     _tracer = trace.get_tracer("grafo_2_definicion_tecnica")

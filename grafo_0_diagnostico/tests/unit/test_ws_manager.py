@@ -244,7 +244,7 @@ async def test_push_interrupt_activo_envia_interrupt_hitl() -> None:
     ws = _make_ws()
 
     interrupt_activo = {
-        "interrupt_id": "iid-123",
+        "id": "iid-123",
         "tipo": "DIAGNOSTICO_REVISION",
         "estado": "ESPERANDO_RESPUESTA",
         "payload": {"se_diag": {}},
@@ -269,7 +269,7 @@ async def test_connect_con_interrupt_activo_llama_push() -> None:
         ws = _make_ws()
 
         interrupt_activo = {
-            "interrupt_id": "iid-456",
+            "id": "iid-456",
             "tipo": "COMPRENSION_REVISION",
             "estado": "ESPERANDO_RESPUESTA",
             "payload": {},
