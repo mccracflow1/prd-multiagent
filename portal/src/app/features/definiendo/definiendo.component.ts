@@ -212,6 +212,32 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
     return this.expandedCards().has(key);
   }
 
+  getVisibleLinesCount(panelWidth: number): number {
+    return Math.floor(panelWidth / 20);
+  }
+
+  shouldShowExpandButton(key: string, content: string | undefined | null): boolean {
+    if (!this.panelAbierto() || !content) return false;
+    const lines = this.countContentLines(content, this.panelWidth());
+    return lines > 3 && !this.isExpanded(key);
+  }
+
+  countContentLines(text: string, panelWidth: number = 380): number {
+    if (!text) return 0;
+    // Ancho disponible menos padding lateral (~24px), ~6.6px por caracter a font-size 12px
+    const charsPerLine = Math.floor((panelWidth - 24) / 6.6);
+    const naturalLines = text.split('\n');
+    return naturalLines.reduce((total, line) => {
+      return total + Math.max(1, Math.ceil((line.length || 1) / charsPerLine));
+    }, 0);
+  }
+
+  shouldCollapseCard(key: string, content: string | undefined | null): boolean {
+    if (!this.panelAbierto()) return false;
+    if (!content) return false;
+    return this.countContentLines(content, this.panelWidth()) > 3 && !this.isExpanded(key);
+  }
+
   // Contenido del GI Borrador aplanado y listo para el template.
   // getGiBorrador() ya fusiona GI_BORRADOR + CONTEXTO_SESION — el resultado
   // viene directamente con los campos en el nivel raíz (casosDeUso, reglasNegocio…).
@@ -348,6 +374,13 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
           this.chatEl.nativeElement.scrollTop = this.chatEl.nativeElement.scrollHeight;
         }
       }, 50);
+    });
+
+    // Resetear tarjetas expandidas cuando el panel se cierra
+    effect(() => {
+      if (!this.panelAbierto()) {
+        this.expandedCards.set(new Set());
+      }
     });
   }
 
@@ -1101,6 +1134,7 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
 
   chipClase(subagente: string): string { return chipClasePor(subagente); }
   isString(val: unknown): boolean      { return typeof val === 'string'; }
+  toStr(val: any): string              { if (!val) return ''; if (typeof val === 'string') return val; if (Array.isArray(val)) return val.join(', '); return String(val); }
 
   /** Devuelve la clase CSS de color de burbuja según el subagente */
   bubbleAgentClase(subagente: string): string {
