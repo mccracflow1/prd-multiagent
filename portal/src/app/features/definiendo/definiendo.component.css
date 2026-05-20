@@ -433,9 +433,10 @@
   display: flex; gap: 0; align-items: flex-start;
   border-radius: 8px; padding: 10px 12px;
   border-left: 2px solid transparent; background: var(--bg-card);
-  position: relative; cursor: pointer;
+  position: relative; cursor: default;
   transition: box-shadow 0.2s;
 }
+.ci-card-expandable { cursor: pointer; }
 .ci-card-collapsed .ci-body { max-height: 56px; overflow: hidden; position: relative; }
 .ci-card-collapsed .ci-body::after {
   content: '';

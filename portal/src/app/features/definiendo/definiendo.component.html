@@ -377,7 +377,7 @@
               <!-- ── Resumen ─────────────────────────────────────────── -->
               @if (giTab() === 'resumen') {
                 @if (c['alcanceMVP']) {
-                  <div class="ci-card ci-card-indigo" [class.ci-card-collapsed]="shouldCollapseCard('res-alcance', c['alcanceMVP'])" (click)="toggleCard('res-alcance')">
+                   <div class="ci-card ci-card-indigo" [class.ci-card-collapsed]="shouldCollapseCard('res-alcance', c['alcanceMVP'])" [class.ci-card-expandable]="isExpanded('res-alcance') || shouldShowExpandButton('res-alcance', c['alcanceMVP'])" (click)="toggleCard('res-alcance')">
                     
                     <div class="ci-body"><span class="ci-label">Alcance MVP</span><p class="ci-value">{{ c['alcanceMVP'] }}</p>
                       @if (shouldShowExpandButton('res-alcance', c['alcanceMVP'])) {
@@ -388,7 +388,7 @@
                     </div>
                   </div>
                 } @else if (c['alcance']) {
-                  <div class="ci-card ci-card-indigo" [class.ci-card-collapsed]="shouldCollapseCard('res-alcance', c['alcance'])" (click)="toggleCard('res-alcance')">
+                   <div class="ci-card ci-card-indigo" [class.ci-card-collapsed]="shouldCollapseCard('res-alcance', c['alcance'])" [class.ci-card-expandable]="isExpanded('res-alcance') || shouldShowExpandButton('res-alcance', c['alcance'])" (click)="toggleCard('res-alcance')">
                     
                     <div class="ci-body"><span class="ci-label">Alcance MVP</span><p class="ci-value">{{ c['alcance'] }}</p>
                       @if (shouldShowExpandButton('res-alcance', c['alcance'])) {
@@ -400,7 +400,7 @@
                   </div>
                 }
                 @if (c['flujoExtremoAExtremo']) {
-                  <div class="ci-card ci-card-slate" [class.ci-card-collapsed]="shouldCollapseCard('res-flujo', c['flujoExtremoAExtremo'])" (click)="toggleCard('res-flujo')">
+                   <div class="ci-card ci-card-slate" [class.ci-card-collapsed]="shouldCollapseCard('res-flujo', c['flujoExtremoAExtremo'])" [class.ci-card-expandable]="isExpanded('res-flujo') || shouldShowExpandButton('res-flujo', c['flujoExtremoAExtremo'])" (click)="toggleCard('res-flujo')">
                     
                     <div class="ci-body"><span class="ci-label">Flujo Extremo a Extremo</span><p class="ci-value">{{ c['flujoExtremoAExtremo'] }}</p>
                       @if (shouldShowExpandButton('res-flujo', c['flujoExtremoAExtremo'])) {
@@ -412,7 +412,7 @@
                   </div>
                 }
                 @if (c['segmentacion']) {
-                  <div class="ci-card ci-card-blue" [class.ci-card-collapsed]="shouldCollapseCard('res-seg', c['justificacionSegmentacion'] || c['segmentacion'])" (click)="toggleCard('res-seg')">
+                   <div class="ci-card ci-card-blue" [class.ci-card-collapsed]="shouldCollapseCard('res-seg', c['justificacionSegmentacion'] || c['segmentacion'])" [class.ci-card-expandable]="isExpanded('res-seg') || shouldShowExpandButton('res-seg', c['justificacionSegmentacion'] || c['segmentacion'])" (click)="toggleCard('res-seg')">
                     
                     <div class="ci-body"><span class="ci-label">Segmentacion <span class="ci-tag ci-tag-blue">{{ c['segmentacion'] }}</span></span>
                       @if (c['justificacionSegmentacion']) { <p class="ci-value">{{ c['justificacionSegmentacion'] }}</p> }
@@ -446,7 +446,7 @@
               <!-- ── Casos de Uso ────────────────────────────────────── -->
               @if (giTab() === 'casos') {
                 @for (cu of c['casosDeUso']; track $index) {
-                  <div class="ci-card ci-card-blue" [class.ci-card-collapsed]="shouldCollapseCard('cu-'+$index, (cu['precondiciones'] ? cu['precondiciones'] + '\n' : '') + (cu['flujoNormal'] ? (isString(cu['flujoNormal']) ? cu['flujoNormal'] : $any(cu['flujoNormal']).join(' ')) : cu['titulo']) + (cu['flujoAlternativo'] ? '\n' + (isString(cu['flujoAlternativo']) ? cu['flujoAlternativo'] : $any(cu['flujoAlternativo']).join(' ')) : ''))" (click)="toggleCard('cu-'+$index)">
+                   <div class="ci-card ci-card-blue" [class.ci-card-collapsed]="shouldCollapseCard('cu-'+$index, (cu['precondiciones'] ? cu['precondiciones'] + '\n' : '') + (cu['flujoNormal'] ? (isString(cu['flujoNormal']) ? cu['flujoNormal'] : $any(cu['flujoNormal']).join(' ')) : cu['titulo']) + (cu['flujoAlternativo'] ? '\n' + (isString(cu['flujoAlternativo']) ? cu['flujoAlternativo'] : $any(cu['flujoAlternativo']).join(' ')) : ''))" [class.ci-card-expandable]="isExpanded('cu-'+$index) || shouldShowExpandButton('cu-'+$index, (cu['precondiciones'] ? cu['precondiciones'] + '\n' : '') + (cu['flujoNormal'] ? (isString(cu['flujoNormal']) ? cu['flujoNormal'] : $any(cu['flujoNormal']).join(' ')) : cu['titulo']) + (cu['flujoAlternativo'] ? '\n' + (isString(cu['flujoAlternativo']) ? cu['flujoAlternativo'] : $any(cu['flujoAlternativo']).join(' ')) : ''))" (click)="toggleCard('cu-'+$index)">
                     
                     <div class="ci-body">
                       <span class="ci-label">
@@ -496,7 +496,7 @@
                 @if (c['reglasNegocio']?.length) {
                   <div class="gi-group-hdr"><span class="gi-group-lbl">Reglas de Negocio</span><span class="gi-group-cnt">{{ c['reglasNegocio'].length }}</span></div>
                   @for (r of c['reglasNegocio']; track $index) {
-                    <div class="ci-card ci-card-amber" [class.ci-card-collapsed]="shouldCollapseCard('rn-'+$index, r['descripcion'] + (r['condicion'] ? '\n' + r['condicion'] : ''))" (click)="toggleCard('rn-'+$index)">
+                     <div class="ci-card ci-card-amber" [class.ci-card-collapsed]="shouldCollapseCard('rn-'+$index, r['descripcion'] + (r['condicion'] ? '\n' + r['condicion'] : ''))" [class.ci-card-expandable]="isExpanded('rn-'+$index) || shouldShowExpandButton('rn-'+$index, r['descripcion'] + (r['condicion'] ? '\n' + r['condicion'] : ''))" (click)="toggleCard('rn-'+$index)">
                       <div class="ci-body">
                         <span class="ci-label">{{ r['id'] || 'RN' }}
                           @if (r['tipo']) { <span class="ci-tag ci-tag-amber">{{ r['tipo'] }}</span> }
@@ -513,7 +513,7 @@
                 @if (c['criteriosAceptacion']?.length) {
                   <div class="gi-group-hdr gi-group-sep"><span class="gi-group-lbl">Criterios de Aceptación</span><span class="gi-group-cnt gi-group-cnt-amber">{{ c['criteriosAceptacion'].length }}</span></div>
                   @for (ca of c['criteriosAceptacion']; track $index) {
-                    <div class="ci-card ci-card-green" [class.ci-card-collapsed]="shouldCollapseCard('ca2-'+$index, ca['descripcion'])" (click)="toggleCard('ca2-'+$index)">
+                     <div class="ci-card ci-card-green" [class.ci-card-collapsed]="shouldCollapseCard('ca2-'+$index, ca['descripcion'])" [class.ci-card-expandable]="isExpanded('ca2-'+$index) || shouldShowExpandButton('ca2-'+$index, ca['descripcion'])" (click)="toggleCard('ca2-'+$index)">
                       <div class="ci-body">
                         <span class="ci-label">{{ ca['id'] || 'CA' }}
                           @if (ca['moscow']) { <span class="ci-tag ci-tag-green">{{ ca['moscow'] }}</span> }
@@ -530,7 +530,7 @@
                 @if (c['calidadRequisitos']?.length) {
                   <div class="gi-group-hdr gi-group-sep"><span class="gi-group-lbl">Calidad de Requisitos</span><span class="gi-group-cnt gi-group-cnt-amber">{{ c['calidadRequisitos'].length }}</span></div>
                   @for (qr of c['calidadRequisitos']; track $index) {
-                    <div class="ci-card ci-card-red" [class.ci-card-collapsed]="shouldCollapseCard('qr-'+$index, qr['descripcionProblema'] + (qr['accionRequerida'] ? '\n' + qr['accionRequerida'] : ''))" (click)="toggleCard('qr-'+$index)">
+                     <div class="ci-card ci-card-red" [class.ci-card-collapsed]="shouldCollapseCard('qr-'+$index, qr['descripcionProblema'] + (qr['accionRequerida'] ? '\n' + qr['accionRequerida'] : ''))" [class.ci-card-expandable]="isExpanded('qr-'+$index) || shouldShowExpandButton('qr-'+$index, qr['descripcionProblema'] + (qr['accionRequerida'] ? '\n' + qr['accionRequerida'] : ''))" (click)="toggleCard('qr-'+$index)">
                       <div class="ci-body">
                         <span class="ci-label">{{ qr['requisitoId'] }} <span class="ci-tag ci-tag-amber">{{ qr['dimensionFallida'] }}</span></span>
                         <p class="ci-value">{{ qr['descripcionProblema'] }}</p>
@@ -549,7 +549,7 @@
                 @if (c['entidadesDatos']?.length) {
                   <div class="gi-group-hdr"><span class="gi-group-lbl">Entidades de Datos</span><span class="gi-group-cnt">{{ c['entidadesDatos'].length }}</span></div>
                   @for (e of c['entidadesDatos']; track $index) {
-                    <div class="ci-card ci-card-blue" [class.ci-card-collapsed]="shouldCollapseCard('ed-'+$index, (e['owner'] ? e['owner'] + '\n' : '') + (e['cicloVida'] || e['nombre']))" (click)="toggleCard('ed-'+$index)">
+                     <div class="ci-card ci-card-blue" [class.ci-card-collapsed]="shouldCollapseCard('ed-'+$index, (e['owner'] ? e['owner'] + '\n' : '') + (e['cicloVida'] || e['nombre']))" [class.ci-card-expandable]="isExpanded('ed-'+$index) || shouldShowExpandButton('ed-'+$index, (e['owner'] ? e['owner'] + '\n' : '') + (e['cicloVida'] || e['nombre']))" (click)="toggleCard('ed-'+$index)">
                       <div class="ci-body">
                         <span class="ci-label">{{ e['nombre'] }}
                           @if (e['accion']) { <span class="ci-tag ci-tag-blue">{{ e['accion'] }}</span> }
@@ -567,7 +567,7 @@
                 @if (c['requisitosLegales']?.length) {
                   <div class="gi-group-hdr gi-group-sep"><span class="gi-group-lbl">Requisitos Legales</span><span class="gi-group-cnt gi-group-cnt-amber">{{ c['requisitosLegales'].length }}</span></div>
                   @for (rl of c['requisitosLegales']; track $index) {
-                    <div class="ci-card ci-card-red" [class.ci-card-collapsed]="shouldCollapseCard('rl-'+$index, rl['descripcion'])" (click)="toggleCard('rl-'+$index)">
+                     <div class="ci-card ci-card-red" [class.ci-card-collapsed]="shouldCollapseCard('rl-'+$index, rl['descripcion'])" [class.ci-card-expandable]="isExpanded('rl-'+$index) || shouldShowExpandButton('rl-'+$index, rl['descripcion'])" (click)="toggleCard('rl-'+$index)">
                       <div class="ci-body">
                         <span class="ci-label">{{ rl['tipo'] }}
                           @if (rl['aplicable'] === false) { <span class="ci-tag ci-tag-slate">NO APLICA</span> }
@@ -587,7 +587,7 @@
                 @if (c['vaciosDetectados']?.length) {
                   <div class="gi-group-hdr"><span class="gi-group-lbl">Vacíos Detectados</span><span class="gi-group-cnt gi-group-cnt-amber">{{ c['vaciosDetectados'].length }}</span></div>
                   @for (v of c['vaciosDetectados']; track $index) {
-                    <div class="ci-card ci-card-amber" [class.ci-card-collapsed]="shouldCollapseCard('vd-'+$index, v['descripcion'])" (click)="toggleCard('vd-'+$index)"><div class="ci-body"><span class="ci-label">{{ v['area'] }}</span><p class="ci-value">{{ v['descripcion'] }}</p>
+                                         <div class="ci-card ci-card-amber" [class.ci-card-collapsed]="shouldCollapseCard('vd-'+$index, v['descripcion'])" [class.ci-card-expandable]="isExpanded('vd-'+$index) || shouldShowExpandButton('vd-'+$index, v['descripcion'])" (click)="toggleCard('vd-'+$index)"><div class="ci-body"><span class="ci-label">{{ v['area'] }}</span><p class="ci-value">{{ v['descripcion'] }}</p>
                       @if (shouldShowExpandButton('vd-'+$index, v['descripcion'])) {
                         <button class="ci-expand-btn" (click)="toggleCard('vd-'+$index); $event.stopPropagation()">Ver más <svg viewBox="0 0 16 16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
                       }
@@ -597,7 +597,7 @@
                 @if (c['supuestosImplicitos']?.length) {
                   <div class="gi-group-hdr gi-group-sep"><span class="gi-group-lbl">Supuestos Implícitos</span><span class="gi-group-cnt gi-group-cnt-amber">{{ c['supuestosImplicitos'].length }}</span></div>
                   @for (s of c['supuestosImplicitos']; track $index) {
-                    <div class="ci-card ci-card-red" [class.ci-card-collapsed]="shouldCollapseCard('si-'+$index, s['supuesto'])" (click)="toggleCard('si-'+$index)"><div class="ci-body"><span class="ci-label">Supuesto</span><p class="ci-value">{{ s['supuesto'] }}</p>@if (s['riesgo']) { <span class="ci-tag ci-tag-amber">{{ s['riesgo'] }}</span> }
+                                         <div class="ci-card ci-card-red" [class.ci-card-collapsed]="shouldCollapseCard('si-'+$index, s['supuesto'])" [class.ci-card-expandable]="isExpanded('si-'+$index) || shouldShowExpandButton('si-'+$index, s['supuesto'])" (click)="toggleCard('si-'+$index)"><div class="ci-body"><span class="ci-label">Supuesto</span><p class="ci-value">{{ s['supuesto'] }}</p>@if (s['riesgo']) { <span class="ci-tag ci-tag-amber">{{ s['riesgo'] }}</span> }
                       @if (shouldShowExpandButton('si-'+$index, s['supuesto'])) {
                         <button class="ci-expand-btn" (click)="toggleCard('si-'+$index); $event.stopPropagation()">Ver más <svg viewBox="0 0 16 16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
                       }
@@ -607,7 +607,7 @@
                 @if (c['requirementsSmells']?.length) {
                   <div class="gi-group-hdr gi-group-sep"><span class="gi-group-lbl">Requirements Smells</span><span class="gi-group-cnt gi-group-cnt-amber">{{ c['requirementsSmells'].length }}</span></div>
                   @for (rs of c['requirementsSmells']; track $index) {
-                    <div class="ci-card ci-card-amber" [class.ci-card-collapsed]="shouldCollapseCard('rs-'+$index, rs['texto'] + (rs['sugerencia'] ? '\n' + rs['sugerencia'] : ''))" (click)="toggleCard('rs-'+$index)"><div class="ci-body">
+                                         <div class="ci-card ci-card-amber" [class.ci-card-collapsed]="shouldCollapseCard('rs-'+$index, rs['texto'] + (rs['sugerencia'] ? '\n' + rs['sugerencia'] : ''))" [class.ci-card-expandable]="isExpanded('rs-'+$index) || shouldShowExpandButton('rs-'+$index, rs['texto'] + (rs['sugerencia'] ? '\n' + rs['sugerencia'] : ''))" (click)="toggleCard('rs-'+$index)"><div class="ci-body">
                       <span class="ci-label">{{ rs['tipo'] }}</span>
                       <p class="ci-value">{{ rs['texto'] }}</p>
                       @if (rs['sugerencia']) { <p class="ci-value ci-value-muted" style="font-size:11px">Sugerencia: {{ rs['sugerencia'] }}</p> }
@@ -620,7 +620,7 @@
                 @if (c['ambiguedadesFuncionales']?.length) {
                   <div class="gi-group-hdr gi-group-sep"><span class="gi-group-lbl">Ambigüedades Funcionales</span><span class="gi-group-cnt gi-group-cnt-amber">{{ c['ambiguedadesFuncionales'].length }}</span></div>
                   @for (a of c['ambiguedadesFuncionales']; track $index) {
-                    <div class="ci-card ci-card-amber" [class.ci-card-collapsed]="shouldCollapseCard('af-'+$index, (a['pregunta'] || '') + (a['contexto'] ? '\n' + a['contexto'] : ''))" (click)="toggleCard('af-'+$index)"><div class="ci-body">
+                                         <div class="ci-card ci-card-amber" [class.ci-card-collapsed]="shouldCollapseCard('af-'+$index, (a['pregunta'] || '') + (a['contexto'] ? '\n' + a['contexto'] : ''))" [class.ci-card-expandable]="isExpanded('af-'+$index) || shouldShowExpandButton('af-'+$index, (a['pregunta'] || '') + (a['contexto'] ? '\n' + a['contexto'] : ''))" (click)="toggleCard('af-'+$index)"><div class="ci-body">
                       @if (a['tipo']) { <span class="ci-label">{{ a['tipo'] }}</span> }
                       @if (a['pregunta']) { <p class="ci-value">{{ a['pregunta'] }}</p> }
                       @if (a['contexto']) { <p class="ci-value ci-value-muted" style="font-size:11px">{{ a['contexto'] }}</p> }
@@ -633,7 +633,7 @@
                 @if (c['itemsAbiertos']?.length) {
                   <div class="gi-group-hdr gi-group-sep"><span class="gi-group-lbl">Ítems Abiertos</span><span class="gi-group-cnt gi-group-cnt-amber">{{ c['itemsAbiertos'].length }}</span></div>
                   @for (ia of c['itemsAbiertos']; track $index) {
-                    <div class="ci-card ci-card-red" [class.ci-card-collapsed]="shouldCollapseCard('ia-'+$index, (isString(ia) ? ia : ia['descripcion']) + (ia['justificacion'] ? '\n' + ia['justificacion'] : ''))" (click)="toggleCard('ia-'+$index)"><div class="ci-body">
+                                         <div class="ci-card ci-card-red" [class.ci-card-collapsed]="shouldCollapseCard('ia-'+$index, (isString(ia) ? ia : ia['descripcion']) + (ia['justificacion'] ? '\n' + ia['justificacion'] : ''))" [class.ci-card-expandable]="isExpanded('ia-'+$index) || shouldShowExpandButton('ia-'+$index, (isString(ia) ? ia : ia['descripcion']) + (ia['justificacion'] ? '\n' + ia['justificacion'] : ''))" (click)="toggleCard('ia-'+$index)"><div class="ci-body">
                       @if (ia['id']) { <span class="ci-label">{{ ia['id'] }}</span> }
                       <p class="ci-value">{{ isString(ia) ? ia : ia['descripcion'] }}</p>
                       @if (ia['justificacion']) { <p class="ci-value ci-value-muted" style="font-size:11px">{{ ia['justificacion'] }}</p> }
@@ -650,7 +650,7 @@
                 @if (c['dependenciasEntreRequisitos']?.length) {
                   <div class="gi-group-hdr"><span class="gi-group-lbl">Dependencias entre Requisitos</span><span class="gi-group-cnt">{{ c['dependenciasEntreRequisitos'].length }}</span></div>
                   @for (d of c['dependenciasEntreRequisitos']; track $index) {
-                    <div class="ci-card ci-card-slate" [class.ci-card-collapsed]="shouldCollapseCard('dep-'+$index, (reqLookup()[d['requisitoOrigen']] || '') + ' ' + (reqLookup()[d['requisitoDependiente']] || ''))" (click)="toggleCard('dep-'+$index)"><div class="ci-body">
+                                         <div class="ci-card ci-card-slate" [class.ci-card-collapsed]="shouldCollapseCard('dep-'+$index, (reqLookup()[d['requisitoOrigen']] || '') + ' ' + (reqLookup()[d['requisitoDependiente']] || ''))" [class.ci-card-expandable]="isExpanded('dep-'+$index) || shouldShowExpandButton('dep-'+$index, (reqLookup()[d['requisitoOrigen']] || '') + ' ' + (reqLookup()[d['requisitoDependiente']] || ''))" (click)="toggleCard('dep-'+$index)"><div class="ci-body">
                       <span class="ci-label">
                         <span class="ci-tag ci-tag-slate">{{ d['requisitoOrigen'] }}</span>
                         → <span class="ci-tag ci-tag-slate">{{ d['requisitoDependiente'] }}</span>
@@ -678,7 +678,7 @@
                 @if (c['interaccionesNoTriviales']?.length) {
                   <div class="gi-group-hdr gi-group-sep"><span class="gi-group-lbl">Interacciones No Triviales</span><span class="gi-group-cnt">{{ c['interaccionesNoTriviales'].length }}</span></div>
                   @for (i of c['interaccionesNoTriviales']; track $index) {
-                    <div class="ci-card ci-card-indigo" [class.ci-card-collapsed]="shouldCollapseCard('int-'+$index, isString(i) ? i : i['descripcion'])" (click)="toggleCard('int-'+$index)"><div class="ci-body">
+                                         <div class="ci-card ci-card-indigo" [class.ci-card-collapsed]="shouldCollapseCard('int-'+$index, isString(i) ? i : i['descripcion'])" [class.ci-card-expandable]="isExpanded('int-'+$index) || shouldShowExpandButton('int-'+$index, isString(i) ? i : i['descripcion'])" (click)="toggleCard('int-'+$index)"><div class="ci-body">
                       @if (i['tipo']) { <span class="ci-label">{{ i['tipo'] }}</span> }
                       <p class="ci-value">{{ isString(i) ? i : i['descripcion'] }}</p>
                       @if (shouldShowExpandButton('int-'+$index, isString(i) ? i : i['descripcion'])) {
@@ -690,7 +690,7 @@
                 @if (c['restriccionesExternas']?.length) {
                   <div class="gi-group-hdr gi-group-sep"><span class="gi-group-lbl">Restricciones Externas</span><span class="gi-group-cnt gi-group-cnt-amber">{{ c['restriccionesExternas'].length }}</span></div>
                   @for (r of c['restriccionesExternas']; track $index) {
-                    <div class="ci-card ci-card-amber" [class.ci-card-collapsed]="shouldCollapseCard('re-'+$index, isString(r) ? r : r['descripcion'])" (click)="toggleCard('re-'+$index)"><div class="ci-body">
+                                         <div class="ci-card ci-card-amber" [class.ci-card-collapsed]="shouldCollapseCard('re-'+$index, isString(r) ? r : r['descripcion'])" [class.ci-card-expandable]="isExpanded('re-'+$index) || shouldShowExpandButton('re-'+$index, isString(r) ? r : r['descripcion'])" (click)="toggleCard('re-'+$index)"><div class="ci-body">
                       @if (r['sistema']) { <span class="ci-label">{{ r['sistema'] }}</span> }
                       <p class="ci-value">{{ isString(r) ? r : r['descripcion'] }}</p>
                       @if (shouldShowExpandButton('re-'+$index, isString(r) ? r : r['descripcion'])) {
@@ -706,7 +706,7 @@
                 @if (c['criteriosAceptacionPreliminares']?.length) {
                   <div class="gi-group-hdr"><span class="gi-group-lbl">Criterios de Aceptación</span><span class="gi-group-cnt">{{ c['criteriosAceptacionPreliminares'].length }}</span></div>
                   @for (ca of c['criteriosAceptacionPreliminares']; track $index) {
-                    <div class="ci-card ci-card-green" [class.ci-card-collapsed]="shouldCollapseCard('ca-'+$index, isString(ca) ? ca : ca['descripcion'])" (click)="toggleCard('ca-'+$index)"><div class="ci-body">
+                                         <div class="ci-card ci-card-green" [class.ci-card-collapsed]="shouldCollapseCard('ca-'+$index, isString(ca) ? ca : ca['descripcion'])" [class.ci-card-expandable]="isExpanded('ca-'+$index) || shouldShowExpandButton('ca-'+$index, isString(ca) ? ca : ca['descripcion'])" (click)="toggleCard('ca-'+$index)"><div class="ci-body">
                       <span class="ci-label">
                         @if (ca['id']) { {{ ca['id'] }} }
                         @if (ca['moscow']) { <span class="ci-tag ci-tag-blue">{{ ca['moscow'] }}</span> }
@@ -722,7 +722,7 @@
                 @if (c['requisitosTransicion']?.length) {
                   <div class="gi-group-hdr gi-group-sep"><span class="gi-group-lbl">Requisitos de Transición</span><span class="gi-group-cnt">{{ c['requisitosTransicion'].length }}</span></div>
                   @for (rt of c['requisitosTransicion']; track $index) {
-                    <div class="ci-card ci-card-slate" [class.ci-card-collapsed]="shouldCollapseCard('rt-'+$index, (isString(rt) ? rt : rt['descripcion']) + (rt['impactoUsuario'] ? '\n' + rt['impactoUsuario'] : ''))" (click)="toggleCard('rt-'+$index)"><div class="ci-body">
+                                         <div class="ci-card ci-card-slate" [class.ci-card-collapsed]="shouldCollapseCard('rt-'+$index, (isString(rt) ? rt : rt['descripcion']) + (rt['impactoUsuario'] ? '\n' + rt['impactoUsuario'] : ''))" [class.ci-card-expandable]="isExpanded('rt-'+$index) || shouldShowExpandButton('rt-'+$index, (isString(rt) ? rt : rt['descripcion']) + (rt['impactoUsuario'] ? '\n' + rt['impactoUsuario'] : ''))" (click)="toggleCard('rt-'+$index)"><div class="ci-body">
                       <p class="ci-value">{{ isString(rt) ? rt : rt['descripcion'] }}</p>
                       @if (rt['impactoUsuario']) { <p class="ci-value ci-value-muted" style="font-size:11px">Impacto usuario: {{ rt['impactoUsuario'] }}</p> }
                       @if (shouldShowExpandButton('rt-'+$index, (isString(rt) ? rt : rt['descripcion']) + (rt['impactoUsuario'] ? '\n' + rt['impactoUsuario'] : ''))) {
@@ -734,7 +734,7 @@
                 @if (c['stakeholdersIREB']?.length) {
                   <div class="gi-group-hdr gi-group-sep"><span class="gi-group-lbl">Stakeholders</span><span class="gi-group-cnt">{{ c['stakeholdersIREB'].length }}</span></div>
                   @for (sh of c['stakeholdersIREB']; track $index) {
-                    <div class="ci-card ci-card-blue" [class.ci-card-collapsed]="shouldCollapseCard('sh-'+$index, sh['requisitoORestriccion'])" (click)="toggleCard('sh-'+$index)"><div class="ci-body">
+                                         <div class="ci-card ci-card-blue" [class.ci-card-collapsed]="shouldCollapseCard('sh-'+$index, sh['requisitoORestriccion'])" [class.ci-card-expandable]="isExpanded('sh-'+$index) || shouldShowExpandButton('sh-'+$index, sh['requisitoORestriccion'])" (click)="toggleCard('sh-'+$index)"><div class="ci-body">
                       <span class="ci-label">{{ sh['nombre'] || sh }}
                         @if (sh['categoria']) { <span class="ci-tag ci-tag-blue">{{ sh['categoria'] }}</span> }
                       </span>
@@ -746,7 +746,7 @@
                   }
                 }
                 @if (c['impactoEsquema']) {
-                  <div class="ci-card ci-card-amber" [class.ci-card-collapsed]="shouldCollapseCard('tr-esquema', c['impactoEsquema'])" (click)="toggleCard('tr-esquema')"><div class="ci-body"><span class="ci-label">Impacto en Esquema</span><p class="ci-value">{{ c['impactoEsquema'] }}</p>
+                                     <div class="ci-card ci-card-amber" [class.ci-card-collapsed]="shouldCollapseCard('tr-esquema', c['impactoEsquema'])" [class.ci-card-expandable]="isExpanded('tr-esquema') || shouldShowExpandButton('tr-esquema', c['impactoEsquema'])" (click)="toggleCard('tr-esquema')"><div class="ci-body"><span class="ci-label">Impacto en Esquema</span><p class="ci-value">{{ c['impactoEsquema'] }}</p>
                     @if (shouldShowExpandButton('tr-esquema', c['impactoEsquema'])) {
                       <button class="ci-expand-btn" (click)="toggleCard('tr-esquema'); $event.stopPropagation()">Ver más <svg viewBox="0 0 16 16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
                     }
@@ -759,7 +759,7 @@
                 @if (c['flujosUX']?.length) {
                   <div class="gi-group-hdr"><span class="gi-group-lbl">Flujos UX</span><span class="gi-group-cnt">{{ c['flujosUX'].length }}</span></div>
                   @for (f of c['flujosUX']; track $index) {
-                    <div class="ci-card ci-card-indigo" [class.ci-card-collapsed]="shouldCollapseCard('ux-'+$index, isString(f) ? f : (($any(f)['estadosUI']?.join(' ') || '') + ' ' + ($any(f)['accesibilidad'] || '')))" (click)="toggleCard('ux-'+$index)">
+                     <div class="ci-card ci-card-indigo" [class.ci-card-collapsed]="shouldCollapseCard('ux-'+$index, isString(f) ? f : (($any(f)['estadosUI']?.join(' ') || '') + ' ' + ($any(f)['accesibilidad'] || '')))" [class.ci-card-expandable]="isExpanded('ux-'+$index) || shouldShowExpandButton('ux-'+$index, isString(f) ? f : (($any(f)['estadosUI']?.join(' ') || '') + ' ' + ($any(f)['accesibilidad'] || '')))" (click)="toggleCard('ux-'+$index)">
                       
                       <div class="ci-body">
                         @if (isString(f)) {
@@ -788,7 +788,7 @@
                 @if (c['impacto']) {
                   <div class="gi-group-hdr"><span class="gi-group-lbl">Impacto</span></div>
                   @if (isString(c['impacto'])) {
-                    <div class="ci-card ci-card-slate" [class.ci-card-collapsed]="shouldCollapseCard('imp-str', c['impacto'])" (click)="toggleCard('imp-str')">
+                     <div class="ci-card ci-card-slate" [class.ci-card-collapsed]="shouldCollapseCard('imp-str', c['impacto'])" [class.ci-card-expandable]="isExpanded('imp-str') || shouldShowExpandButton('imp-str', c['impacto'])" (click)="toggleCard('imp-str')">
                       <div class="ci-body"><p class="ci-value">{{ c['impacto'] }}</p>
                         @if (shouldShowExpandButton('imp-str', c['impacto'])) {
                           <button class="ci-expand-btn" (click)="toggleCard('imp-str'); $event.stopPropagation()">Ver más <svg viewBox="0 0 16 16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -797,7 +797,7 @@
                     </div>
                   } @else if ($any(c['impacto'])['modulosAfectados'] || $any(c['impacto'])['featuresAfectadas'] || $any(c['impacto'])['superficieRegresion']) {
                     @if ($any(c['impacto'])['modulosAfectados']) {
-                      <div class="ci-card ci-card-slate" [class.ci-card-collapsed]="shouldCollapseCard('imp-mod', toStr($any(c['impacto'])['modulosAfectados']))" (click)="toggleCard('imp-mod')">
+                       <div class="ci-card ci-card-slate" [class.ci-card-collapsed]="shouldCollapseCard('imp-mod', toStr($any(c['impacto'])['modulosAfectados']))" [class.ci-card-expandable]="isExpanded('imp-mod') || shouldShowExpandButton('imp-mod', toStr($any(c['impacto'])['modulosAfectados']))" (click)="toggleCard('imp-mod')">
                         <div class="ci-body">
                           <span class="ci-label">Módulos afectados</span>
                           <p class="ci-value">{{ toStr($any(c['impacto'])['modulosAfectados']) }}</p>
@@ -808,7 +808,7 @@
                       </div>
                     }
                     @if ($any(c['impacto'])['featuresAfectadas']) {
-                      <div class="ci-card ci-card-slate" [class.ci-card-collapsed]="shouldCollapseCard('imp-feat', toStr($any(c['impacto'])['featuresAfectadas']))" (click)="toggleCard('imp-feat')">
+                       <div class="ci-card ci-card-slate" [class.ci-card-collapsed]="shouldCollapseCard('imp-feat', toStr($any(c['impacto'])['featuresAfectadas']))" [class.ci-card-expandable]="isExpanded('imp-feat') || shouldShowExpandButton('imp-feat', toStr($any(c['impacto'])['featuresAfectadas']))" (click)="toggleCard('imp-feat')">
                         <div class="ci-body">
                           <span class="ci-label">Features afectadas</span>
                           <p class="ci-value">{{ toStr($any(c['impacto'])['featuresAfectadas']) }}</p>
@@ -819,7 +819,7 @@
                       </div>
                     }
                     @if ($any(c['impacto'])['superficieRegresion']) {
-                      <div class="ci-card ci-card-amber" [class.ci-card-collapsed]="shouldCollapseCard('imp-reg', toStr($any(c['impacto'])['superficieRegresion']))" (click)="toggleCard('imp-reg')">
+                       <div class="ci-card ci-card-amber" [class.ci-card-collapsed]="shouldCollapseCard('imp-reg', toStr($any(c['impacto'])['superficieRegresion']))" [class.ci-card-expandable]="isExpanded('imp-reg') || shouldShowExpandButton('imp-reg', toStr($any(c['impacto'])['superficieRegresion']))" (click)="toggleCard('imp-reg')">
                         <div class="ci-body">
                           <span class="ci-label">Superficie de regresión</span>
                           <p class="ci-value">{{ toStr($any(c['impacto'])['superficieRegresion']) }}</p>
@@ -834,7 +834,7 @@
                 @if (c['casosBorde']?.length) {
                   <div class="gi-group-hdr"><span class="gi-group-lbl">Casos Borde</span><span class="gi-group-cnt gi-group-cnt-amber">{{ c['casosBorde'].length }}</span></div>
                   @for (cb of c['casosBorde']; track $index) {
-                    <div class="ci-card ci-card-amber" [class.ci-card-collapsed]="shouldCollapseCard('cb-'+$index, isString(cb) ? cb : $any(cb)['descripcion'])" (click)="toggleCard('cb-'+$index)">
+                     <div class="ci-card ci-card-amber" [class.ci-card-collapsed]="shouldCollapseCard('cb-'+$index, isString(cb) ? cb : $any(cb)['descripcion'])" [class.ci-card-expandable]="isExpanded('cb-'+$index) || shouldShowExpandButton('cb-'+$index, isString(cb) ? cb : $any(cb)['descripcion'])" (click)="toggleCard('cb-'+$index)">
                       
                       <div class="ci-body">
                         @if (isString(cb)) {
