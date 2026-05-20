@@ -166,7 +166,28 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
   modoAjuste         = signal(false);
   ajusteTexto        = signal('');
 
-  // Panel derecho
+  // Panel derecho — presentación
+  panelAbierto = signal(true);
+  panelWidth   = signal(380);
+
+  onResizeStart(event: MouseEvent): void {
+    event.preventDefault();
+    const startX     = event.clientX;
+    const startWidth = this.panelWidth();
+    const onMove = (e: MouseEvent) => {
+      const delta = startX - e.clientX;
+      const next  = Math.min(640, Math.max(260, startWidth + delta));
+      this.panelWidth.set(next);
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup',   onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup',   onUp);
+  }
+
+  // Panel derecho — tabs
   tabActivo = signal<'gi-borrador' | 'gi-final'>('gi-borrador');
   giFinalTab = signal<'resumen' | 'nfrs' | 'adrs' | 'componentes' | 'riesgos' | 'devops' | 'deuda'>('resumen');
 
@@ -1080,6 +1101,21 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
 
   chipClase(subagente: string): string { return chipClasePor(subagente); }
   isString(val: unknown): boolean      { return typeof val === 'string'; }
+
+  /** Devuelve la clase CSS de color de burbuja según el subagente */
+  bubbleAgentClase(subagente: string): string {
+    const n = subagente.toLowerCase();
+    if (n.includes('arquitecto'))                               return 'bubble-agent-arquitecto';
+    if (n.includes('funcional'))                               return 'bubble-agent-funcional';
+    if (n.includes('datos'))                                   return 'bubble-agent-datos';
+    if (n.includes('integracion') || n.includes('integración'))return 'bubble-agent-integraciones';
+    if (n.includes('performance'))                             return 'bubble-agent-performance';
+    if (n.includes('devops'))                                  return 'bubble-agent-devops';
+    if (n.includes('riesgo'))                                  return 'bubble-agent-riesgos';
+    if (n.includes('deuda'))                                   return 'bubble-agent-deuda';
+    if (n.includes('critico') || n.includes('crítico'))        return 'bubble-agent-critico';
+    return 'bubble-agent-orch';
+  }
 
   nfrIcon(tipo: string): string {
     return tipo === 'LATENCIA' ? '⚡' : tipo === 'DISPONIBILIDAD' ? '◉' : tipo === 'THROUGHPUT' ? '⬆' : tipo === 'SEGURIDAD' ? '🔒' : '◉';
