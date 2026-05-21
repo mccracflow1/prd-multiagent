@@ -661,19 +661,24 @@ body.light :host {
   padding: 2px 4px;
   color: var(--tx-faint);
   cursor: pointer;
-  opacity: 0;
+  opacity: 1;
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  transition: opacity var(--mac-t-fast), color var(--mac-t-fast);
+  transition: color var(--mac-t-fast);
   pointer-events: none;   /* el click lo absorbe el .hu-group-hdr completo */
 }
+.hu-group-hdr:hover .hu-group-toggle { color: var(--tx-2nd); }
 
-/* SVG chevron — rota suavemente al colapsar */
+/* SVG chevron:
+   expandido  → apunta arriba (∧)  → rotado -180deg (parte de abajo es ∨)
+   colapsado  → apunta abajo  (∨)  → sin rotación (posición natural del path d="M4 6l4 4 4-4")
+*/
 .toggle-icon {
+  transform: rotate(-180deg);
   transition: transform 0.26s cubic-bezier(0.4, 0, 0.2, 1);
 }
-.toggle-icon.rotated { transform: rotate(-180deg); }
+.toggle-icon.rotated { transform: rotate(0deg); }
 
 /* ── Contenedor animado con truco grid-template-rows ── */
 .hu-group-body {
