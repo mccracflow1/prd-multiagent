@@ -42,15 +42,20 @@ _LIMIT_RESPUESTA_LEER = 1
 @mcp.tool()
 async def sesion_crear(
     feature_id: str,
+    grafo_id: str = "GRAFO_1",
 ) -> dict:
     """
     Grafo 1 — Orquestador crea la sesión de elicitación al inicio del grafo.
 
     Crea la sesión con estado=ACTIVA y numero_rondas=0.
-    Solo debe existir una sesión activa por feature en simultáneo.
+    Solo debe existir una sesión activa por feature y grafo en simultáneo.
+
+    Args:
+        feature_id: UUID de la feature.
+        grafo_id: Identificador del grafo que crea la sesión ('GRAFO_1' | 'GRAFO_2').
 
     Respuesta: SesionElicitacionRead
-      { id, feature_id, estado, numero_rondas, iniciada_en, cerrada_en }
+      { id, feature_id, estado, numero_rondas, iniciada_en, cerrada_en, grafo_id }
     """
     async with get_session() as db:
         sesion = await sesion_service.create(
@@ -58,6 +63,7 @@ async def sesion_crear(
             obj_in={
                 "feature_id": uuid.UUID(feature_id),
                 "numero_rondas": _NUMERO_RONDAS_INICIAL,
+                "grafo_id": grafo_id,
             },
         )
         return _ser(sesion)
@@ -66,19 +72,27 @@ async def sesion_crear(
 @mcp.tool()
 async def sesion_leer(
     feature_id: str,
+    grafo_id: str | None = None,
 ) -> dict | None:
     """
-    Grafo 1 — Lee la sesión activa de una feature.
+    Lee la sesión activa de una feature, opcionalmente filtrada por grafo.
 
-    Retorna la sesión con estado=ACTIVA (historial completo para el grafo).
+    Retorna la sesión con estado=ACTIVA más reciente para el feature_id dado.
     Útil para recuperar el contexto al reanudar tras un interrupt HITL.
 
+    Args:
+        feature_id: UUID de la feature.
+        grafo_id: Filtro opcional por grafo ('GRAFO_1' | 'GRAFO_2').
+                  Si es None, retorna la sesión activa más reciente sin importar el grafo.
+
     Respuesta: SesionElicitacionRead
-      { id, feature_id, estado, numero_rondas, iniciada_en, cerrada_en }
+      { id, feature_id, estado, numero_rondas, iniciada_en, cerrada_en, grafo_id }
       null si no existe sesión activa.
     """
     async with get_session() as db:
-        sesion = await sesion_service.get_activa(db, feature_id=uuid.UUID(feature_id))
+        sesion = await sesion_service.get_activa(
+            db, feature_id=uuid.UUID(feature_id), grafo_id=grafo_id
+        )
         return _ser(sesion)
 
 

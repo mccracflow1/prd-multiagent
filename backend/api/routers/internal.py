@@ -68,7 +68,7 @@ async def _senalar_estado_interno(
     feature = await _transicionar_seguro(feature_service, db, feature_id, nuevo_estado, extra)
 
     if nuevo_estado == EstadoFlujoFeature.ELICITANDO:
-        await sesion_service.create(db, obj_in={"feature_id": feature_id, "numero_rondas": 0})
+        await sesion_service.create(db, obj_in={"feature_id": feature_id, "numero_rondas": 0, "grafo_id": "GRAFO_1"})
         background_tasks.add_task(
             launcher.lanzar_grafo_1,
             str(feature_id),

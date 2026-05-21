@@ -206,6 +206,7 @@ class InterruptHITLRead(_Base):
 class SesionElicitacionCreate(BaseModel):
     feature_id: uuid.UUID
     numero_rondas: int = 0
+    grafo_id: str = "GRAFO_1"
 
 
 class SesionElicitacionUpdate(BaseModel):
@@ -223,6 +224,7 @@ class SesionElicitacionRead(_Base):
     iniciada_en: datetime
     cerrada_en: datetime | None
     resumen_cierre: dict | None = None
+    grafo_id: str = "GRAFO_1"
 
 
 # ─────────────────────────────────────────────────────────────────────────────
