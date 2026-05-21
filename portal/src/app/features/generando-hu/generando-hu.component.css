@@ -264,10 +264,10 @@ body.light :host {
 .log-scroll {
   flex: 1;
   overflow-y: auto;
-  padding: 16px 14px;
+  padding: 20px 16px 24px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
   scrollbar-width: thin;
   scrollbar-color: var(--sb-thumb) transparent;
 }
@@ -286,112 +286,232 @@ body.light :host {
   color: var(--tx-faint);
   font-size: 12px;
   margin-top: 6px;
-  opacity: 0.7;
+  opacity: 0.65;
 }
 
-/* Log messages — animated entry */
+/* ── Keyframe compartido por todos los mensajes ── */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Contenedor base de mensaje ── */
 .log-msg {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 0;
   animation: fadeInUp var(--mac-t-slow) both;
 }
 .log-msg-po { align-items: flex-end; }
 
-@keyframes fadeInUp {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
 
-
-/* ── Chips ──────────────────────────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════════════════════
+   CHIPS — monocromático unificado + dot de color semántico
+   ═══════════════════════════════════════════════════════════════════════════ */
 .chip {
-  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
   font-weight: 600;
-  padding: 3px 10px;
-  border-radius: var(--mac-r-xs);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 4px 10px 4px 8px;
+  border-radius: var(--mac-r-xs) var(--mac-r-xs) 0 0;
   align-self: flex-start;
   white-space: nowrap;
-  letter-spacing: 0.02em;
-  box-shadow: var(--mac-sh-xs);
+  /* Base monocromática — idéntica para todos los agentes */
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-bottom: none;
+  color: var(--tx-muted);
 }
-.chip-orch          { background: #1e1b4b; color: #a5b4fc; }
-.chip-backend       { background: #1e3a5f; color: #93c5fd; }
-.chip-frontend      { background: #3b0764; color: #d8b4fe; }
-.chip-datos         { background: var(--bg-card); color: var(--tx-muted); border: 1px solid var(--mac-glass-bdr-str); }
-.chip-integraciones { background: #1c0f04; color: #fb923c; }
-.chip-devops        { background: #052e16; color: #86efac; }
-.chip-seguridad     { background: #1c0505; color: #fca5a5; }
-.chip-critico       { background: #3b0764; color: #d8b4fe; }
-.chip-po-actor      { background: #1e3a8a; color: #93c5fd; align-self: flex-end; }
 
+/* Dot de color semántico como único indicador de identidad */
+.chip::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--tx-faint);
+}
 
-/* ── Bubbles ─────────────────────────────────────────────────────────────── */
-.bubble {
-  border-radius: var(--mac-r-md);
-  padding: 11px 14px;
-  box-shadow: var(--mac-sh-sm);
-}
-.bubble-worker {
-  background: rgba(15, 23, 42, 0.6);
-  border: 1px solid var(--mac-glass-bdr-str);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  transition: background var(--mac-t-slow);
-}
-.bubble-critico {
-  background: rgba(59, 7, 100, 0.25);
-  border: 1px solid rgba(139, 92, 246, 0.25);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  transition: background var(--mac-t-slow);
-}
-.bubble-po {
-  background: var(--bubble-po-bg);
+.chip-orch::before          { background: #818cf8; }
+.chip-backend::before       { background: #60a5fa; }
+.chip-frontend::before      { background: #a78bfa; }
+.chip-datos::before         { background: #34d399; }
+.chip-integraciones::before { background: #fb923c; }
+.chip-devops::before        { background: #4ade80; }
+.chip-seguridad::before     { background: #f87171; }
+.chip-critico::before       { background: #c084fc; }
+.chip-po-actor::before      { background: #60a5fa; }
+
+/* Chip PO — alineado a la derecha */
+.chip-po-actor {
   align-self: flex-end;
-  max-width: 90%;
-  border: 1px solid rgba(59,130,246,0.2);
-  box-shadow: var(--mac-sh-sm);
+  border-radius: var(--mac-r-xs) var(--mac-r-xs) 0 0;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   BUBBLES — base unificada + acento por borde izquierdo
+   ═══════════════════════════════════════════════════════════════════════════ */
+.bubble {
+  padding: 11px 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: none;
+  border-left: 2px solid rgba(255, 255, 255, 0.10);
+  border-radius: 0 var(--mac-r-sm) var(--mac-r-sm) var(--mac-r-sm);
+  transition: background var(--mac-t-slow);
+}
+
+/* Acentos de borde izquierdo por tipo de agente */
+.log-msg.accent-orch          .bubble-worker { border-left-color: #6366f1; }
+.log-msg.accent-backend       .bubble-worker { border-left-color: #3b82f6; }
+.log-msg.accent-frontend      .bubble-worker { border-left-color: #8b5cf6; }
+.log-msg.accent-datos         .bubble-worker { border-left-color: #10b981; }
+.log-msg.accent-integraciones .bubble-worker { border-left-color: #f97316; }
+.log-msg.accent-devops        .bubble-worker { border-left-color: #22c55e; }
+.log-msg.accent-seguridad     .bubble-worker { border-left-color: #ef4444; }
+.log-msg.accent-critico       .bubble-worker { border-left-color: #a855f7; }
+
+.bubble-critico { border-left-color: #a855f7; }
+
+/* Bubble PO — a la derecha, borde top restaurado */
+.bubble-po {
+  align-self: flex-end;
+  max-width: 88%;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-left-color: rgba(96, 165, 250, 0.28);
+  border-radius: var(--mac-r-sm) 0 var(--mac-r-sm) var(--mac-r-sm);
+}
+
 .msg-text {
   font-size: 13px;
-  color: var(--tx-chat);
+  color: var(--tx-2nd);
   margin: 0;
   white-space: pre-wrap;
   font-family: inherit;
   line-height: 1.6;
 }
 
-/* Worker items */
+/* Pill de HUs generadas dentro de la bubble */
 .worker-qs {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--mac-glass-bdr);
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
-.worker-items-lbl   { font-size: 11px; color: var(--tx-muted); }
+.worker-items-lbl {
+  font-size: 11px;
+  color: var(--tx-faint);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.worker-items-lbl::before {
+  content: '';
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.5;
+  flex-shrink: 0;
+}
 .worker-items-amber { color: #f59e0b; }
 
-/* Sistema msg */
-.sistema-msg {
-  font-size: 12px;
+/* Mensaje "completitud ok" dentro de bubble-critico */
+.completitud-ok {
+  margin-top: 8px;
+  padding: 6px 10px;
+  background: rgba(34, 197, 94, 0.07);
+  border: 1px solid rgba(34, 197, 94, 0.18);
+  border-radius: var(--mac-r-xs);
+  font-size: 11px;
+  color: #4ade80;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SEPARADOR DE RONDA
+   ═══════════════════════════════════════════════════════════════════════════ */
+.ronda-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 4px;
+  animation: fadeInUp var(--mac-t-slow) both;
+}
+.ronda-divider::before,
+.ronda-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.ronda-divider-label {
+  font-size: 10px;
+  font-weight: 500;
   color: var(--tx-faint);
-  background: rgba(10, 21, 37, 0.5);
-  border: 1px solid var(--mac-glass-bdr);
-  border-radius: var(--mac-r-sm);
-  padding: 8px 14px;
-  text-align: center;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  transition: background var(--mac-t-slow);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   MENSAJE DE SISTEMA — pill neutro y minimalista
+   ═══════════════════════════════════════════════════════════════════════════ */
+.sistema-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--tx-faint);
   letter-spacing: 0.01em;
+  padding: 4px 0;
+  animation: fadeInUp var(--mac-t-slow) both;
 }
-.sistema-ronda {
-  border-color: rgba(75, 85, 99, 0.5);
-  color: var(--tx-muted);
+.sistema-pill::before {
+  content: '';
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--tx-faint);
+  opacity: 0.45;
+  flex-shrink: 0;
 }
+
+/* .sistema-msg conservado como alias (hay un uso inline con style= en el HTML) */
+.sistema-msg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--tx-faint);
+  letter-spacing: 0.01em;
+  padding: 4px 0;
+  text-align: center;
+  animation: fadeInUp var(--mac-t-slow) both;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.sistema-ronda { display: none; } /* reemplazado por .ronda-divider en el HTML */
 
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -686,7 +806,7 @@ body.light :host {
    INPUT BOXES — macOS focus ring
    ═══════════════════════════════════════════════════════════════════════════ */
 .input-box {
-  background: rgba(8, 15, 29, 0.65);
+  /* background: rgba(8, 15, 29, 0.65); */
   border: 1px solid var(--mac-glass-bdr-str);
   border-radius: var(--mac-r-sm);
   color: var(--tx-body);
@@ -703,13 +823,13 @@ body.light :host {
   -webkit-backdrop-filter: blur(8px);
   letter-spacing: 0.01em;
 }
-.input-box:hover {
+/* .input-box:hover {
   border-color: rgba(255,255,255,0.14);
-}
+} */
 .input-box:focus {
   border-color: rgba(99,102,241,0.6);
   box-shadow: var(--mac-sh-focus);
-  background: rgba(8, 15, 29, 0.80);
+  /* background: rgba(8, 15, 29, 0.80); */
 }
 .input-box-ta {
   resize: vertical;

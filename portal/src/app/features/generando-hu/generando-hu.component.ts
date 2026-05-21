@@ -771,6 +771,18 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
 
   chipClase(subagente: string): string { return chipClasePor(subagente); }
 
+  accentClase(subagente: string): string {
+    const n = (subagente ?? '').toLowerCase();
+    if (n.includes('backend'))                               return 'accent-backend';
+    if (n.includes('frontend'))                              return 'accent-frontend';
+    if (n.includes('datos'))                                 return 'accent-datos';
+    if (n.includes('integracion') || n.includes('integraci')) return 'accent-integraciones';
+    if (n.includes('devops'))                                return 'accent-devops';
+    if (n.includes('seguridad'))                             return 'accent-seguridad';
+    if (n.includes('critico'))                               return 'accent-critico';
+    return 'accent-orch';
+  }
+
   // ── Selección de HUs para PRD ──────────────────────────────────────────────
 
   toggleHU(id: string): void {
