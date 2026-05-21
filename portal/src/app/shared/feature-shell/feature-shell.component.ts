@@ -63,10 +63,16 @@ import { StepperComponent } from '../stepper/stepper.component';
           aria-label="Cambiar tema"
         >{{ themeSvc.isDark() ? '&#9788;' : '&#9790;' }}</button>
 
-        <span class="badge-user">
-          <span class="badge-dot"></span>
-          {{ activeRoleLabel() }} · {{ firstName() }}
-        </span>
+        <!-- Badge custom proyectado (ej. Dashboard con cambio de rol) -->
+        <ng-content select="[slot=nav-badge]" />
+
+        <!-- Badge por defecto — se usa cuando no se proyecta un badge custom -->
+        @if (!customBadge()) {
+          <span class="badge-user">
+            <span class="badge-dot"></span>
+            {{ activeRoleLabel() }} · {{ firstName() }}
+          </span>
+        }
       </div>
     </nav>
 
@@ -86,7 +92,9 @@ import { StepperComponent } from '../stepper/stepper.component';
 
     <!-- BODY: stepper lateral + contenido de la fase -->
     <div class="shell-body">
-      <app-stepper [featureId]="featureId()" [currentStateIndex]="currentStepIndex()" />
+      @if (showStepper()) {
+        <app-stepper [featureId]="featureId()" [currentStateIndex]="currentStepIndex()" />
+      }
       <div class="shell-content">
         <ng-content />
       </div>
@@ -306,11 +314,17 @@ import { StepperComponent } from '../stepper/stepper.component';
 export class FeatureShellComponent implements OnInit, OnDestroy {
   // ── Inputs ──────────────────────────────────────────────────────────────────
 
-  /** ID del feature — requerido para el stepper y la navegación de retorno. */
-  featureId = input.required<string>();
+  /** ID del feature — vacío mientras no existe (ej. en la pantalla de creación). */
+  featureId = input<string>('');
 
-  /** Feature actual — requerido para mostrar el título y calcular el paso activo. */
-  feature = input.required<Feature | null>();
+  /** Feature actual — null mientras no existe (ej. en la pantalla de creación). */
+  feature = input<Feature | null>(null);
+
+  /** Mostrar el stepper lateral de progreso. Default true; pasar false en pantallas sin feature activo. */
+  showStepper = input<boolean>(true);
+
+  /** True cuando el componente proyecta un badge custom via [slot=nav-badge]. Oculta el badge por defecto. */
+  customBadge = input<boolean>(false);
 
   /**
    * Título opcional de la sección (ej. "Diagnóstico del Agente").

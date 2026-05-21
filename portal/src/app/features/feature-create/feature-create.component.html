@@ -1,43 +1,7 @@
-<div class="shell">
+<app-feature-shell [showStepper]="false">
 
-  <!-- ── NAV ─────────────────────────────────────────────────────────────── -->
-  <nav class="nav">
-    <span class="logo">botsquad<span class="logo-accent">·</span>studio</span>
-    <span class="nav-title">Nueva Feature</span>
-    <div class="nav-right">
-      <button
-        class="btn-theme"
-        (click)="themeSvc.toggle()"
-        [title]="themeSvc.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
-        aria-label="Cambiar tema"
-      >{{ themeSvc.isDark() ? '&#9788;' : '&#9790;' }}</button>
-      <span class="badge-user">
-        <span class="badge-dot"></span>
-        {{ activeRoleLabel() }} · {{ nombreUsuario()?.firstName ?? 'Usuario' }}
-      </span>
-    </div>
-  </nav>
-
-  <!-- ── STEPPER ──────────────────────────────────────────────────────────── -->
-  <div class="stepper" aria-label="Progreso del flujo de feature">
-    @for (step of steps; track step.estado; let i = $index) {
-      <div class="step-item" [class.active]="i === 0" [class.future]="i > 0">
-        <span class="step-dot">
-          @if (i === 0) {
-            <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-              <circle cx="5" cy="5" r="3.5" fill="currentColor"/>
-            </svg>
-          } @else {
-            <span class="step-number">{{ i + 1 }}</span>
-          }
-        </span>
-        <span class="step-label">{{ step.label }}</span>
-      </div>
-      @if (i < steps.length - 1) {
-        <span class="step-connector" [class.active]="i === 0"></span>
-      }
-    }
-  </div>
+  <!-- Título en el nav del shell -->
+  <span slot="nav-title">Nueva Feature</span>
 
   <!-- ── BANNER BORRADOR ──────────────────────────────────────────────────── -->
   @if (tieneBorrador()) {
@@ -358,4 +322,4 @@
     </div>
   </div>
 
-</div>
+</app-feature-shell>

@@ -1,26 +1,19 @@
-<div class="shell">
-  <!-- NAV -->
-  <nav class="nav">
-    <span class="logo">botsquad<span class="logo-accent">·</span>studio</span>
-    <span class="nav-title">Dashboard</span>
-    <div class="nav-right">
-      <button
-        class="btn-theme"
-        (click)="themeSvc.toggle()"
-        [title]="themeSvc.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
-        aria-label="Cambiar tema"
-      >{{ themeSvc.isDark() ? '&#9788;' : '&#9790;' }}</button>
-      <span
-        class="badge-user"
-        [class.badge-user--clickable]="puedeRol()"
-        [title]="puedeRol() ? 'Cambiar rol' : ''"
-        (click)="puedeRol() && cambiarRol()"
-      >
-        <span class="badge-dot"></span>
-        {{ activeRoleLabel() }} · {{ nombreUsuario()?.firstName ?? 'Usuario' }}
-      </span>
-    </div>
-  </nav>
+<app-feature-shell [showStepper]="false" [customBadge]="true">
+
+  <!-- Título en el nav del shell -->
+  <span slot="nav-title">Dashboard</span>
+
+  <!-- Badge custom con lógica de cambio de rol -->
+  <span
+    slot="nav-badge"
+    class="badge-user"
+    [class.badge-user--clickable]="puedeRol()"
+    [title]="puedeRol() ? 'Cambiar rol' : ''"
+    (click)="puedeRol() && cambiarRol()"
+  >
+    <span class="badge-dot"></span>
+    {{ activeRoleLabel() }} · {{ nombreUsuario()?.firstName ?? 'Usuario' }}
+  </span>
 
   <!-- BODY -->
   <div class="body">
@@ -244,7 +237,8 @@
       }
     </main>
   </div>
-</div>
+
+</app-feature-shell>
 
 <!-- Modal: Crear proyecto -->
 @if (mostrarCrearProyecto()) {

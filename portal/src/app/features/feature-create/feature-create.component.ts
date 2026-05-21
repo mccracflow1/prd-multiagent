@@ -12,6 +12,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { Proyecto, Usuario, STEPS, BSS_ROLE_LABELS, BssRole } from '../../core/models/domain';
+import { FeatureShellComponent } from '../../shared/feature-shell/feature-shell.component';
 
 interface FeatureDraft {
   nombre:      string;
@@ -24,7 +25,7 @@ interface FeatureDraft {
 @Component({
   selector: 'app-feature-create',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, FeatureShellComponent],
   templateUrl: './feature-create.component.html',
   styleUrl: './feature-create.component.css',
 })

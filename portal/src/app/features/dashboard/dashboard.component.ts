@@ -11,6 +11,7 @@ import { ToastService } from '../../core/services/toast.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { EpicoDecomposerService } from '../../core/services/epico-decomposer.service';
 import { Proyecto, Feature, EstadoFlujoFeature, BSS_ROLE_LABELS, BssRole } from '../../core/models/domain';
+import { FeatureShellComponent } from '../../shared/feature-shell/feature-shell.component';
 
 /** Estados que indican que el agente sigue trabajando — el dashboard debe refrescar. */
 const ESTADOS_EN_PROCESO: EstadoFlujoFeature[] = [
@@ -25,7 +26,7 @@ const POLL_INTERVAL_MS = 4000;
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [CommonModule, RouterModule, FeatureShellComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
 })
