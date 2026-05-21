@@ -172,7 +172,7 @@
               <!-- Mensaje del PO -->
               } @else if (msg.tipo === 'po') {
                 <div class="msg-po">
-                  <span class="chip chip-po-actor">PO · María García</span>
+                  <span class="chip chip-po-actor">PO · {{ nombreUsuario() }}</span>
                   <div class="bubble bubble-po">
                     <p class="msg-text">{{ msg.texto }}</p>
                   </div>

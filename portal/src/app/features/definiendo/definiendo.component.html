@@ -170,7 +170,7 @@
               <!-- Mensaje del LT (respuesta del usuario) -->
               } @else if (msg.tipo === 'lt') {
                 <div class="msg-po">
-                  <span class="chip chip-lt-actor">LT — Carlos Mendiola</span>
+                  <span class="chip chip-lt-actor">LT — {{ nombreUsuario() }}</span>
                   <div class="bubble bubble-po"><p class="msg-text">{{ msg.texto }}</p></div>
                 </div>
 

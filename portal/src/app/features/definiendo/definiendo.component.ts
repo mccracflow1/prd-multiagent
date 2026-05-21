@@ -8,6 +8,7 @@ import { Subscription, of } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
 import { FeatureService, DSRChecklist } from '../../core/services/feature.service';
 import { HitlService } from '../../core/services/hitl.service';
+import { AuthService } from '../../core/services/auth.service';
 import { WebSocketService, WS_RECONECTADO } from '../../core/services/websocket.service';
 import { ToastService } from '../../core/services/toast.service';
 import { environment } from '../../../environments/environment';
@@ -105,6 +106,12 @@ function chipClasePor(subagente: string): string {
 export class DefiniendoComponent implements OnInit, OnDestroy {
 
   @ViewChild('chatEl') chatEl!: ElementRef<HTMLDivElement>;
+
+  private readonly authSvc = inject(AuthService);
+  readonly nombreUsuario = computed(() => {
+    const s = this.authSvc.session();
+    return s ? `${s.firstName} ${s.lastName}` : 'Usuario';
+  });
 
   feature      = signal<Feature | null>(null);
   interrupt    = signal<InterruptHITL | null>(null);

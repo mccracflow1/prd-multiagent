@@ -7,6 +7,7 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { FeatureService } from '../../core/services/feature.service';
 import { HitlService } from '../../core/services/hitl.service';
+import { AuthService } from '../../core/services/auth.service';
 import { WebSocketService } from '../../core/services/websocket.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ThemeService } from '../../core/services/theme.service';
@@ -136,6 +137,11 @@ const SUBAGENTES_LISTA = [
 })
 export class ElicitandoComponent implements OnInit, OnDestroy {
   readonly themeSvc = inject(ThemeService);
+  private readonly authSvc = inject(AuthService);
+  readonly nombreUsuario = computed(() => {
+    const s = this.authSvc.session();
+    return s ? `${s.firstName} ${s.lastName}` : 'Usuario';
+  });
 
   @ViewChild('chatEl') chatEl!: ElementRef<HTMLDivElement>;
   @ViewChild('chatInputEl') chatInputEl?: ElementRef<HTMLTextAreaElement | HTMLInputElement>;
