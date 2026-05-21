@@ -155,7 +155,8 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
   rechazoPlanTexto = signal('');
   iteracionTexto   = signal('');
   modoRechazoPlan  = signal(false);
-  modoIteracion    = signal(false);
+  modoIteracion      = signal(false);
+  gruposColapsados   = signal<Set<string>>(new Set());
 
   // Computed: HUs agrupadas por componente, ordenadas según plan
   husAgrupadas = computed<HuGroup[]>(() => {
@@ -781,6 +782,14 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
     if (n.includes('seguridad'))                             return 'accent-seguridad';
     if (n.includes('critico'))                               return 'accent-critico';
     return 'accent-orch';
+  }
+
+  toggleGrupo(componente: string): void {
+    this.gruposColapsados.update(set => {
+      const next = new Set(set);
+      next.has(componente) ? next.delete(componente) : next.add(componente);
+      return next;
+    });
   }
 
   // ── Selección de HUs para PRD ──────────────────────────────────────────────

@@ -629,6 +629,12 @@ body.light :host {
   padding: 6px 0 10px;
   border-bottom: 1px solid var(--mac-glass-bdr-str);
   margin-bottom: 10px;
+  cursor: pointer;
+  user-select: none;
+}
+.hu-group-hdr:hover .hu-group-toggle {
+  opacity: 1;
+  color: var(--tx-2nd);
 }
 .hu-group-nombre {
   flex: 1;
@@ -647,6 +653,44 @@ body.light :host {
   padding: 2px 9px;
   color: var(--tx-muted);
 }
+
+/* ── Botón flecha toggle ── */
+.hu-group-toggle {
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  color: var(--tx-faint);
+  cursor: pointer;
+  opacity: 0;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  transition: opacity var(--mac-t-fast), color var(--mac-t-fast);
+  pointer-events: none;   /* el click lo absorbe el .hu-group-hdr completo */
+}
+
+/* SVG chevron — rota suavemente al colapsar */
+.toggle-icon {
+  transition: transform 0.26s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.toggle-icon.rotated { transform: rotate(-180deg); }
+
+/* ── Contenedor animado con truco grid-template-rows ── */
+.hu-group-body {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity            0.22s ease;
+  overflow: hidden;
+}
+.hu-group-body.collapsed {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+/* Requerido por el truco grid: el hijo directo necesita min-height: 0 */
+.hu-group-body > div { min-height: 0; }
 
 /* HU card — macOS card with subtle depth */
 .hu-card {

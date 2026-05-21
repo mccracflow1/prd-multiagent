@@ -193,101 +193,116 @@
               }
               @for (grupo of husAgrupadas(); track grupo.componente) {
                 <div class="hu-group">
-                  <div class="hu-group-hdr">
+                  <div class="hu-group-hdr" (click)="toggleGrupo(grupo.componente)">
                     <span class="chip {{ chipClase(grupo.worker) }}">{{ grupo.worker }}</span>
                     <span class="hu-group-nombre">{{ grupo.componente }}</span>
                     <span class="hu-group-count">{{ grupo.hus.length }}</span>
+                    <button class="hu-group-toggle"
+                      [attr.aria-expanded]="!gruposColapsados().has(grupo.componente)"
+                      [attr.aria-label]="gruposColapsados().has(grupo.componente) ? 'Expandir grupo' : 'Colapsar grupo'">
+                      <svg class="toggle-icon" [class.rotated]="gruposColapsados().has(grupo.componente)"
+                        width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5"
+                          stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                    </button>
                   </div>
-                  @for (hu of grupo.hus; track hu.id) {
-                    <div class="hu-card" [class.hu-card-selected]="estaSeleccionada(hu.id)">
-                      <div class="hu-card-hdr">
-                        @if (husAprobadas()) {
-                          <input type="checkbox" class="hu-checkbox"
-                            [checked]="estaSeleccionada(hu.id)"
-                            (change)="toggleHU(hu.id)" />
-                        }
-                        <span class="hu-id">{{ hu.id.slice(-6).toUpperCase() }}</span>
-                        @if (globalIndexMap().get(hu.id); as idx) {
-                          <span class="hu-orden-badge">#{{ idx }}</span>
-                        }
-                        @if (hu.story_points) {
-                          <span class="hu-sp-badge">{{ hu.story_points }} SP</span>
-                        }
-                        @if (hu.estado === 'APROBADA') {
-                          <span class="hu-estado hu-aprobada">&#10003; Aprobada</span>
-                        }
-                      </div>
-                      <p class="hu-titulo">{{ hu.titulo }}</p>
-                      @if (hu.descripcion) {
-                        <p class="hu-desc">{{ hu.descripcion }}</p>
-                      }
 
-                      @if (hu.modulos_impactados?.length) {
-                        <div class="hu-modulos-chips">
-                          @for (mod of hu.modulos_impactados; track mod) {
-                            <span class="hu-modulo-tag">{{ mod }}</span>
+                  <div class="hu-group-body" [class.collapsed]="gruposColapsados().has(grupo.componente)">
+                    <div>
+                      @for (hu of grupo.hus; track hu.id) {
+                        <div class="hu-card" [class.hu-card-selected]="estaSeleccionada(hu.id)">
+                          <div class="hu-card-hdr">
+                            @if (husAprobadas()) {
+                              <input type="checkbox" class="hu-checkbox"
+                                [checked]="estaSeleccionada(hu.id)"
+                                (change)="toggleHU(hu.id)" />
+                            }
+                            <span class="hu-id">{{ hu.id.slice(-6).toUpperCase() }}</span>
+                            @if (globalIndexMap().get(hu.id); as idx) {
+                              <span class="hu-orden-badge">#{{ idx }}</span>
+                            }
+                            @if (hu.story_points) {
+                              <span class="hu-sp-badge">{{ hu.story_points }} SP</span>
+                            }
+                            @if (hu.estado === 'APROBADA') {
+                              <span class="hu-estado hu-aprobada">&#10003; Aprobada</span>
+                            }
+                          </div>
+                          <p class="hu-titulo">{{ hu.titulo }}</p>
+                          @if (hu.descripcion) {
+                            <p class="hu-desc">{{ hu.descripcion }}</p>
+                          }
+
+                          @if (hu.modulos_impactados?.length) {
+                            <div class="hu-modulos-chips">
+                              @for (mod of hu.modulos_impactados; track mod) {
+                                <span class="hu-modulo-tag">{{ mod }}</span>
+                              }
+                            </div>
+                          }
+
+                          @if (hu.pasos_flujo?.length) {
+                            <div class="hu-section">
+                              <span class="hu-section-lbl">Flujo</span>
+                              <ol class="hu-flujo-list">
+                                @for (paso of hu.pasos_flujo; track $index) {
+                                  <li>{{ paso }}</li>
+                                }
+                              </ol>
+                            </div>
+                          }
+
+                          @if (hu.notas_tecnicas?.length) {
+                            <div class="hu-section">
+                              <span class="hu-section-lbl">Notas tecnicas</span>
+                              <ul class="hu-notas-list">
+                                @for (nota of hu.notas_tecnicas; track $index) {
+                                  <li>{{ nota }}</li>
+                                }
+                              </ul>
+                            </div>
+                          }
+
+                          @if (hu.dependencias?.length) {
+                            <div class="hu-section">
+                              <span class="hu-section-lbl">Depende de</span>
+                              <div class="hu-deps">
+                                @for (dep of hu.dependencias; track dep) {
+                                  <span class="hu-dep-ref">{{ dep }}</span>
+                                }
+                              </div>
+                            </div>
+                          }
+
+                          @if (hu.criterios; as criterios) {
+                            @if (criterios.length) {
+                              <div class="hu-section">
+                                <span class="hu-section-lbl">Criterios de aceptacion ({{ criterios.length }})</span>
+                                <div class="hu-criterios">
+                                  @for (c of criterios; track c.id) {
+                                    <div class="hu-criterio-card">
+                                      <span class="hu-criterio-escenario hu-criterio-{{ c.escenario.toLowerCase() }}">{{ c.escenario }}</span>
+                                      <div class="gherkin-rows">
+                                        <p class="gherkin-row"><span class="gherkin-kw">Dado</span> {{ c.dado }}</p>
+                                        <p class="gherkin-row"><span class="gherkin-kw">Cuando</span> {{ c.cuando }}</p>
+                                        <p class="gherkin-row"><span class="gherkin-kw">Entonces</span> {{ c.entonces }}</p>
+                                      </div>
+                                    </div>
+                                  }
+                                </div>
+                              </div>
+                            }
+                          }
+
+                          @if (hu.comentario_po) {
+                            <p class="hu-comentario-po">&#128100; {{ hu.comentario_po }}</p>
                           }
                         </div>
                       }
-
-                      @if (hu.pasos_flujo?.length) {
-                        <div class="hu-section">
-                          <span class="hu-section-lbl">Flujo</span>
-                          <ol class="hu-flujo-list">
-                            @for (paso of hu.pasos_flujo; track $index) {
-                              <li>{{ paso }}</li>
-                            }
-                          </ol>
-                        </div>
-                      }
-
-                      @if (hu.notas_tecnicas?.length) {
-                        <div class="hu-section">
-                          <span class="hu-section-lbl">Notas tecnicas</span>
-                          <ul class="hu-notas-list">
-                            @for (nota of hu.notas_tecnicas; track $index) {
-                              <li>{{ nota }}</li>
-                            }
-                          </ul>
-                        </div>
-                      }
-
-                      @if (hu.dependencias?.length) {
-                        <div class="hu-section">
-                          <span class="hu-section-lbl">Depende de</span>
-                          <div class="hu-deps">
-                            @for (dep of hu.dependencias; track dep) {
-                              <span class="hu-dep-ref">{{ dep }}</span>
-                            }
-                          </div>
-                        </div>
-                      }
-
-                      @if (hu.criterios; as criterios) {
-                        @if (criterios.length) {
-                          <div class="hu-section">
-                            <span class="hu-section-lbl">Criterios de aceptacion ({{ criterios.length }})</span>
-                            <div class="hu-criterios">
-                              @for (c of criterios; track c.id) {
-                                <div class="hu-criterio-card">
-                                  <span class="hu-criterio-escenario hu-criterio-{{ c.escenario.toLowerCase() }}">{{ c.escenario }}</span>
-                                  <div class="gherkin-rows">
-                                    <p class="gherkin-row"><span class="gherkin-kw">Dado</span> {{ c.dado }}</p>
-                                    <p class="gherkin-row"><span class="gherkin-kw">Cuando</span> {{ c.cuando }}</p>
-                                    <p class="gherkin-row"><span class="gherkin-kw">Entonces</span> {{ c.entonces }}</p>
-                                  </div>
-                                </div>
-                              }
-                            </div>
-                          </div>
-                        }
-                      }
-
-                      @if (hu.comentario_po) {
-                        <p class="hu-comentario-po">&#128100; {{ hu.comentario_po }}</p>
-                      }
                     </div>
-                  }
+                  </div>
+
                 </div>
               }
             </div>
