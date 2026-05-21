@@ -83,6 +83,14 @@
                 <div class="bubble bubble-po"><p class="msg-text">{{ msg.texto }}</p></div>
               </div>
 
+            } @else if (msg.tipo === 'interrupt') {
+              <div class="interrupt-msg">
+                <div class="interrupt-msg-hdr">
+                  <span class="interrupt-msg-label">Revisión requerida</span>
+                </div>
+                <p class="interrupt-msg-texto">{{ msg.texto }}</p>
+              </div>
+
             } @else if (msg.tipo === 'sistema') {
               <div class="sistema-msg">{{ msg.texto }}</div>
             }

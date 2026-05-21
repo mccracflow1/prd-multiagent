@@ -624,12 +624,12 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
       }
     }
 
-    // Agregar al log de actividad (tipo interrupt simplificado)
+    // Agregar al log de actividad (tipo interrupt — requiere accion del PO)
     const resumen = String(payload['resumen'] ?? payload['mensaje_al_po'] ?? '');
     this.mensajes.update((l) => [...l, {
-      tipo: 'sistema',
+      tipo: 'interrupt',
       texto: esPlan
-        ? `Plan listo para revision: ${resumen.slice(0, 80)}`
+        ? `Plan listo para revision: ${resumen.slice(0, 120)}`
         : `HUs listas para revision del PO`,
       timestamp: new Date(),
     }]);
