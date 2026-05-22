@@ -137,7 +137,7 @@
 /* Dot live en toggle GI */
 .toggle-live-dot {
   width: 6px; height: 6px; border-radius: 50%;
-  background: #3b82f6;
+  background: var(--blue-base);
   animation: badge-pulse 2s infinite;
 }
 
@@ -145,7 +145,7 @@
 .toggle-badge {
   position: absolute; top: 5px; right: 5px;
   width: 7px; height: 7px; border-radius: 50%;
-  background: #3b82f6;
+  background: var(--blue-base);
   animation: badge-pulse 2s infinite;
 }
 @keyframes badge-pulse {
@@ -156,12 +156,12 @@
 /* Fase badge en topbar */
 .meta-fase {
   background: var(--tag-blue-bg); border-radius: 4px;
-  box-shadow: 0 0 4px 2px rgba(59,130,246,.2);
+  box-shadow: 0 0 4px 2px rgba(0, 155, 222, 0.20);
   padding: 3px 10px; font-size: 11px; font-weight: 600; color: var(--tag-blue-txt);
 }
 .meta-fase-green {
   background: var(--tag-green-bg); color: var(--tag-green-txt);
-  box-shadow: 0 0 4px 2px rgba(34,197,94,.2);
+  box-shadow: 0 0 4px 2px rgba(22, 163, 74, 0.20);
 }
 
 /* ── Chat área ───────────────────────────────────────────────────────────────── */
@@ -186,12 +186,7 @@
 .msg-worker, .msg-po { display: flex; flex-direction: column; gap: 10px; }
 .msg-po { align-items: flex-end; align-self: flex-end; }
 
-/* ── Chips de sub-agente — sistema basado en tokens --agent-* ──────────────
-   Cada clase de agente declara la variable local --agent apuntando al token
-   global. El estilo base (.chip) aplica background, border y color mediante
-   color-mix() desde esa variable. Un único token por agente, compartido entre
-   el chip y el borde del bubble.
-   ─────────────────────────────────────────────────────────────────────────── */
+/* ── Chips de sub-agente — monocromáticos ──────────────────────────────────── */
 
 /* Base */
 .chip {
@@ -199,55 +194,49 @@
   padding: 0 10px;
   border-radius: var(--radius-tag, 6px);
   font-family: var(--font-ui);
-  font-size: 12px;
-  font-weight: 450;
-  letter-spacing: 0.01em;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   align-self: flex-start;
   white-space: nowrap;
-  /* Colores aplicados vía cascada desde --agent */
-  background: color-mix(in srgb, var(--agent, var(--tx-muted)) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--agent, var(--tx-muted)) 35%, transparent);
-  color: color-mix(in srgb, var(--agent, var(--tx-muted)) 80%, #1a1a1a);
-}
-:host-context(body.light) .chip {
-  color: color-mix(in srgb, var(--agent, var(--tx-muted)) 80%, #1a1a1a);
-}
-:host-context(body:not(.light)) .chip {
-  color: color-mix(in srgb, var(--agent, var(--tx-muted)) 90%, #ffffff);
+  background: var(--bg-card);
+  border: 1px solid var(--bdr-sub);
+  border-bottom: none;
+  color: var(--tx-muted);
 }
 
-/* Token por agente */
-.chip-po        { --agent: var(--agent-po); }
-.chip-funcional { --agent: var(--agent-funcional); }
-.chip-critico   { --agent: var(--agent-critico); }
-.chip-tecnico   { --agent: var(--agent-tecnico); }
-.chip-ux        { --agent: var(--agent-ux); }
-.chip-data      { --agent: var(--agent-data); }
-.chip-orch      { --agent: var(--tx-muted); }
+/* Token por agente — todos apuntan al mismo estilo neutro */
+.chip-po        { }
+.chip-funcional { }
+.chip-critico   { }
+.chip-tecnico   { }
+.chip-ux        { }
+.chip-data      { }
+.chip-orch      { }
 
 /* Chip del PO como actor (alineado a la derecha en el chat) */
-.chip-po-actor  { --agent: var(--agent-po); align-self: flex-end; }
+.chip-po-actor  { align-self: flex-end; }
 
 .bubble { border-radius: 0 8px 8px 0; padding: 14px 16px; }
 
-/* Bubble base para workers — el color viene de la clase específica del agente */
+/* Bubble base para workers */
 .bubble-worker  {
   background: var(--bg-card);
   border: 1px solid var(--bdr-sub);
-  border-left: 2px solid var(--agent-bubble, #3b82f6);
+  border-left: 2px solid var(--bdr);
   padding-left: 12px;
-  background: color-mix(in srgb, var(--agent-bubble, #3b82f6) 4%, var(--bg-card));
   transition: background 0.25s;
 }
 
 /* Bubble del Sub Crítico */
 .bubble-critico {
-  background: color-mix(in srgb, var(--agent-critico) 4%, var(--bg-card));
+  background: var(--bg-card);
   border: 1px solid var(--bdr-sub);
-  border-left: 2px solid var(--agent-critico);
+  border-left: 2px solid var(--blue-base);
   padding-left: 12px;
   transition: background 0.25s;
 }
@@ -255,21 +244,21 @@
 /* Bubble del PO (respuesta del usuario) */
 .bubble-po      { background: var(--bubble-po-bg); align-self: flex-end; max-width: 85%; border-radius: 8px; }
 
-/* Colores de bubble por agente — declaran --agent-bubble para que .bubble-worker los use */
-.bubble-agent-po        { --agent-bubble: var(--agent-po); }
-.bubble-agent-funcional { --agent-bubble: var(--agent-funcional); }
-.bubble-agent-critico   { --agent-bubble: var(--agent-critico); }
-.bubble-agent-tecnico   { --agent-bubble: var(--agent-tecnico); }
-.bubble-agent-ux        { --agent-bubble: var(--agent-ux); }
-.bubble-agent-data      { --agent-bubble: var(--agent-data); }
-.bubble-agent-orch      { --agent-bubble: var(--tx-muted); }
+/* Colores de bubble por agente — todos neutros */
+.bubble-agent-po        { }
+.bubble-agent-funcional { }
+.bubble-agent-critico   { }
+.bubble-agent-tecnico   { }
+.bubble-agent-ux        { }
+.bubble-agent-data      { }
+.bubble-agent-orch      { }
 .msg-text { font-size: 13px; color: var(--tx-chat); margin: 0; white-space: pre-wrap; font-family: inherit; line-height: 1.5; }
 
 /* Sub Crítico */
 .critico-items { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .critico-item  { display: flex; gap: 8px; align-items: flex-start; }
-.critico-check { color: #4ade80; font-size: 13px; font-weight: 700; flex-shrink: 0; }
-.critico-check-open { color: #f59e0b; }
+.critico-check { color: var(--green-txt); font-size: 13px; font-weight: 700; flex-shrink: 0; }
+.critico-check-open { color: var(--blue-txt); }
 .critico-item-txt { font-size: 13px; color: var(--tx-2nd); line-height: 1.5; }
 
 /* Worker preguntas generadas */
@@ -280,16 +269,16 @@
 .worker-items-lbl { font-size: 11px; color: var(--tx-muted); margin-top: 6px; }
 
 /* Tanda de preguntas */
-.tanda-card { background: var(--bg-surface); border: 1px solid var(--bdr-sub); border-left: 3px solid #f59e0b; border-radius: 8px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; transition: background 0.25s; }
-.tanda-lbl  { font-size: 12px; font-weight: 700; color: #f59e0b; }
+.tanda-card { background: var(--bg-surface); border: 1px solid var(--bdr-sub); border-left: 3px solid var(--blue-base); border-radius: 8px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; transition: background 0.25s; }
+.tanda-lbl  { font-size: 12px; font-weight: 700; color: var(--blue-txt); }
 .tanda-q    { display: flex; gap: 10px; align-items: flex-start; }
 .tanda-q-n  { font-size: 13px; font-weight: 600; color: var(--tx-muted); flex-shrink: 0; padding-top: 2px; }
 .tanda-q-body { display: flex; flex-direction: column; gap: 3px; }
 .tanda-q-worker { font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; padding: 1px 6px; border-radius: 3px; width: fit-content; opacity: 0.85; }
 .tanda-q-t  { font-size: 13px; color: var(--tx-body); line-height: 1.5; }
-.tanda-q-opciones { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; padding-left: 4px; border-left: 2px solid rgba(251,191,36,0.3); }
+.tanda-q-opciones { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; padding-left: 4px; border-left: 2px solid var(--blue-border); }
 .tanda-q-opcion  { display: flex; gap: 8px; align-items: baseline; }
-.opcion-lbl { font-size: 10px; font-weight: 700; color: #fbbf24; background: rgba(251,191,36,0.15); border-radius: 3px; padding: 1px 5px; flex-shrink: 0; }
+.opcion-lbl { font-size: 10px; font-weight: 700; color: var(--blue-txt); background: var(--blue-subtle); border-radius: 3px; padding: 1px 5px; flex-shrink: 0; }
 .opcion-txt { font-size: 12px; color: var(--tx-2nd); line-height: 1.4; }
 
 /* Sistema */
@@ -316,19 +305,19 @@
   padding: 7px 12px; outline: none; transition: border-color 0.15s, background 0.25s, height 0.1s;
 }
 .input-box::placeholder { color: var(--tx-faint); font-size: 12px; }
-.input-box:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,.1); height: 64px; }
+.input-box:focus { border-color: var(--blue-base); box-shadow: var(--focus-ring); height: 64px; }
 .input-box-ph { flex: 1; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--tx-faint); }
 
 .btn-enviar {
   display: flex; align-items: center; justify-content: center; gap: 5px;
   height: 28px; padding: 0 12px;
-  background: #2563eb; color: #fff;
+  background: var(--blue-base); color: #fff;
   border: none; border-radius: 7px;
   font-size: 11px; font-weight: 500; font-family: inherit;
   cursor: pointer; white-space: nowrap;
   transition: background 0.15s, opacity 0.15s;
 }
-.btn-enviar:hover { background: #1d4ed8; }
+.btn-enviar:hover { background: var(--blue-hover); }
 .btn-enviar:disabled { opacity: 0.4; cursor: not-allowed; }
 
 .btn-gray-sm { background: var(--btn-sec-bg); color: var(--btn-sec-txt); border: none; border-radius: 6px; padding: 6px 12px; font-size: 12px; cursor: pointer; font-family: inherit; transition: background 0.15s; }
@@ -359,7 +348,7 @@
 }
 .input-hints span { white-space: nowrap; }
 
-.error-msg { background: #450a0a; border: 1px solid #7f1d1d; border-radius: 6px; padding: 8px 12px; color: #fca5a5; font-size: 13px; }
+.error-msg { background: var(--blue-deep); border: 1px solid var(--blue-border); border-radius: 6px; padding: 8px 12px; color: var(--blue-txt-hi); font-size: 13px; }
 
 /* ── Chat filter bar — segmented control estilo macOS ──────────────────────── */
 .chat-filter-bar { flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-bottom: 1px solid var(--bdr-sub); width: 100%; max-width: 580px; box-sizing: border-box; position: sticky; top: 0; background: var(--bg-app); z-index: 1; }
@@ -413,12 +402,12 @@
 }
 .btn-confirmar-cierre:disabled { opacity: 0.4; cursor: not-allowed; }
 
-/* ── Checklist Zone (S4) ───────────────────────────────────────────────────── */
+/* Checklist Zone border accent → azul sutil */
 .checklist-zone {
   flex-shrink: 0;
   background: var(--bg-surface);
   border-top: 1px solid var(--bdr-sub);
-  border-left: 2px solid var(--tag-amber-txt);
+  border-left: 2px solid var(--blue-border);
   padding: 16px 20px;
   display: flex;
   flex-direction: column;
@@ -461,16 +450,16 @@
 .gi-badge-green { color: var(--tag-green-txt); }
 
 .gi-progreso { height: 4px; background: var(--bdr-sub); border-radius: 2px; overflow: hidden; }
-.gi-progreso-bar { height: 100%; background: #3b82f6; border-radius: 2px; transition: width .4s; }
+.gi-progreso-bar { height: 100%; background: var(--blue-base); border-radius: 2px; transition: width .4s; }
 .gi-progreso-lbl { font-size: 11px; color: var(--tx-muted); }
 
 /* ── CI Cards ──────────────────────────────────────────────────────────────── */
 .ci-card { display: flex; gap: 12px; align-items: flex-start; border-radius: 8px; padding: 10px 12px; border-left: 2px solid transparent; background: var(--bg-card); }
-.ci-card-blue   { border-left-color: #3b82f6; }
-.ci-card-indigo { border-left-color: #6366f1; }
-.ci-card-green  { border-left-color: #22c55e; }
-.ci-card-amber  { border-left-color: #f59e0b; }
-.ci-card-red    { border-left-color: #ef4444; }
+.ci-card-blue   { border-left-color: var(--blue-base); }
+.ci-card-indigo { border-left-color: var(--blue-base); }
+.ci-card-green  { border-left-color: var(--green-base); }
+.ci-card-amber  { border-left-color: var(--blue-border); }
+.ci-card-red    { border-left-color: var(--blue-base); }
 .ci-card-slate  { border-left-color: #64748b; }
 .ci-body { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
 .ci-label { font-size: 11px; font-weight: 500; color: var(--tx-faint); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -490,8 +479,8 @@
 /* CI Items */
 .ci-item { border-radius: 6px; padding: 8px 12px; margin-top: 4px; display: flex; flex-direction: column; gap: 4px; transition: background 0.25s; }
 .ci-item-slate  { background: var(--ci-slate); }
-.ci-item-amber  { background: var(--ci-item-amber); border-left: 2px solid #f59e0b; padding-left: 10px; }
-.ci-item-red    { background: var(--ci-item-red);   border-left: 2px solid #ef4444; padding-left: 10px; }
+.ci-item-amber  { background: var(--blue-deep); border-left: 2px solid var(--blue-border); padding-left: 10px; }
+.ci-item-red    { background: var(--blue-deep); border-left: 2px solid var(--blue-base); padding-left: 10px; }
 .ci-item-tag { font-size: 10px; font-weight: 700; color: var(--tx-muted); text-transform: uppercase; letter-spacing: .04em; }
 .ci-item-desc { font-size: 13px; color: var(--tx-chat); margin: 0; line-height: 1.5; }
 .ci-item-note { font-size: 12px; color: var(--tx-muted); margin: 0; font-style: italic; }
@@ -508,12 +497,12 @@
 .gi-subtabs { display: flex; gap: 0; flex-wrap: wrap; padding: 4px 0 0; border-bottom: 1px solid var(--bdr-sub); }
 .gi-stab { height: 32px; padding: 0 12px; border-radius: 0; border: none; border-bottom: 2px solid transparent; background: transparent; color: var(--tx-muted); font-family: inherit; font-size: 12px; font-weight: 400; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: color .15s, border-color .15s; white-space: nowrap; }
 .gi-stab:hover { color: var(--tx-2nd); }
-.gi-stab.gi-stab-active { color: #3b82f6; border-bottom-color: #3b82f6; font-weight: 600; }
-.gi-stab-amber { color: #f59e0b; }
-.gi-stab-amber.gi-stab-active { color: #f59e0b; border-bottom-color: #f59e0b; font-weight: 600; }
+.gi-stab.gi-stab-active { color: var(--blue-base); border-bottom-color: var(--blue-base); font-weight: 600; }
+.gi-stab-amber { color: var(--blue-txt); }
+.gi-stab-amber.gi-stab-active { color: var(--blue-base); border-bottom-color: var(--blue-base); font-weight: 600; }
 .gi-stab-cnt { font-size: 10px; color: var(--tx-faint); }
 .gi-stab.gi-stab-active .gi-stab-cnt { color: var(--tx-muted); }
-.gi-stab-warn { font-size: 10px; font-weight: 900; color: #f59e0b; }
+.gi-stab-warn { font-size: 10px; font-weight: 900; color: var(--blue-txt); }
 
 /* GI Group headers */
 .gi-tab-body { display: flex; flex-direction: column; gap: 8px; }
@@ -521,12 +510,12 @@
 /* .gi-group-sep { margin-top: 12px; } */
 .gi-group-lbl { font-size: 11px; font-weight: 500; color: var(--tx-muted); text-transform: uppercase; letter-spacing: .05em; }
 .gi-group-cnt { font-size: 11px; color: var(--tx-faint); }
-.gi-group-cnt-amber { color: var(--tag-amber-txt); }
+.gi-group-cnt-amber { color: var(--blue-txt); }
 
 /* Casos de uso */
 .cu-section { display: flex; flex-direction: column; gap: 4px; padding: 8px 0 0; border-top: 1px solid rgba(255,255,255,.04); }
-.cu-sec-lbl { font-size: 10px; font-weight: 700; color: #60a5fa; text-transform: uppercase; letter-spacing: .05em; }
-.cu-sec-amber { color: #f59e0b; }
+.cu-sec-lbl { font-size: 10px; font-weight: 700; color: var(--blue-txt); text-transform: uppercase; letter-spacing: .05em; }
+.cu-sec-amber { color: var(--blue-txt); }
 .cu-meta { display: flex; gap: 6px; font-size: 12px; margin-top: 4px; }
 .cu-meta-lbl { font-weight: 700; color: var(--tx-faint); flex-shrink: 0; }
 .cu-meta-val { color: var(--tx-2nd); }
@@ -561,7 +550,7 @@
 }
 .sesion-ronda-badge {
   font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
-  color: #7c3aed; background: rgba(124,58,237,0.15);
+  color: var(--blue-txt); background: var(--blue-subtle);
   border-radius: 4px; padding: 3px 10px; white-space: nowrap;
 }
 .sesion-estado-badge {
@@ -593,13 +582,13 @@
 
 .sesion-respuesta {
   padding: 14px 16px;
-  background: rgba(59,130,246,0.06);
-  border-top: 1px solid rgba(59,130,246,0.15);
+  background: var(--blue-subtle);
+  border-top: 1px solid var(--blue-border);
   border-radius: 0 0 10px 10px;
 }
 .sesion-respuesta-actor {
   font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
-  color: #3b82f6; display: block; margin-bottom: 8px;
+  color: var(--blue-base); display: block; margin-bottom: 8px;
 }
 .sesion-respuesta-txt {
   font-size: 13px; color: var(--tx-2nd); line-height: 1.65; margin: 0;
@@ -667,7 +656,7 @@
   height: 6px;
   border-radius: 50%;
   flex-shrink: 0;
-  background: var(--agent, var(--tx-muted));
+  background: var(--blue-base);
 }
 
 /* Dot pulsa cuando el chip está activo */
@@ -677,7 +666,7 @@
 
 /* Chip activo: borde más visible */
 .agent-chip--active {
-  border: 1px solid color-mix(in srgb, var(--agent, var(--tx-muted)) 60%, transparent);
+  border: 1px solid var(--blue-border);
 }
 
 @keyframes dot-pulse {

@@ -24,17 +24,11 @@
 
   /* Semantic card backgrounds (CI cards) */
   --ci-blue:       #0a1f3d;
-  --ci-indigo:     #0f0c2e;
+  --ci-indigo:     #0a1f3d;
   --ci-green:      #052e16;
   --ci-slate:      #0a1525;
-  --ci-amber:      #1c1004;
-  --ci-red:        #1c0505;
-  --ci-item-amber: #0f0800;
-  --ci-item-red:   #0f0202;
 
   /* Semantic text on colored cards */
-  --ci-red-txt:  #fca5a5;
-  --ci-warn-txt: #fbbf24;
   --ci-raw-txt:  #86efac;
   --ci-dep-bg:   #060d1a;
 
@@ -52,31 +46,56 @@
   --sb-thumb: #1e293b;
   --sb-hvr:   #334155;
 
+  /* ── Escala azul (Movistar) ── */
+  --blue-deep:    #0a1f3d;
+  --blue-mid:     #1e3a5f;
+  --blue-base:    #009BDE;
+  --blue-hover:   #007DB8;
+  --blue-subtle:  rgba(0, 155, 222, 0.12);
+  --blue-border:  rgba(0, 155, 222, 0.25);
+  --blue-txt:     #7DD3F5;
+  --blue-txt-hi:  #B8E4F7;
+  --blue-glow:    rgba(0, 155, 222, 0.38);
+
+  /* ── Escala verde ── */
+  --green-deep:    #052e16;
+  --green-base:    #16a34a;
+  --green-hover:   #15803d;
+  --green-subtle:  rgba(22, 163, 74, 0.12);
+  --green-border:  rgba(22, 163, 74, 0.25);
+  --green-txt:     #4ade80;
+  --green-txt-hi:  #86efac;
+  --green-glow:    rgba(22, 163, 74, 0.38);
+
+  /* ── Focus rings unificados ── */
+  --focus-ring:       0 0 0 3px var(--blue-glow);
+  --focus-ring-green: 0 0 0 3px var(--green-glow);
+
   /* Semantic heading text (on colored sections) */
-  --sem-green:  #86efac;
-  --sem-amber:  #fde68a;
-  --sem-red:    #fca5a5;
-  --sem-blue:   #93c5fd;
-  --sem-indigo: #a5b4fc;
+  --sem-green:  var(--green-txt-hi);
+  --sem-amber:  var(--blue-txt);
+  --sem-red:    var(--blue-txt);
+  --sem-blue:   var(--blue-txt);
+  --sem-indigo: var(--blue-txt-hi);
 
   /* Tag / chip colors */
   --tag-blue-bg:    #1e3a5f;
-  --tag-blue-txt:   #93c5fd;
+  --tag-blue-txt:   #7DD3F5;
   --tag-green-bg:   #052e16;
   --tag-green-txt:  #4ade80;
-  --tag-amber-bg:   #1c1004;
-  --tag-amber-txt:  #fbbf24;
-  --tag-red-bg:     #1c0505;
-  --tag-red-txt:    #fca5a5;
-  --tag-indigo-bg:  #1e1b4b;
-  --tag-indigo-txt: #a5b4fc;
-  --tag-purple-bg:  #4c1d95;
-  --tag-purple-txt: #c4b5fd;
-  --tag-orange-bg:  #1c1917;
-  --tag-orange-txt: #fb923c;
+  --tag-amber-bg:   var(--blue-deep);
+  --tag-amber-txt:  var(--blue-txt);
+  --tag-red-bg:     var(--blue-deep);
+  --tag-red-txt:    var(--blue-txt);
+  --tag-indigo-bg:  var(--blue-subtle);
+  --tag-indigo-txt: var(--blue-txt);
+  --tag-purple-bg:  var(--blue-subtle);
+  --tag-purple-txt: var(--blue-txt);
+  --tag-orange-bg:  var(--blue-deep);
+  --tag-orange-txt: var(--blue-txt);
 
   /* Chat bubble — PO */
-  --bubble-po-bg: #1e3a5f;
+  --bubble-po-bg: var(--blue-mid);
 
   /* Nav */
   --nav-bg:        #1e293b;
@@ -85,10 +104,10 @@
   --nav-pill-bdr:  #334155;
   --nav-bdr-b:     transparent;
   /* Badge user (nav) */
-  --nav-badge-bg:   #1e40af;
-  --nav-badge-txt:  #bfdbfe;
-  --nav-badge-dot:  #93c5fd;
-  --nav-badge-glow: #3b82f6;
+  --nav-badge-bg:   #1e3a5f;
+  --nav-badge-txt:  #B8E4F7;
+  --nav-badge-dot:  #7DD3F5;
+  --nav-badge-glow: #009BDE;
 
   /* ── Variables de diseño Mac (dashboard) ─────────────────────────────── */
   --glass-bg:                rgba(15, 23, 42, 0.75);
@@ -97,16 +116,16 @@
   --shadow-card-hover:       0 4px 16px rgba(0,0,0,0.45), 0 12px 32px rgba(0,0,0,0.3);
   --shadow-modal:            0 8px 32px rgba(0,0,0,0.6), 0 24px 64px rgba(0,0,0,0.4);
   --nav-blur-bg:             rgba(15, 23, 42, 0.82);
-  --sidebar-item-active-bg:  rgba(139, 92, 246, 0.15);
-  --sidebar-item-active-bdr: rgba(139, 92, 246, 0.4);
+  --sidebar-item-active-bg:  rgba(0, 155, 222, 0.15);
+  --sidebar-item-active-bdr: rgba(0, 155, 222, 0.40);
 
-  /* ── Agent color tokens (Elicitando) ────────────────────────────────────── */
-  --agent-po:        #60A5FA;   /* Product Owner — azul */
-  --agent-funcional: #A78BFA;   /* Analista Funcional — violeta */
-  --agent-critico:   #F87171;   /* Revisor Crítico — rojo */
-  --agent-tecnico:   #34D399;   /* Asesor Técnico — verde */
-  --agent-ux:        #FBBF24;   /* Diseñador UX — ámbar */
-  --agent-data:      #22D3EE;   /* Analista de Datos — cyan */
+  /* ── Agent color tokens ─────────────────────────────────────────────────── */
+  --agent-po:        var(--blue-base);
+  --agent-funcional: var(--blue-base);
+  --agent-critico:   var(--blue-base);
+  --agent-tecnico:   var(--green-base);
+  --agent-ux:        var(--blue-base);
+  --agent-data:      var(--green-base);
 
   /* Global design tokens */
   --radius-tag:      6px;
@@ -114,16 +133,16 @@
   --text-tertiary:   rgba(255, 255, 255, 0.35);
 
   /* Historial banner */
-  --hist-bg:           #1e1b4b;
-  --hist-bdr:          #3730a3;
-  --hist-badge-bg:     #4338ca;
-  --hist-badge-txt:    #c7d2fe;
-  --hist-label:        #a5b4fc;
-  --hist-label-strong: #e0e7ff;
-  --hist-btn-bdr:      #4338ca;
-  --hist-btn-txt:      #818cf8;
-  --hist-btn-hvr-bg:   #3730a3;
-  --hist-btn-hvr-txt:  #c7d2fe;
+  --hist-bg:           #0a1f3d;
+  --hist-bdr:          rgba(0, 155, 222, 0.30);
+  --hist-badge-bg:     rgba(0, 155, 222, 0.20);
+  --hist-badge-txt:    #B8E4F7;
+  --hist-label:        #7DD3F5;
+  --hist-label-strong: #B8E4F7;
+  --hist-btn-bdr:      rgba(0, 155, 222, 0.40);
+  --hist-btn-txt:      #7DD3F5;
+  --hist-btn-hvr-bg:   rgba(0, 155, 222, 0.20);
+  --hist-btn-hvr-txt:  #B8E4F7;
 }
 
 /* ── Modo claro — paleta refinada ─────────────────────────────────────────── */
@@ -152,17 +171,11 @@ body.light {
 
   /* Semantic CI backgrounds */
   --ci-blue:       #eef5ff;
-  --ci-indigo:     #eef1ff;
+  --ci-indigo:     #eef5ff;
   --ci-green:      #edfff4;
   --ci-slate:      #f5f7fc;
-  --ci-amber:      #fff9ec;
-  --ci-red:        #fff1f1;
-  --ci-item-amber: #fef3c7;
-  --ci-item-red:   #fee2e2;
 
   /* Semantic text on colored cards */
-  --ci-red-txt:  #b91c1c;
-  --ci-warn-txt: #b45309;
   --ci-raw-txt:  #15803d;
   --ci-dep-bg:   #f5f7fc;
 
@@ -180,36 +193,61 @@ body.light {
   --sb-thumb: #d8e0f0;
   --sb-hvr:   #b0bfcf;
 
+  /* ── Escala azul (Movistar) — light mode ── */
+  --blue-deep:    #eef5ff;
+  --blue-mid:     #dbeafe;
+  --blue-base:    #007DB8;
+  --blue-hover:   #005C8E;
+  --blue-subtle:  rgba(0, 125, 184, 0.08);
+  --blue-border:  rgba(0, 125, 184, 0.20);
+  --blue-txt:     #005C8E;
+  --blue-txt-hi:  #003D6B;
+  --blue-glow:    rgba(0, 125, 184, 0.25);
+
+  /* ── Escala verde — light mode ── */
+  --green-deep:    #edfff4;
+  --green-base:    #15803d;
+  --green-hover:   #166534;
+  --green-subtle:  rgba(22, 163, 74, 0.08);
+  --green-border:  rgba(22, 163, 74, 0.20);
+  --green-txt:     #15803d;
+  --green-txt-hi:  #052e16;
+  --green-glow:    rgba(22, 163, 74, 0.25);
+
+  /* ── Focus rings unificados — light mode ── */
+  --focus-ring:       0 0 0 3px rgba(0, 125, 184, 0.25);
+  --focus-ring-green: 0 0 0 3px rgba(22, 163, 74, 0.25);
+
   /* Semantic heading text */
-  --sem-green:  #15803d;
-  --sem-amber:  #b45309;
-  --sem-red:    #b91c1c;
-  --sem-blue:   #1d4ed8;
-  --sem-indigo: #4338ca;
+  --sem-green:  var(--green-txt-hi);
+  --sem-amber:  var(--blue-txt);
+  --sem-red:    var(--blue-txt);
+  --sem-blue:   var(--blue-txt);
+  --sem-indigo: var(--blue-txt-hi);
 
   /* Tag / chip colors */
   --tag-blue-bg:    #eef5ff;
-  --tag-blue-txt:   #1d4ed8;
+  --tag-blue-txt:   #005C8E;
   --tag-green-bg:   #edfff4;
   --tag-green-txt:  #15803d;
-  --tag-amber-bg:   #fff9ec;
-  --tag-amber-txt:  #b45309;
-  --tag-red-bg:     #fff1f1;
-  --tag-red-txt:    #b91c1c;
-  --tag-indigo-bg:  #eef1ff;
-  --tag-indigo-txt: #4338ca;
-  --tag-purple-bg:  #f0ebff;
-  --tag-purple-txt: #7c3aed;
-  --tag-orange-bg:  #fff7ed;
-  --tag-orange-txt: #c2410c;
+  --tag-amber-bg:   var(--blue-deep);
+  --tag-amber-txt:  var(--blue-txt);
+  --tag-red-bg:     var(--blue-deep);
+  --tag-red-txt:    var(--blue-txt);
+  --tag-indigo-bg:  var(--blue-subtle);
+  --tag-indigo-txt: var(--blue-txt);
+  --tag-purple-bg:  var(--blue-subtle);
+  --tag-purple-txt: var(--blue-txt);
+  --tag-orange-bg:  var(--blue-deep);
+  --tag-orange-txt: var(--blue-txt);
 
-  /* ── Agent color tokens (Elicitando) ────────────────────────────────────── */
-  --agent-po:        #3B82F6;   /* Product Owner — azul */
-  --agent-funcional: #8B5CF6;   /* Analista Funcional — violeta */
-  --agent-critico:   #EF4444;   /* Revisor Crítico — rojo */
-  --agent-tecnico:   #10B981;   /* Asesor Técnico — verde */
-  --agent-ux:        #F59E0B;   /* Diseñador UX — ámbar */
-  --agent-data:      #06B6D4;   /* Analista de Datos — cyan */
+  /* ── Agent color tokens — light mode ─────────────────────────────────── */
+  --agent-po:        var(--blue-base);
+  --agent-funcional: var(--blue-base);
+  --agent-critico:   var(--blue-base);
+  --agent-tecnico:   var(--green-base);
+  --agent-ux:        var(--blue-base);
+  --agent-data:      var(--green-base);
 
   /* Global design tokens */
   --radius-tag:      6px;
@@ -217,7 +255,7 @@ body.light {
   --text-tertiary:   rgba(0, 0, 0, 0.4);
 
   /* Chat bubble — PO: azul cohesivo */
-  --bubble-po-bg: #dbeafe;
+  --bubble-po-bg: var(--blue-mid);
 
   /* Nav — blanco puro con hairline separator */
   --nav-bg:        #ffffff;
@@ -226,11 +264,11 @@ body.light {
   --nav-pill-bdr:  #d8e0f0;
   --nav-bdr-b:     #e6ecf8;
 
-  /* Badge user — violeta (brand) */
-  --nav-badge-bg:   #f0ebff;
-  --nav-badge-txt:  #6d28d9;
-  --nav-badge-dot:  #7c3aed;
-  --nav-badge-glow: rgba(124,58,237,0.12);
+  /* Badge user — azul (Movistar) */
+  --nav-badge-bg:   #dbeafe;
+  --nav-badge-txt:  #003D6B;
+  --nav-badge-dot:  #005C8E;
+  --nav-badge-glow: rgba(0, 125, 184, 0.12);
 
   /* ── Variables de diseño Mac (dashboard) ─────────────────────────────── */
   --glass-bg:                rgba(245, 247, 252, 0.85);
@@ -239,20 +277,20 @@ body.light {
   --shadow-card-hover:       0 4px 16px rgba(0,0,0,0.12), 0 12px 32px rgba(0,0,0,0.08);
   --shadow-modal:            0 8px 32px rgba(0,0,0,0.18), 0 24px 64px rgba(0,0,0,0.12);
   --nav-blur-bg:             rgba(255, 255, 255, 0.88);
-  --sidebar-item-active-bg:  rgba(124, 58, 237, 0.1);
-  --sidebar-item-active-bdr: rgba(124, 58, 237, 0.35);
+  --sidebar-item-active-bg:  rgba(0, 125, 184, 0.10);
+  --sidebar-item-active-bdr: rgba(0, 125, 184, 0.35);
 
-  /* Historial banner — violeta (cohesión con brand) */
-  --hist-bg:           #f0ebff;
-  --hist-bdr:          #ddd6fe;
-  --hist-badge-bg:     #ede9fe;
-  --hist-badge-txt:    #6d28d9;
-  --hist-label:        #7c3aed;
-  --hist-label-strong: #4c1d95;
-  --hist-btn-bdr:      #c4b5fd;
-  --hist-btn-txt:      #7c3aed;
-  --hist-btn-hvr-bg:   #ede9fe;
-  --hist-btn-hvr-txt:  #4c1d95;
+  /* Historial banner — azul (Movistar) */
+  --hist-bg:           #eef5ff;
+  --hist-bdr:          rgba(0, 125, 184, 0.25);
+  --hist-badge-bg:     rgba(0, 125, 184, 0.12);
+  --hist-badge-txt:    #003D6B;
+  --hist-label:        #005C8E;
+  --hist-label-strong: #003D6B;
+  --hist-btn-bdr:      rgba(0, 125, 184, 0.30);
+  --hist-btn-txt:      #005C8E;
+  --hist-btn-hvr-bg:   rgba(0, 125, 184, 0.12);
+  --hist-btn-hvr-txt:  #003D6B;
 }
 
 /* ── Reset ────────────────────────────────────────────────────────────────── */
