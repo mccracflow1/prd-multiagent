@@ -12,7 +12,7 @@
 
   <!-- ── BODY ─────────────────────────────────────────────────────────────── -->
   @if (cargando()) {
-    <div class="loading-full">Cargando...</div>
+    <app-loading-screen texto="Diagnosticando tu proyecto..." />
   } @else {
     <div class="main">
 
@@ -27,20 +27,16 @@
 
             @if (mensajes().length === 0) {
               <div class="agent-working" role="status" aria-live="polite">
-                <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                  <rect x="11" y="2" width="10" height="7" rx="2.5" stroke="currentColor" stroke-width="1.5"/>
-                  <line x1="16" y1="9" x2="16" y2="11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                  <rect x="2" y="11" width="28" height="18" rx="3.5" stroke="currentColor" stroke-width="1.5"/>
-                  <circle cx="9" cy="20" r="2.5" fill="currentColor" opacity="0.7"/>
-                  <circle cx="23" cy="20" r="2.5" fill="currentColor" opacity="0.7"/>
-                  <line x1="11.5" y1="25" x2="20.5" y2="25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                </svg>
+                <img class="agent-working-logo" src="assets/bs-logo.png" alt="" aria-hidden="true" />
                 <p class="agent-working-title">
                   El agente de IA está trabajando
                   <span class="typing-dots-sm" aria-hidden="true">
                     <span></span><span></span><span></span>
                   </span>
                 </p>
+                <div class="agent-working-bar-wrap">
+                  <div class="agent-working-bar"></div>
+                </div>
                 @if (!cargando()) {
                   <p class="agent-working-sub">Analizando tu idea, esto puede tomar unos momentos.</p>
                 }
@@ -255,9 +251,7 @@
               } @else if (grafoEnProceso) {
                 <!-- Estado 2: procesando -->
                 <div class="input-procesando">
-                  <div class="typing-dots-sm">
-                    <span></span><span></span><span></span>
-                  </div>
+                  <span class="waiting-dots"><span></span><span></span><span></span></span>
                   <span class="input-procesando-txt">El agente está analizando...</span>
                 </div>
                 <div class="input-hints">
@@ -269,20 +263,16 @@
               } @else if (esperandoComprension()) {
                 <!-- Estado 3: esperando que el agente genere la comprensión -->
                 <div class="agent-working" role="status" aria-live="polite">
-                  <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                    <rect x="11" y="2" width="10" height="7" rx="2.5" stroke="currentColor" stroke-width="1.5"/>
-                    <line x1="16" y1="9" x2="16" y2="11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                    <rect x="2" y="11" width="28" height="18" rx="3.5" stroke="currentColor" stroke-width="1.5"/>
-                    <circle cx="9" cy="20" r="2.5" fill="currentColor" opacity="0.7"/>
-                    <circle cx="23" cy="20" r="2.5" fill="currentColor" opacity="0.7"/>
-                    <line x1="11.5" y1="25" x2="20.5" y2="25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                  </svg>
+                  <img class="agent-working-logo" src="assets/bs-logo.png" alt="" aria-hidden="true" />
                   <p class="agent-working-title">
                     Creando comprensión
                     <span class="typing-dots-sm" aria-hidden="true">
                       <span></span><span></span><span></span>
                     </span>
                   </p>
+                  <div class="agent-working-bar-wrap">
+                    <div class="agent-working-bar"></div>
+                  </div>
                   <p class="agent-working-sub">El agente está procesando tu confirmación.</p>
                 </div>
 

@@ -18,7 +18,7 @@
 
   <!-- ── BODY ──────────────────────────────────────────────────────────────── -->
   @if (cargando()) {
-    <div class="loading-full">Cargando...</div>
+    <app-loading-screen texto="Cargando arquitectura..." />
   } @else {
 
     <div class="main">
@@ -260,7 +260,7 @@
             <div class="input-inner">
               <div class="input-row">
                 <div class="input-procesando">
-                  <div class="typing-dots-sm"><span></span><span></span><span></span></div>
+                  <img class="input-procesando-logo" src="assets/bs-logo.png" alt="" aria-hidden="true" />
                   <span class="input-procesando-txt">Workers técnicos procesando...</span>
                 </div>
                 <button class="btn-gray-sm" (click)="volver()">← Dashboard</button>

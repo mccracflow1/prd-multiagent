@@ -18,6 +18,7 @@ import {
   PRDConflicto,
   TipoRespuestaHITLGrafo4,
 } from '../../core/models/domain';
+import { LoadingScreenComponent } from '../../shared/loading-screen/loading-screen.component';
 
 // ── Interfaces locales ────────────────────────────────────────────────────────
 
@@ -100,7 +101,7 @@ function chipFamiliaPor(subagente: string): string {
 @Component({
   selector: 'app-generando-prd',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, LoadingScreenComponent],
   templateUrl: './generando-prd.component.html',
   styleUrl: './generando-prd.component.css',
 })

@@ -6,7 +6,7 @@
 
   <!-- ── BODY ─────────────────────────────────────────────────────────────── -->
   @if (cargando()) {
-    <div class="loading-full">Cargando...</div>
+    <app-loading-screen texto="Cargando Historias de Usuario..." />
   } @else {
 
     <!-- ── WORKSPACE (2 columnas) ─────────────────────────────────────────── -->
@@ -177,8 +177,8 @@
           } @else {
             <div class="content-empty">
               <div class="content-empty-inner">
-                <span class="waiting-dot"></span>
-                <p class="waiting-text">El plan de desarrollo aparecer aqui.</p>
+                 <span class="waiting-dots"><span></span><span></span><span></span></span>
+                 <p class="waiting-text">El plan de desarrollo aparecer aqui.</p>
               </div>
             </div>
           }
@@ -189,7 +189,7 @@
           @if (husDetalles().length > 0) {
             <div class="content-scroll">
               @if (cargandoHUs()) {
-                <div class="content-empty"><div class="content-empty-inner"><span class="waiting-dot"></span><p class="waiting-text">Cargando HUs...</p></div></div>
+                <div class="content-empty"><div class="content-empty-inner"><span class="waiting-dots"><span></span><span></span><span></span></span><p class="waiting-text">Cargando HUs...</p></div></div>
               }
               @for (grupo of husAgrupadas(); track grupo.componente) {
                 <div class="hu-group">
@@ -321,8 +321,8 @@
           } @else {
             <div class="content-empty">
               <div class="content-empty-inner">
-                <span class="waiting-dot"></span>
-                <p class="waiting-text">Las Historias de Usuario apareceran aqui cuando sean generadas.</p>
+                 <span class="waiting-dots"><span></span><span></span><span></span></span>
+                 <p class="waiting-text">Las Historias de Usuario apareceran aqui cuando sean generadas.</p>
               </div>
             </div>
           }
@@ -399,7 +399,7 @@
       } @else {
         <div class="action-row">
           <div class="waiting-indicator">
-            <span class="waiting-dot"></span>
+            <img class="waiting-logo" src="assets/bs-logo.png" alt="" aria-hidden="true" />
             <span class="waiting-text">Workers generando Historias de Usuario...</span>
           </div>
           <button class="btn-gray-sm" (click)="volver()">&#8592; Dashboard</button>

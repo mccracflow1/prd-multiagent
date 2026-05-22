@@ -14,6 +14,7 @@ import { ToastService } from '../../core/services/toast.service';
 import { environment } from '../../../environments/environment';
 import { Feature, InterruptHITL, STEPS } from '../../core/models/domain';
 import { FeatureShellComponent } from '../../shared/feature-shell/feature-shell.component';
+import { LoadingScreenComponent } from '../../shared/loading-screen/loading-screen.component';
 
 // ── Interfaces ────────────────────────────────────────────────────────────────
 
@@ -135,7 +136,7 @@ function chipFamiliaPor(subagente: string): string {
 @Component({
   selector: 'app-definiendo',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, FeatureShellComponent],
+  imports: [CommonModule, FormsModule, RouterModule, FeatureShellComponent, LoadingScreenComponent],
   templateUrl: './definiendo.component.html',
   styleUrl: './definiendo.component.css',
 })

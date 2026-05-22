@@ -6,7 +6,7 @@
 
   <!-- ── BODY ─────────────────────────────────────────────────────────────── -->
   @if (cargando()) {
-    <div class="loading-full">Cargando...</div>
+    <app-loading-screen texto="Cargando HUs aprobadas..." />
   } @else {
 
     <!-- ── WORKSPACE ──────────────────────────────────────────────────────── -->
@@ -67,7 +67,7 @@
         <!-- HU list -->
         @if (cargandoHUs()) {
           <div class="list-empty">
-            <span class="waiting-dot"></span>
+            <span class="waiting-dots"><span></span><span></span><span></span></span>
             <span class="waiting-text">Cargando HUs...</span>
           </div>
         } @else if (husAgrupadas().length > 0) {
@@ -259,7 +259,7 @@
           <!-- PRD list -->
           @if (cargandoPRDs()) {
             <div class="prds-empty">
-              <span class="waiting-dot"></span>
+              <span class="waiting-dots"><span></span><span></span><span></span></span>
               <span class="waiting-text">Cargando PRDs...</span>
             </div>
           } @else if (prdsLista().length > 0) {

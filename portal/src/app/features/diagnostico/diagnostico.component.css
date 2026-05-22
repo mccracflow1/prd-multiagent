@@ -432,21 +432,25 @@
 
 /* ── Estado 2: Procesando ─────────────────────────────────────────────────── */
 .input-processing,
-.input-procesando { display: flex; flex-direction: column; gap: 4px; padding: 2px 0; }
+.input-procesando { display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 2px 0; }
 .typing-indicator { display: flex; align-items: center; gap: 5px; }
-.input-procesando { flex-direction: row; align-items: center; gap: 8px; }
 .input-procesando-txt { font-size: 12px; color: var(--tx-faint); font-style: italic; }
-.typing-dot {
-  width: 5px; height: 5px; border-radius: 50%; background: var(--tx-faint);
-  animation: typing-bounce 1.4s infinite ease-in-out both;
+.waiting-dots { display: inline-flex; gap: 4px; align-items: center; flex-shrink: 0; }
+.waiting-dots span {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--blue-base);
+  box-shadow: 0 0 5px var(--blue-glow);
+  animation: wait-bounce 1.4s infinite ease-in-out both;
 }
-.typing-dot:nth-child(1) { animation-delay: 0s; }
-.typing-dot:nth-child(2) { animation-delay: 0.2s; }
-.typing-dot:nth-child(3) { animation-delay: 0.4s; }
-/* Dots pequeños para el estado procesando del input */
-.typing-dots-sm {
-  display: flex; align-items: center; gap: 3px;
+.waiting-dots span:nth-child(1) { animation-delay: 0s; }
+.waiting-dots span:nth-child(2) { animation-delay: 0.18s; }
+.waiting-dots span:nth-child(3) { animation-delay: 0.36s; }
+@keyframes wait-bounce {
+  0%, 80%, 100% { transform: translateY(0) scale(.75); opacity: .35; }
+  40%           { transform: translateY(-4px) scale(1); opacity: 1; }
 }
+/* Dots inline en títulos (agent-working-title) */
+.typing-dots-sm { display: inline-flex; align-items: center; gap: 3px; }
 .typing-dots-sm span {
   width: 5px; height: 5px; border-radius: 50%; background: var(--tx-faint);
   animation: typing-bounce 1.4s infinite ease-in-out both;
@@ -494,11 +498,6 @@
 }
 .btn-gray-sm:hover { background: var(--btn-sec-hvr); }
 
-/* ── Loading ─────────────────────────────────────────────────────────────────── */
-.loading-full {
-  flex: 1; display: flex; align-items: center; justify-content: center;
-  color: var(--tx-faint); font-size: 14px;
-}
 
 /* ══════════════════════════════════════════════════════════════════════════════
    PANEL DERECHO — Artefacto / Comprensión (rediseño minimalista)
@@ -755,11 +754,30 @@
   gap: 10px;
   padding: 64px 24px 32px;
 }
-.agent-working svg {
-  width: 24px;
-  height: 24px;
-  color: var(--tx-faint);
-  opacity: 0.4;
+.agent-working-logo {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  animation: aw-levitate 3s ease-in-out infinite;
+  filter: drop-shadow(0 3px 12px var(--blue-glow));
+}
+.agent-working-bar-wrap {
+  width: 80px; height: 2px; border-radius: 2px;
+  background: var(--bdr-sub); overflow: hidden; position: relative;
+}
+.agent-working-bar {
+  position: absolute; inset: 0; border-radius: 2px;
+  background: linear-gradient(90deg, transparent 0%, var(--blue-base) 40%, var(--blue-glow) 50%, var(--blue-base) 60%, transparent 100%);
+  animation: aw-sweep 1.8s ease-in-out infinite;
+  transform: translateX(-100%);
+}
+@keyframes aw-levitate {
+  0%, 100% { transform: translateY(0px); }
+  50%       { transform: translateY(-6px); }
+}
+@keyframes aw-sweep {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(200%); }
 }
 .agent-working-title {
   font-size: 13px;

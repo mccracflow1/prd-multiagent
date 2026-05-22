@@ -491,30 +491,32 @@
   align-items: center;
   justify-content: center;
   height: 360px;
-  gap: 20px;
+  gap: 16px;
   text-align: center;
 }
 
-.diag-spinner-wrap {
-  width: 64px;
-  height: 64px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.aw-logo {
+  width: 48px; height: 48px; object-fit: contain;
+  animation: aw-levitate 3s ease-in-out infinite;
+  filter: drop-shadow(0 3px 14px var(--blue-glow));
 }
-
-.diag-spinner {
-  display: block;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  border: 3px solid var(--bdr-sub);
-  border-top-color: var(--blue-base);
-  animation: diag-spin 0.9s linear infinite;
+.aw-bar-wrap {
+  width: 80px; height: 2px; border-radius: 2px;
+  background: var(--bdr-sub); overflow: hidden; position: relative;
 }
-
-@keyframes diag-spin {
-  to { transform: rotate(360deg); }
+.aw-bar {
+  position: absolute; inset: 0; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--blue-base) 40%, var(--blue-glow) 50%, var(--blue-base) 60%, transparent);
+  animation: aw-sweep 1.8s ease-in-out infinite;
+  transform: translateX(-100%);
+}
+@keyframes aw-levitate {
+  0%, 100% { transform: translateY(0px); }
+  50%       { transform: translateY(-7px); }
+}
+@keyframes aw-sweep {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(200%); }
 }
 
 .diag-loading-title {
@@ -822,9 +824,10 @@
 /* ── Loading dots ─────────────────────────────────────────────────────────── */
 .loading {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 8px;
   padding: 24px;
 }
 
@@ -832,18 +835,11 @@
   padding: 60px;
 }
 
-.loading-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--tx-muted);
-  animation: loadingPulse 1.4s ease-in-out infinite;
-  display: inline-block;
+.loading-logo-sm {
+  width: 24px; height: 24px; object-fit: contain;
+  animation: aw-levitate 3s ease-in-out infinite;
+  filter: drop-shadow(0 2px 6px var(--blue-glow));
 }
-
-.loading-dot:nth-child(1) { animation-delay: 0s; }
-.loading-dot:nth-child(2) { animation-delay: 0.2s; }
-.loading-dot:nth-child(3) { animation-delay: 0.4s; }
 
 /* ── Btn theme (heredado del global, refuerzo local) ──────────────────────── */
 .btn-theme {

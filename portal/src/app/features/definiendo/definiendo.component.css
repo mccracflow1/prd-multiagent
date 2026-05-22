@@ -2,8 +2,7 @@
    DEFINIENDO — Chat-centered layout · macOS aesthetic · consistente con Elicitando
    ══════════════════════════════════════════════════════════════════════════════ */
 
-/* ── Loading ───────────────────────────────────────────────────────────────── */
-.loading-full { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--tx-faint); font-size: 14px; }
+
 
 /* ══════════════════════════════════════════════════════════════════════════════
    MAIN — chat-center | panel-der
@@ -229,17 +228,14 @@
 /* Estado procesando */
 .input-procesando { display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 2px 0; flex: 1; }
 .input-procesando-txt { font-size: 12px; color: var(--tx-faint); font-style: italic; }
-.typing-dots-sm { display: flex; align-items: center; gap: 3px; }
-.typing-dots-sm span {
-  width: 5px; height: 5px; border-radius: 50%; background: var(--tx-faint);
-  animation: typing-bounce 1.4s infinite ease-in-out both;
+.input-procesando-logo {
+  width: 20px; height: 20px; object-fit: contain; flex-shrink: 0;
+  animation: aw-levitate 3s ease-in-out infinite;
+  filter: drop-shadow(0 2px 6px var(--blue-glow));
 }
-.typing-dots-sm span:nth-child(1) { animation-delay: 0s; }
-.typing-dots-sm span:nth-child(2) { animation-delay: 0.2s; }
-.typing-dots-sm span:nth-child(3) { animation-delay: 0.4s; }
-@keyframes typing-bounce {
-  0%, 80%, 100% { transform: scale(0.7); opacity: 0.35; }
-  40%           { transform: scale(1);   opacity: 1; }
+@keyframes aw-levitate {
+  0%, 100% { transform: translateY(0px); }
+  50%       { transform: translateY(-6px); }
 }
 
 /* ── Action zones ───────────────────────────────────────────────────────────── */

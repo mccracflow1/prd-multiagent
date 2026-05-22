@@ -14,6 +14,7 @@ import { ThemeService } from '../../core/services/theme.service';
 import { environment } from '../../../environments/environment';
 import { Feature, InterruptHITL, GiBorrador, STEPS, StepInfo } from '../../core/models/domain';
 import { FeatureShellComponent } from '../../shared/feature-shell/feature-shell.component';
+import { LoadingScreenComponent } from '../../shared/loading-screen/loading-screen.component';
 
 // ── Interfaces de chat ────────────────────────────────────────────────────────
 
@@ -163,7 +164,7 @@ const SUBAGENTES_LISTA = [
 @Component({
   selector: 'app-elicitando',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, FeatureShellComponent],
+  imports: [CommonModule, FormsModule, RouterModule, FeatureShellComponent, LoadingScreenComponent],
   templateUrl: './elicitando.component.html',
   styleUrl: './elicitando.component.css',
 })

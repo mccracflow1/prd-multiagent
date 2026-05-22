@@ -14,6 +14,7 @@ import { UsuarioService } from '../../core/services/usuario.service';
 import { AuthService } from '../../core/services/auth.service';
 import { environment } from '../../../environments/environment';
 import { FeatureShellComponent } from '../../shared/feature-shell/feature-shell.component';
+import { LoadingScreenComponent } from '../../shared/loading-screen/loading-screen.component';
 import {
   Feature,
   InterruptHITL,
@@ -107,7 +108,7 @@ function parseComprension(payload: Record<string, unknown>): Fase1Card {
 @Component({
   selector: 'app-diagnostico',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, JsonPipe, FeatureShellComponent],
+  imports: [CommonModule, FormsModule, RouterModule, JsonPipe, FeatureShellComponent, LoadingScreenComponent],
   templateUrl: './diagnostico.component.html',
   styleUrl: './diagnostico.component.css',
 })

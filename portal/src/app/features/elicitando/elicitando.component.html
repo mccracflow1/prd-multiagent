@@ -16,7 +16,7 @@
 
   <!-- ── BODY ──────────────────────────────────────────────────────────────── -->
   @if (cargando()) {
-    <div class="loading-full">Cargando...</div>
+    <app-loading-screen texto="Cargando sesión de elicitación..." />
   } @else {
     <div class="main">
 
@@ -41,6 +41,8 @@
           <div class="chat-inner">
             @if (mensajes().length === 0) {
               <div class="elicitando-chips-section" role="status" aria-live="polite">
+                <img class="aw-logo" src="assets/bs-logo.png" alt="" aria-hidden="true" />
+                <div class="aw-bar-wrap"><div class="aw-bar"></div></div>
                 <p class="elicitando-title">
                   Elicitando
                   <span class="typing-dots-sm" aria-hidden="true">
@@ -54,6 +56,7 @@
                       [class.agent-chip--active]="subagentesActivos().has(ag.key)"
                       [attr.aria-label]="ag.nombre + (subagentesActivos().has(ag.key) ? ', activo' : '')"
                     >
+                      <span class="chip-icon chip-icon-ia" aria-hidden="true"></span>
                       <span class="agent-chip-dot" aria-hidden="true"></span>
                       {{ ag.nombre }}
                     </span>
@@ -262,9 +265,7 @@
                 </div>
               } @else {
                 <div class="input-procesando">
-                  <div class="typing-dots-sm">
-                    <span></span><span></span><span></span>
-                  </div>
+                  <img class="input-procesando-logo" src="assets/bs-logo.png" alt="" aria-hidden="true" />
                   <span class="input-procesando-txt">Agente procesando...</span>
                 </div>
                 <div class="input-hints">

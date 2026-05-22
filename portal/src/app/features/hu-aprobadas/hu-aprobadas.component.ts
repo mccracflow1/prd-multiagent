@@ -10,6 +10,7 @@ import { ToastService } from '../../core/services/toast.service';
 import { environment } from '../../../environments/environment';
 import { Feature, PRD, LanzarPRDResponse } from '../../core/models/domain';
 import { FeatureShellComponent } from '../../shared/feature-shell/feature-shell.component';
+import { LoadingScreenComponent } from '../../shared/loading-screen/loading-screen.component';
 
 // ── Interfaces ────────────────────────────────────────────────────────────────
 
@@ -102,7 +103,7 @@ function chipFamilia(subagente: string): string {
 @Component({
   selector: 'app-hu-aprobadas',
   standalone: true,
-  imports: [CommonModule, RouterModule, FeatureShellComponent],
+  imports: [CommonModule, RouterModule, FeatureShellComponent, LoadingScreenComponent],
   templateUrl: './hu-aprobadas.component.html',
   styleUrl: './hu-aprobadas.component.css',
 })

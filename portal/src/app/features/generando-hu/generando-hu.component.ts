@@ -13,6 +13,7 @@ import { FeatureService } from '../../core/services/feature.service';
 import { environment } from '../../../environments/environment';
 import { Feature, InterruptHITL, LanzarPRDResponse } from '../../core/models/domain';
 import { FeatureShellComponent } from '../../shared/feature-shell/feature-shell.component';
+import { LoadingScreenComponent } from '../../shared/loading-screen/loading-screen.component';
 
 // ── Interfaces ────────────────────────────────────────────────────────────────
 
@@ -145,7 +146,7 @@ function chipFamiliaPor(subagente: string): string {
 @Component({
   selector: 'app-generando-hu',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, FeatureShellComponent],
+  imports: [CommonModule, FormsModule, RouterModule, FeatureShellComponent, LoadingScreenComponent],
   templateUrl: './generando-hu.component.html',
   styleUrl: './generando-hu.component.css',
 })

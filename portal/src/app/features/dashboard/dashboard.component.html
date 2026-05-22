@@ -37,9 +37,7 @@
 
       @if (cargandoProyectos()) {
         <div class="loading">
-          <span class="loading-dot"></span>
-          <span class="loading-dot"></span>
-          <span class="loading-dot"></span>
+          <img class="loading-logo-sm" src="assets/bs-logo.png" alt="" aria-hidden="true" />
         </div>
       } @else {
         <ul class="proyecto-list">
@@ -143,9 +141,8 @@
 
         @if (cargandoFeatures()) {
           <div class="loading loading--main">
-            <span class="loading-dot"></span>
-            <span class="loading-dot"></span>
-            <span class="loading-dot"></span>
+            <img class="aw-logo" src="assets/bs-logo.png" alt="" aria-hidden="true" />
+            <div class="aw-bar-wrap"><div class="aw-bar"></div></div>
           </div>
         } @else if (features().length === 0) {
           <div class="empty-state">
@@ -168,9 +165,8 @@
           </div>
         } @else if (hayPendientesDeSeDiag()) {
           <div class="diag-loading-state">
-            <div class="diag-spinner-wrap">
-              <span class="diag-spinner"></span>
-            </div>
+            <img class="aw-logo" src="assets/bs-logo.png" alt="" aria-hidden="true" />
+            <div class="aw-bar-wrap"><div class="aw-bar"></div></div>
             <p class="diag-loading-title">Analizando features</p>
             <p class="diag-loading-sub">
               El agente está evaluando {{ diagnosticandoCount() === 1 ? 'la feature' : 'las ' + diagnosticandoCount() + ' features' }}.

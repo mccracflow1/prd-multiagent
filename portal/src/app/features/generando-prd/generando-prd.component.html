@@ -21,7 +21,7 @@
 
   <!-- ── BODY ──────────────────────────────────────────────────────────────── -->
   @if (cargando()) {
-    <div class="loading-full">Cargando...</div>
+    <app-loading-screen texto="Cargando documento PRD..." />
   } @else {
 
     <!-- ── WORKSPACE (2 columnas) ─────────────────────────────────────────── -->
@@ -152,7 +152,7 @@
           } @else {
             <div class="content-empty">
               <div class="content-empty-inner">
-                <span class="waiting-dot"></span>
+                <img class="content-waiting-logo" src="assets/bs-logo.png" alt="" aria-hidden="true" />
                 <p class="waiting-text">Las secciones del PRD apareceran aqui.</p>
               </div>
             </div>
@@ -168,7 +168,7 @@
           } @else {
             <div class="content-empty">
               <div class="content-empty-inner">
-                <span class="waiting-dot"></span>
+                <img class="content-waiting-logo" src="assets/bs-logo.png" alt="" aria-hidden="true" />
                 <p class="waiting-text">El documento PRD aparecera aqui una vez ensamblado.</p>
               </div>
             </div>
@@ -263,7 +263,7 @@
       } @else {
         <div class="action-row">
           <div class="waiting-indicator">
-            <span class="waiting-dot"></span>
+            <img class="waiting-logo" src="assets/bs-logo.png" alt="" aria-hidden="true" />
             <span class="waiting-text">Workers generando secciones del PRD...</span>
           </div>
           <div class="action-btns">
