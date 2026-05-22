@@ -75,7 +75,7 @@
             @for (grupo of husAgrupadas(); track grupo.componente) {
               <div class="hu-group">
                 <div class="hu-group-hdr">
-                  <span class="chip {{ chipClase(grupo.worker) }}">{{ grupo.worker }}</span>
+                  <span class="chip {{ chipClase(grupo.worker) }} {{ chipFamilia(grupo.worker) }}"><span class="chip-icon chip-icon-ia" aria-hidden="true"></span>{{ nombreSubagente(grupo.worker) }}</span>
                   <span class="hu-group-nombre">{{ grupo.componente }}</span>
                   <span class="hu-group-count">{{ grupo.hus.length }}</span>
                 </div>

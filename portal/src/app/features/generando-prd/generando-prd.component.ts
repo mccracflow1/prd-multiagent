@@ -51,16 +51,48 @@ function stripMarkdownFences(raw: string): string {
   return raw.replace(/^```(?:markdown)?\s*\n?/i, '').replace(/\n?```\s*$/i, '').trim();
 }
 
+function nombreSubagentePor(raw: string): string {
+  const n = raw.toLowerCase();
+  if (n.includes('critico') || n.includes('crítico'))           return 'Revisor Crítico';
+  if (n.includes('objetivo') || n.includes('vision'))           return 'Visionario de Producto';
+  if (n.includes('funcional') || n.includes('requisito'))       return 'Analista Funcional';
+  if (n.includes('ux') || n.includes('experiencia'))            return 'Diseñador UX';
+  if (n.includes('datos') || n.includes('dato') || n.includes('modelo')) return 'Especialista de Datos';
+  if (n.includes('integraci'))                                  return 'Integrador de Sistemas';
+  if (n.includes('devops') || n.includes('infraestructura'))    return 'Ingeniero DevOps';
+  if (n.includes('seguridad') || n.includes('privacidad'))      return 'Especialista en Seguridad';
+  if (n.includes('backend'))                                    return 'Ingeniero Backend';
+  if (n.includes('frontend'))                                   return 'Desarrollador Frontend';
+  if (n.includes('performance'))                                return 'Analista de Rendimiento';
+  if (n.includes('riesgo'))                                     return 'Analista de Riesgos';
+  if (n.includes('deuda'))                                      return 'Auditor de Deuda Técnica';
+  if (n.includes('arquitecto'))                                 return 'Arquitecto de Sistemas';
+  if (n.includes('orch'))                                       return 'Coordinador IA';
+  if (n.includes('po'))                                         return 'Product Owner';
+  if (n.includes('lt'))                                         return 'Lead Técnico';
+  return 'Agente IA';
+}
+
 function chipClasePor(seccion: string): string {
   const n = seccion.toLowerCase();
-  if (n.includes('objetivo') || n.includes('vision'))      return 'chip-orch';
-  if (n.includes('funcional') || n.includes('requisito'))  return 'chip-backend';
-  if (n.includes('ux') || n.includes('experiencia'))       return 'chip-frontend';
-  if (n.includes('dato') || n.includes('modelo'))          return 'chip-datos';
-  if (n.includes('integraci'))                             return 'chip-integraciones';
-  if (n.includes('devops') || n.includes('infraestructura')) return 'chip-devops';
-  if (n.includes('seguridad') || n.includes('privacidad')) return 'chip-seguridad';
+  if (n.includes('critico') || n.includes('crítico'))           return 'chip-critico';
+  if (n.includes('objetivo') || n.includes('vision'))           return 'chip-orch';
+  if (n.includes('funcional') || n.includes('requisito'))       return 'chip-backend';
+  if (n.includes('ux') || n.includes('experiencia'))            return 'chip-frontend';
+  if (n.includes('dato') || n.includes('modelo'))               return 'chip-datos';
+  if (n.includes('integraci'))                                  return 'chip-integraciones';
+  if (n.includes('devops') || n.includes('infraestructura'))    return 'chip-devops';
+  if (n.includes('seguridad') || n.includes('privacidad'))      return 'chip-seguridad';
   return 'chip-orch';
+}
+
+function chipFamiliaPor(subagente: string): string {
+  const n = subagente.toLowerCase();
+  if (n.includes('critico') || n.includes('crítico') || n.includes('riesgo') || n.includes('deuda')) return 'chip-familia-control';
+  if (n.includes('datos') || n.includes('dato') || n.includes('data') || n.includes('modelo')) return 'chip-familia-datos';
+  if (n.includes('backend') || n.includes('frontend') || n.includes('arquitecto') || n.includes('integraci') || n.includes('devops') || n.includes('infraestructura') || n.includes('seguridad') || n.includes('privacidad') || n.includes('performance') || n.includes('tecnico') || n.includes('técnico')) return 'chip-familia-tecnica';
+  if (n.includes('funcional') || n.includes('ux') || n.includes('experiencia') || n.includes('objetivo') || n.includes('vision') || n.includes('requisito')) return 'chip-familia-negocio';
+  return 'chip-familia-orch';
 }
 
 // ── Componente ────────────────────────────────────────────────────────────────
@@ -485,5 +517,7 @@ export class GenerandoPrdComponent implements OnInit, OnDestroy {
     }
   }
 
-  chipClase(seccion: string): string { return chipClasePor(seccion); }
+  chipClase(seccion: string): string      { return chipClasePor(seccion); }
+  chipFamilia(subagente: string): string  { return chipFamiliaPor(subagente); }
+  nombreSubagente(raw: string): string    { return nombreSubagentePor(raw); }
 }

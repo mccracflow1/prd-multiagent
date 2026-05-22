@@ -58,7 +58,7 @@
 
             @if (msg.tipo === 'worker') {
               <div class="log-msg">
-                <span class="chip {{ chipClase(msg.subagente ?? '') }}">{{ msg.subagente }}</span>
+                <span class="chip {{ chipClase(msg.subagente ?? '') }} {{ chipFamilia(msg.subagente ?? '') }}"><span class="chip-icon chip-icon-ia" aria-hidden="true"></span>{{ nombreSubagente(msg.subagente ?? '') }}</span>
                 @if (msg.workerCard; as wc) {
                   <div class="bubble bubble-worker">
                     @if (wc.analisis) { <p class="msg-text">{{ wc.analisis }}</p> }
@@ -73,7 +73,7 @@
 
             } @else if (msg.tipo === 'critico') {
               <div class="log-msg">
-                <span class="chip chip-critico">{{ msg.subagente ?? 'Sub Critico PRD' }}</span>
+                <span class="chip chip-critico chip-familia-control"><span class="chip-icon chip-icon-ia" aria-hidden="true"></span>{{ nombreSubagente(msg.subagente ?? 'SUB_CRITICO') }}</span>
                 @if (msg.criticoCard; as cc) {
                   <div class="bubble bubble-critico">
                     @if (cc.analisis) { <p class="msg-text">{{ cc.analisis }}</p> }
@@ -88,7 +88,7 @@
 
             } @else if (msg.tipo === 'lt') {
               <div class="log-msg log-msg-po">
-                <span class="chip chip-po-actor">LT</span>
+                <span class="chip chip-po-actor chip-familia-po"><span class="chip-icon chip-icon-persona" aria-hidden="true"></span>LT</span>
                 <div class="bubble bubble-po"><p class="msg-text">{{ msg.texto }}</p></div>
               </div>
 
@@ -143,7 +143,7 @@
               <div class="secciones-grid">
                 @for (seccion of seccionesActivas(); track seccion) {
                   <div class="seccion-card">
-                    <span class="chip {{ chipClase(seccion) }}">{{ seccion }}</span>
+                    <span class="chip {{ chipClase(seccion) }} {{ chipFamilia(seccion) }}"><span class="chip-icon chip-icon-ia" aria-hidden="true"></span>{{ nombreSubagente(seccion) }}</span>
                     <span class="seccion-badge-ok">&#10003; generada</span>
                   </div>
                 }

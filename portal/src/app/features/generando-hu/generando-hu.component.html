@@ -44,7 +44,7 @@
 
             @if (msg.tipo === 'worker') {
               <div class="log-msg {{ accentClase(msg.subagente ?? '') }}">
-                <span class="chip {{ chipClase(msg.subagente ?? '') }}">{{ msg.subagente }}</span>
+                <span class="chip {{ chipClase(msg.subagente ?? '') }} {{ chipFamilia(msg.subagente ?? '') }}"><span class="chip-icon chip-icon-ia" aria-hidden="true"></span>{{ nombreSubagente(msg.subagente ?? '') }}</span>
                 @if (msg.workerCard; as wc) {
                   <div class="bubble bubble-worker">
                     @if (wc.analisis) { <p class="msg-text">{{ wc.analisis }}</p> }
@@ -64,7 +64,7 @@
 
             } @else if (msg.tipo === 'critico') {
               <div class="log-msg accent-critico">
-                <span class="chip chip-critico">{{ msg.subagente ?? 'Sub Crítico' }}</span>
+                <span class="chip chip-critico chip-familia-control"><span class="chip-icon chip-icon-ia" aria-hidden="true"></span>{{ nombreSubagente(msg.subagente ?? 'SUB_CRITICO') }}</span>
                 @if (msg.criticoCard; as cc) {
                   <div class="bubble bubble-critico">
                     @if (cc.analisis) { <p class="msg-text">{{ cc.analisis }}</p> }
@@ -79,7 +79,7 @@
 
             } @else if (msg.tipo === 'po') {
               <div class="log-msg log-msg-po">
-                <span class="chip chip-po-actor">PO</span>
+                <span class="chip chip-po-actor chip-familia-po"><span class="chip-icon chip-icon-persona" aria-hidden="true"></span>PO</span>
                 <div class="bubble bubble-po"><p class="msg-text">{{ msg.texto }}</p></div>
               </div>
 
@@ -156,7 +156,7 @@
                     @for (comp of plan.componentes; track comp.nombre) {
                       <div class="plan-comp-card">
                         <div class="plan-comp-header">
-                          <span class="chip {{ chipClase(comp.worker) }}">{{ comp.worker }}</span>
+                          <span class="chip {{ chipClase(comp.worker) }} {{ chipFamilia(comp.worker) }}"><span class="chip-icon chip-icon-ia" aria-hidden="true"></span>{{ nombreSubagente(comp.worker) }}</span>
                           <span class="plan-comp-nombre">{{ comp.nombre }}</span>
                           <span class="plan-comp-hus">{{ comp.hus_estimadas }} HUs</span>
                         </div>
@@ -194,7 +194,7 @@
               @for (grupo of husAgrupadas(); track grupo.componente) {
                 <div class="hu-group">
                   <div class="hu-group-hdr" (click)="toggleGrupo(grupo.componente)">
-                    <span class="chip {{ chipClase(grupo.worker) }}">{{ grupo.worker }}</span>
+                    <span class="chip {{ chipClase(grupo.worker) }} {{ chipFamilia(grupo.worker) }}"><span class="chip-icon chip-icon-ia" aria-hidden="true"></span>{{ nombreSubagente(grupo.worker) }}</span>
                     <span class="hu-group-nombre">{{ grupo.componente }}</span>
                     <span class="hu-group-count">{{ grupo.hus.length }}</span>
                     <button class="hu-group-toggle"
@@ -312,7 +312,7 @@
               <div class="hu-tiles-grid">
                 @for (tile of husLista(); track tile.hu_id) {
                   <div class="hu-tile">
-                    <span class="chip {{ chipClase(tile.worker) }}">{{ tile.worker }}</span>
+                    <span class="chip {{ chipClase(tile.worker) }} {{ chipFamilia(tile.worker) }}"><span class="chip-icon chip-icon-ia" aria-hidden="true"></span>{{ nombreSubagente(tile.worker) }}</span>
                     <p class="hu-tile-titulo">{{ tile.titulo }}</p>
                   </div>
                 }

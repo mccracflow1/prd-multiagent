@@ -160,7 +160,7 @@
 @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.85)} }
 
 /* Chips — monocromático */
-.chip { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 5px; align-self: flex-start; white-space: nowrap; background: var(--bg-card); color: var(--tx-muted); border: 1px solid var(--bdr-sub); }
+.chip { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 5px; align-self: flex-start; white-space: nowrap; background: var(--bg-card); color: var(--tx-muted); border: 1px solid var(--bdr-sub); display: inline-flex; align-items: center; gap: 5px; }
 .chip-orch          { background: var(--bg-card); color: var(--tx-muted); border: 1px solid var(--bdr-sub); }
 .chip-backend       { background: var(--bg-card); color: var(--tx-muted); border: 1px solid var(--bdr-sub); }
 .chip-frontend      { background: var(--bg-card); color: var(--tx-muted); border: 1px solid var(--bdr-sub); }

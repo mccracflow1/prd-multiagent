@@ -67,7 +67,7 @@
               <!-- Mensaje de worker -->
               @if (msg.tipo === 'worker') {
                 <div class="msg-worker">
-                  <span class="chip {{ chipClase(msg.subagente ?? '') }}">{{ nombreSubagente(msg.subagente ?? '') }}</span>
+                  <span class="chip {{ chipClase(msg.subagente ?? '') }} {{ chipFamilia(msg.subagente ?? '') }}"><span class="chip-icon chip-icon-ia" aria-hidden="true"></span>{{ nombreSubagente(msg.subagente ?? '') }}</span>
                   @if (msg.workerCard; as wc) {
                     <div class="bubble bubble-worker {{ bubbleAgentClase(msg.subagente ?? '') }}">
                       @if (wc.analisis) {
@@ -97,7 +97,7 @@
               <!-- Mensaje Revisor Crítico -->
               } @else if (msg.tipo === 'critico') {
                 <div class="msg-worker">
-                  <span class="chip chip-critico">{{ nombreSubagente(msg.subagente ?? 'Revisor Crítico') }}</span>
+                  <span class="chip chip-critico chip-familia-control"><span class="chip-icon chip-icon-ia" aria-hidden="true"></span>{{ nombreSubagente(msg.subagente ?? 'Revisor Crítico') }}</span>
                   @if (msg.workerCard; as wc) {
                     <div class="bubble bubble-critico">
                       @if (wc.analisis) {
@@ -172,7 +172,7 @@
               <!-- Mensaje del PO -->
               } @else if (msg.tipo === 'po') {
                 <div class="msg-po">
-                  <span class="chip chip-po-actor">PO · {{ nombreUsuario() }}</span>
+                  <span class="chip chip-po-actor chip-familia-po"><span class="chip-icon chip-icon-persona" aria-hidden="true"></span>PO · {{ nombreUsuario() }}</span>
                   <div class="bubble bubble-po">
                     <p class="msg-text">{{ msg.texto }}</p>
                   </div>
