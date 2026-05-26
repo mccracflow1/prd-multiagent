@@ -1,23 +1,22 @@
-<div class="shell">
+<app-feature-shell
+  [featureId]="featureId()"
+  [feature]="feature()"
+  #shell
+>
 
-  <!-- ── NAV ──────────────────────────────────────────────────────────────────── -->
-  <nav class="nav">
-    <span class="logo">Botsquad·studio</span>
-    <div class="nav-sp">
-      <span class="nav-title">Generando PRD</span>
-      @if (prdId) {
-        <span class="nav-prd-id">{{ prdId.slice(-8).toUpperCase() }}</span>
-      }
-    </div>
-    <div class="nav-right">
-      <button class="btn-theme" (click)="themeSvc.toggle()"
-        [title]="themeSvc.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
-        {{ themeSvc.isDark() ? '&#9788;' : '&#9790;' }}
-      </button>
-      <span class="rol-pill rol-pill-lt">LT</span>
-      <span class="nav-user">Lead Técnico</span>
-    </div>
-  </nav>
+  <!-- ── Título en el nav del shell ────────────────────────────────────────── -->
+  <span slot="nav-title">
+    Generando PRD
+    @if (prdAprobado()) {
+      <span class="meta-fase meta-fase-green">APROBADO</span>
+    } @else if (tieneInterruptActivo()) {
+      <span class="meta-fase meta-fase-amber">En Revisión</span>
+    } @else if (grafoError()) {
+      <span class="meta-fase meta-fase-red">Error</span>
+    } @else if (!grafoTerminado()) {
+      <span class="meta-fase meta-fase-live">live</span>
+    }
+  </span>
 
   <!-- ── BODY ──────────────────────────────────────────────────────────────── -->
   @if (cargando()) {
@@ -57,7 +56,7 @@
           @for (msg of mensajes(); track msg.timestamp.getTime()) {
 
             @if (msg.tipo === 'worker') {
-              <div class="log-msg">
+              <div class="log-msg {{ accentClase(msg.subagente ?? '') }}">
                 <span class="chip {{ chipClase(msg.subagente ?? '') }} {{ chipFamilia(msg.subagente ?? '') }}"><span class="chip-icon chip-icon-ia" aria-hidden="true"></span>{{ nombreSubagente(msg.subagente ?? '') }}</span>
                 @if (msg.workerCard; as wc) {
                   <div class="bubble bubble-worker">
@@ -67,12 +66,12 @@
               </div>
 
             } @else if (msg.tipo === 'ronda') {
-              <div class="sistema-msg sistema-ronda">
-                &#9839; {{ msg.texto }}
+              <div class="ronda-divider">
+                <span class="ronda-divider-label">{{ msg.texto }}</span>
               </div>
 
             } @else if (msg.tipo === 'critico') {
-              <div class="log-msg">
+              <div class="log-msg accent-critico">
                 <span class="chip chip-critico chip-familia-control"><span class="chip-icon chip-icon-ia" aria-hidden="true"></span>{{ nombreSubagente(msg.subagente ?? 'SUB_CRITICO') }}</span>
                 @if (msg.criticoCard; as cc) {
                   <div class="bubble bubble-critico">
@@ -93,7 +92,7 @@
               </div>
 
             } @else if (msg.tipo === 'sistema') {
-              <div class="sistema-msg">{{ msg.texto }}</div>
+              <div class="sistema-pill">{{ msg.texto }}</div>
             }
           }
         </div>
@@ -114,7 +113,7 @@
         }
       </div>
 
-      <!-- ── PANEL DERECHO: pestañas Actividad | PRD ─────────────────────── -->
+      <!-- ── PANEL DERECHO: pestañas Secciones | PRD ──────────────────────── -->
       <div class="panel-content">
 
         <!-- Tab bar -->
@@ -248,7 +247,12 @@
         } @else {
           <!-- REVISION PRINCIPAL -->
           <div class="action-row">
-            <span class="action-hint">&#8595; Revise el documento PRD (panel derecho) antes de aprobar.</span>
+            <div class="interrupt-msg">
+              <div class="interrupt-msg-hdr">
+                <span class="interrupt-msg-label">Revisión PRD &mdash; LT</span>
+              </div>
+              <p class="interrupt-msg-texto">Revise el documento PRD (panel derecho) antes de aprobar.</p>
+            </div>
             <div class="action-btns">
               <button class="btn-aprobar" [disabled]="respondiendo()" (click)="aprobarPRD()">&#10003; Aprobar PRD</button>
               <button class="btn-gray-sm" [disabled]="respondiendo()" (click)="modoRevision.set(true)">Revision puntual</button>
@@ -278,4 +282,4 @@
 
   }
 
-</div>
+</app-feature-shell>

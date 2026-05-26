@@ -402,6 +402,7 @@ export class FeatureShellComponent implements OnInit, OnDestroy {
       GENERANDO_HU:             '/generando-hu',
       HU_APROBADAS:             '/hu-aprobadas',
       LISTA_PARA_DESARROLLO:    '/hu-aprobadas',
+      GENERANDO_PRD:            '/generando-prd',
     };
 
     const route = ROUTE_MAP[estado];

@@ -415,9 +415,10 @@ export const STEPS: StepInfo[] = [
   { label: '6 · Def. Técnica',   estado: 'DEFINIENDO_REQ_TECNICOS',   index: 5 },
   { label: '7 · GI Final Pend.', estado: 'GI_FINAL_PENDIENTE',        index: 6 },
   { label: '8 · Req. Aprobados', estado: 'REQ_TECNICOS_APROBADOS',    index: 7 },
-  { label: '9 · Gen. HU',        estado: 'GENERANDO_HU',              index: 8 },
-  { label: '10 · HU Aprobadas',  estado: 'HU_APROBADAS',              index: 9 },
-  { label: '11 · Lista Dev',     estado: 'LISTA_PARA_DESARROLLO',     index: 10 },
+  { label: '9 · Gen. HU',        estado: 'GENERANDO_HU',              index: 8  },
+  { label: '10 · HU Aprobadas',  estado: 'HU_APROBADAS',              index: 9  },
+  { label: '11 · Gen. PRD',      estado: 'GENERANDO_PRD',             index: 10 },
+  { label: '12 · Lista Dev',     estado: 'LISTA_PARA_DESARROLLO',     index: 11 },
 ];
 
 // ── Sesión de autenticación cross-app ─────────────────────────────────────────
@@ -457,9 +458,10 @@ export const STEPPER_NODES: StepperNode[] = [
   { index: 5,  label: 'Def. Técnica',   big: true,  route: '/definiendo'   },
   { index: 6,  label: 'GI Final',       big: false, route: '/definiendo'   },
   { index: 7,  label: 'Req. Aprobados', big: false, route: '/definiendo'   },
-  { index: 8,  label: 'Gen. HU',        big: true,  route: '/generando-hu' },
-  { index: 9,  label: 'HU Aprobadas',   big: false, route: '/hu-aprobadas' },
-  { index: 10, label: 'Lista Dev',       big: false, route: '/hu-aprobadas' },
+  { index: 8,  label: 'Gen. HU',        big: true,  route: '/generando-hu'  },
+  { index: 9,  label: 'HU Aprobadas',   big: false, route: '/hu-aprobadas'  },
+  { index: 10, label: 'Gen. PRD',        big: true,  route: '/generando-prd' },
+  { index: 11, label: 'Lista Dev',       big: false, route: '/hu-aprobadas'  },
 ];
 
 // ── Historia de Usuario (Grafo 3) ─────────────────────────────────────────────

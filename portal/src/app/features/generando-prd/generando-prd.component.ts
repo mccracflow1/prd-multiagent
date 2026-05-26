@@ -11,14 +11,17 @@ import { HitlService } from '../../core/services/hitl.service';
 import { WebSocketService, WS_RECONECTADO } from '../../core/services/websocket.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ThemeService } from '../../core/services/theme.service';
+import { FeatureService } from '../../core/services/feature.service';
 import { environment } from '../../../environments/environment';
 import {
+  Feature,
   InterruptHITL,
   PRDInterruptPayload,
   PRDConflicto,
   TipoRespuestaHITLGrafo4,
 } from '../../core/models/domain';
 import { LoadingScreenComponent } from '../../shared/loading-screen/loading-screen.component';
+import { FeatureShellComponent } from '../../shared/feature-shell/feature-shell.component';
 
 // ── Interfaces locales ────────────────────────────────────────────────────────
 
@@ -101,7 +104,7 @@ function chipFamiliaPor(subagente: string): string {
 @Component({
   selector: 'app-generando-prd',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, LoadingScreenComponent],
+  imports: [CommonModule, FormsModule, RouterModule, FeatureShellComponent, LoadingScreenComponent],
   templateUrl: './generando-prd.component.html',
   styleUrl: './generando-prd.component.css',
 })
@@ -114,6 +117,7 @@ export class GenerandoPrdComponent implements OnInit, OnDestroy {
   // Core state
   prdId        = '';
   featureId    = signal('');
+  feature      = signal<Feature | null>(null);
   mensajes     = signal<MensajeChat[]>([]);
   cargando     = signal(true);
   respondiendo = signal(false);
@@ -163,6 +167,7 @@ export class GenerandoPrdComponent implements OnInit, OnDestroy {
     private hitlSvc: HitlService,
     private wsSvc: WebSocketService,
     private toast: ToastService,
+    private featureSvc: FeatureService,
   ) {
     effect(() => {
       this.mensajes();
@@ -196,7 +201,13 @@ export class GenerandoPrdComponent implements OnInit, OnDestroy {
     if (this.featureId()) return; // already set (e.g. from WS GRAFO_INICIADO)
     this.hitlSvc.getPRD(this.prdId).subscribe({
       next: (prd) => {
-        if (prd.feature_id) this.featureId.set(prd.feature_id);
+        if (prd.feature_id) {
+          this.featureId.set(prd.feature_id);
+          this.featureSvc.obtener(prd.feature_id).subscribe({
+            next: (f) => this.feature.set(f),
+            error: () => {}, // non-fatal
+          });
+        }
         // Populate the document whenever content exists (covers REVISION_PENDIENTE too)
         if (prd.contenido_markdown && !this.documentoFinal()) {
           this.documentoFinal.set(prd.contenido_markdown);
@@ -521,4 +532,5 @@ export class GenerandoPrdComponent implements OnInit, OnDestroy {
   chipClase(seccion: string): string      { return chipClasePor(seccion); }
   chipFamilia(subagente: string): string  { return chipFamiliaPor(subagente); }
   nombreSubagente(raw: string): string    { return nombreSubagentePor(raw); }
+  accentClase(subagente: string): string  { return chipClasePor(subagente).replace('chip-', 'accent-'); }
 }
