@@ -281,6 +281,7 @@
   background: var(--bg-card);
   border: 1px solid var(--bdr-sub);
   border-bottom: none;
+  border-left: 2px solid var(--bdr);
   color: var(--tx-muted);
 }
 
@@ -313,6 +314,16 @@
 .log-msg.accent-devops        .bubble-worker { border-left-color: var(--green-base); }
 .log-msg.accent-seguridad     .bubble-worker { border-left-color: var(--blue-deep); }
 .log-msg.accent-critico       .bubble-worker { border-left-color: var(--blue-intense); }
+
+/* Acentos del chip — espejo exacto de los acentos de burbuja */
+.log-msg.accent-orch          .chip { border-left-color: var(--blue-base); }
+.log-msg.accent-backend       .chip { border-left-color: var(--blue-base); }
+.log-msg.accent-frontend      .chip { border-left-color: var(--blue-base); }
+.log-msg.accent-datos         .chip { border-left-color: var(--green-base); }
+.log-msg.accent-integraciones .chip { border-left-color: var(--blue-mid); }
+.log-msg.accent-devops        .chip { border-left-color: var(--green-base); }
+.log-msg.accent-seguridad     .chip { border-left-color: var(--blue-deep); }
+.log-msg.accent-critico       .chip { border-left-color: var(--blue-intense); }
 
 .bubble-critico { border-left-color: var(--blue-intense); }
 

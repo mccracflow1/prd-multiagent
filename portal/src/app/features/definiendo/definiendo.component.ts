@@ -680,8 +680,10 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
         this.totalRondas.set(maxRonda);
 
         // Cargar interrupt activo DESPUÉS de hidratar historial,
-        // pasando los tanda_ids ya representados para dedup
-        this.cargarInterruptActivo(tandaIdsHidratadas);
+        // pasando los tanda_ids ya representados para dedup.
+        // También pasamos las tandas para construir un interrupt sintético
+        // como fallback si el endpoint no devuelve nada válido.
+        this.cargarInterruptActivo(tandaIdsHidratadas, tandas);
       },
       error: () => {
         this.cargarInterruptActivo();
@@ -689,7 +691,10 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
     });
   }
 
-  private cargarInterruptActivo(tandaIdsHidratadas?: Set<string>): void {
+  private cargarInterruptActivo(
+    tandaIdsHidratadas?: Set<string>,
+    tandas?: Array<{ tanda: unknown; respuesta: unknown }>,
+  ): void {
     this.hitlSvc.getInterruptActivoGrafo2(this.featureId).subscribe({
       next: (interrupt) => {
         if (interrupt?.estado === 'ESPERANDO_RESPUESTA') {
@@ -700,10 +705,67 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
           const tandaId = String(payload['tanda_id'] ?? '');
           const yaHidratada = tandaIdsHidratadas?.has(tandaId) ?? false;
           this.recibirInterrupt(interrupt, yaHidratada);
+        } else {
+          // Fallback: el endpoint no devolvió un interrupt válido (p. ej. devuelve {}).
+          // Si hay una tanda pendiente sin respuesta en el historial, construimos
+          // un interrupt sintético para que el LT pueda responder.
+          this.intentarInterruptSintetico(tandas, tandaIdsHidratadas);
         }
       },
-      error: () => {},
+      error: () => {
+        this.intentarInterruptSintetico(tandas, tandaIdsHidratadas);
+      },
     });
+  }
+
+  /** Construye un InterruptHITL sintético desde la última tanda pendiente del historial.
+   *  Se usa cuando el endpoint /hitl/activo no devuelve un interrupt válido. */
+  private intentarInterruptSintetico(
+    tandas?: Array<{ tanda: unknown; respuesta: unknown }>,
+    tandaIdsHidratadas?: Set<string>,
+  ): void {
+    if (!tandas?.length) return;
+
+    // Buscar la última tanda sin respuesta
+    const ultima = [...tandas].reverse().find(({ respuesta }) => !respuesta);
+    if (!ultima) return;
+
+    const tanda = ultima.tanda as Record<string, unknown>;
+    const tandaEstado = String(tanda['estado'] ?? '');
+    // Solo si está PENDIENTE (no respondida)
+    if (tandaEstado === 'RESPONDIDA' || tandaEstado === 'RESPONDIDO') return;
+
+    const tandaId   = String(tanda['id'] ?? '');
+    const ronda     = Number(tanda['numero_ronda'] ?? 0);
+    const interruptId = String(tanda['interrupt_id'] ?? tandaId);
+
+    // Extraer todas las preguntas de preguntas_por_worker
+    const pwMap = (tanda['preguntas_por_worker'] ?? {}) as Record<string, unknown[]>;
+    const preguntas = Object.values(pwMap).flatMap((pArr) =>
+      (pArr as Array<Record<string, unknown>>).map((p) => ({
+        id: String(p['id'] ?? ''),
+        texto: String(p['texto'] ?? ''),
+        itemAbierto: String(p['itemAbierto'] ?? p['item_abierto'] ?? ''),
+      }))
+    );
+
+    const interruptSintetico: InterruptHITL = {
+      id: interruptId,
+      feature_id: this.featureId,
+      tipo: 'TANDA_PREGUNTAS',
+      estado: 'ESPERANDO_RESPUESTA',
+      creado_en: String(tanda['creada_en'] ?? ''),
+      payload: {
+        tanda_id: tandaId,
+        ronda,
+        preguntas,
+      },
+    };
+
+    // yaHidratada=true: la tanda ya está en el chat, solo registramos el interrupt
+    // para habilitar el input de respuesta sin duplicar el mensaje.
+    const yaHidratada = tandaIdsHidratadas?.has(tandaId) ?? true;
+    this.recibirInterrupt(interruptSintetico, yaHidratada);
   }
 
   // ── Acción LT — Iniciar Definición Técnica ────────────────────────────────

@@ -183,7 +183,7 @@
 .chat-empty-sub { color: var(--tx-faint); font-size: 13px; margin-top: 8px; }
 
 /* ── Mensajes ────────────────────────────────────────────────────────────────── */
-.msg-worker, .msg-po { display: flex; flex-direction: column; gap: 10px; }
+.msg-worker, .msg-po { display: flex; flex-direction: column; gap: 0; }
 .msg-po { align-items: flex-end; align-self: flex-end; }
 
 /* ── Chips de sub-agente — monocromáticos ──────────────────────────────────── */
@@ -192,7 +192,7 @@
 .chip {
   height: 24px;
   padding: 0 10px;
-  border-radius: var(--radius-tag, 6px);
+  border-radius: var(--radius-tag, 6px) var(--radius-tag, 6px) 0 0;
   font-family: var(--font-ui);
   font-size: 10px;
   font-weight: 700;
@@ -206,22 +206,23 @@
   background: var(--bg-card);
   border: 1px solid var(--bdr-sub);
   border-bottom: none;
+  border-left: 2px solid var(--bdr);
   color: var(--tx-muted);
 }
 
 /* Token por agente — todos apuntan al mismo estilo neutro */
 .chip-po        { }
 .chip-funcional { }
-.chip-critico   { }
+.chip-critico   { border-left: 2px solid var(--blue-base); }
 .chip-tecnico   { }
 .chip-ux        { }
 .chip-data      { }
-.chip-orch      { }
+.chip-orch      { border-left: 2px solid var(--bdr); }
 
 /* Chip del PO como actor (alineado a la derecha en el chat) */
 .chip-po-actor  { align-self: flex-end; }
 
-.bubble { border-radius: 0 8px 8px 0; padding: 14px 16px; }
+.bubble { border-radius: 0 8px 8px 8px; padding: 14px 16px; }
 
 /* Bubble base para workers */
 .bubble-worker  {
