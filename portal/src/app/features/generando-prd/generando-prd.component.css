@@ -69,7 +69,7 @@
 .panel-log {
   display: flex;
   flex-direction: column;
-  flex: 0 0 auto;
+  flex: 1;
   min-width: 260px;
   max-width: 720px;
   background: var(--bg-surface);
@@ -497,18 +497,17 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 .secciones-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 10px;
 }
 .seccion-card {
   background: var(--bg-card);
   border: 1px solid var(--bdr-sub);
   border-radius: var(--mac-r-sm);
-  padding: 10px 12px;
+  padding: 12px 14px;
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 8px;
-  flex-wrap: wrap;
   transition: border-color var(--mac-t-base), background var(--mac-t-base);
   animation: fadeInUp var(--mac-t-slow) both;
 }
@@ -516,13 +515,46 @@
   border-color: var(--bdr);
   background: var(--bg-surface);
 }
+.seccion-card-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+/* Dot de color — hereda la clase chip-* para el color */
+.seccion-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--bdr);
+}
+.seccion-dot.chip-backend    { background: #60a5fa; }
+.seccion-dot.chip-frontend   { background: #a78bfa; }
+.seccion-dot.chip-datos      { background: #34d399; }
+.seccion-dot.chip-seguridad  { background: #f87171; }
+.seccion-dot.chip-qa         { background: #fbbf24; }
+.seccion-dot.chip-ux         { background: #e879f9; }
+.seccion-dot.chip-arquitecto { background: #38bdf8; }
+.seccion-dot.chip-alcance    { background: #94a3b8; }
+.seccion-dot.chip-critico    { background: #fb923c; }
+.seccion-dot.chip-orch       { background: #818cf8; }
+.seccion-dot.chip-integraciones { background: #2dd4bf; }
+.seccion-dot.chip-devops     { background: #f59e0b; }
+.seccion-nombre {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tx-body);
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+}
 .seccion-badge-ok {
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--tag-green-txt);
   background: var(--tag-green-bg);
   border-radius: var(--mac-r-xs);
-  padding: 1px 6px;
+  padding: 2px 7px;
+  align-self: flex-start;
 }
 
 
@@ -691,8 +723,10 @@ body.light .interrupt-msg-texto  { color: var(--tx-body); }
   box-shadow: var(--mac-sh-focus);
 }
 .input-box-ta {
-  resize: vertical;
-  min-height: 60px;
+  resize: none;
+  overflow-y: hidden;
+  min-height: 36px;
+  max-height: 200px;
   font-family: inherit;
   line-height: 1.55;
 }
@@ -746,24 +780,24 @@ body.light .interrupt-msg-texto  { color: var(--tx-body); }
 
 /* Enviar — azul */
 .btn-enviar {
-  background-color: var(--blue-base);
-  box-shadow: 0 1px 3px var(--blue-glow), 0 1px 1px rgba(0,0,0,0.3);
+  background-color: #2563eb;
+  box-shadow: 0 1px 3px rgba(37,99,235,0.45), 0 1px 1px rgba(0,0,0,0.3);
 }
 .btn-enviar:hover:not(:disabled) {
-  background-color: var(--blue-deep);
-  box-shadow: 0 2px 8px var(--blue-glow), 0 1px 2px rgba(0,0,0,0.35);
+  background-color: #1d4ed8;
+  box-shadow: 0 2px 8px rgba(37,99,235,0.55), 0 1px 2px rgba(0,0,0,0.35);
 }
 .btn-enviar:focus-visible { box-shadow: var(--mac-sh-focus); }
 
-/* Rechazar — azul-oscuro */
+/* Rechazar/Reconstruir — rojo destructivo */
 .btn-rechazar {
-  background-color: var(--blue-deep);
-  box-shadow: 0 1px 3px var(--blue-glow), 0 1px 1px rgba(0,0,0,0.3);
-  border: 1px solid var(--blue-base);
+  background-color: #dc2626;
+  box-shadow: 0 1px 3px rgba(220,38,38,0.45), 0 1px 1px rgba(0,0,0,0.3);
+  border: none;
 }
 .btn-rechazar:hover:not(:disabled) {
-  background-color: var(--blue-intense);
-  box-shadow: 0 2px 8px var(--blue-glow), 0 1px 2px rgba(0,0,0,0.35);
+  background-color: #b91c1c;
+  box-shadow: 0 2px 8px rgba(220,38,38,0.55), 0 1px 2px rgba(0,0,0,0.35);
 }
 .btn-rechazar:focus-visible { box-shadow: var(--mac-sh-focus); }
 

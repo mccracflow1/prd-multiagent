@@ -362,8 +362,8 @@
       } @else if (tieneInterruptActivo && esInterruptPlanRevision) {
         @if (modoRechazoPlan()) {
           <div class="action-row action-row-col">
-            <textarea class="input-box input-box-ta" placeholder="Motivo del rechazo del plan..."
-              [value]="rechazoPlanTexto()" (input)="rechazoPlanTexto.set($any($event.target).value)" rows="2"></textarea>
+            <textarea autoResize class="input-box input-box-ta" placeholder="Motivo del rechazo del plan..."
+              [value]="rechazoPlanTexto()" (input)="rechazoPlanTexto.set($any($event.target).value)" rows="1"></textarea>
             <div class="action-btns">
               <button class="btn-rechazar" [disabled]="respondiendo() || !rechazoPlanTexto().trim()" (click)="rechazarPlan()">Rechazar plan &#10005;</button>
               <button class="btn-gray-sm" (click)="modoRechazoPlan.set(false)">Cancelar</button>
@@ -382,8 +382,8 @@
       } @else if (tieneInterruptActivo && esInterruptHuRevision) {
         @if (modoIteracion()) {
           <div class="action-row action-row-col">
-            <textarea class="input-box input-box-ta" placeholder="Instrucciones para la iteracion de HUs..."
-              [value]="iteracionTexto()" (input)="iteracionTexto.set($any($event.target).value)" rows="2"></textarea>
+            <textarea autoResize class="input-box input-box-ta" placeholder="Instrucciones para la iteracion de HUs..."
+              [value]="iteracionTexto()" (input)="iteracionTexto.set($any($event.target).value)" rows="1"></textarea>
             <div class="action-btns">
               <button class="btn-enviar" [disabled]="respondiendo() || !iteracionTexto().trim()" (click)="solicitarIteracion()">Solicitar iteracion &#8635;</button>
               <button class="btn-gray-sm" (click)="modoIteracion.set(false)">Cancelar</button>

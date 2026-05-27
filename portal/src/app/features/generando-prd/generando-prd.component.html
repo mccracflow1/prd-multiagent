@@ -27,7 +27,9 @@
     <div class="workspace">
 
       <!-- ── PANEL IZQUIERDO: actividad ─────────────────────────────────── -->
-      <div class="panel-log" [style.width.px]="panelLogWidth()">
+      <div class="panel-log" #panelLogEl
+           [style.width.px]="panelLogWidth() ?? null"
+           [style.flex]="panelLogWidth() !== null ? '0 0 auto' : null">
         <div class="rhdr">
           <span class="rtab rtab-active" style="cursor:default">Actividad</span>
           <div style="flex:1"></div>
@@ -144,8 +146,11 @@
             <div class="content-scroll">
               <div class="secciones-grid">
                 @for (seccion of seccionesActivas(); track seccion) {
-                  <div class="seccion-card">
-                    <span class="chip {{ chipClase(seccion) }} {{ chipFamilia(seccion) }}"><span class="chip-icon chip-icon-ia" aria-hidden="true"></span>{{ nombreSubagente(seccion) }}</span>
+                  <div class="seccion-card {{ chipFamilia(seccion) }}">
+                    <div class="seccion-card-top">
+                      <span class="seccion-dot {{ chipClase(seccion) }}"></span>
+                      <span class="seccion-nombre">{{ nombreSubagente(seccion) }}</span>
+                    </div>
                     <span class="seccion-badge-ok">&#10003; generada</span>
                   </div>
                 }
@@ -218,11 +223,11 @@
         @if (modoRevision()) {
           <!-- REVISION PUNTUAL -->
           <div class="action-row action-row-col">
-            <textarea class="input-box input-box-ta"
+            <textarea autoResize class="input-box input-box-ta"
               placeholder="Secciones a revisar e instrucciones para el LT..."
               [value]="modoRevisionText()"
               (input)="modoRevisionText.set($any($event.target).value)"
-              rows="2"></textarea>
+              rows="1"></textarea>
             <div class="action-btns">
               <button class="btn-enviar" [disabled]="respondiendo() || !modoRevisionText().trim()" (click)="solicitarRevisionPuntual()">
                 Revision puntual &#8635;
@@ -234,11 +239,11 @@
         } @else if (modoReconstruir()) {
           <!-- RECONSTRUIR -->
           <div class="action-row action-row-col">
-            <textarea class="input-box input-box-ta"
+            <textarea autoResize class="input-box input-box-ta"
               placeholder="Instrucciones detalladas para reconstruir el PRD..."
               [value]="modoRevisionText()"
               (input)="modoRevisionText.set($any($event.target).value)"
-              rows="2"></textarea>
+              rows="1"></textarea>
             <div class="action-btns">
               <button class="btn-rechazar" [disabled]="respondiendo() || !modoRevisionText().trim()" (click)="solicitarReconstruir()">
                 Reconstruir PRD &#10005;

@@ -6,6 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { AutoResizeDirective } from '../../shared/directives/auto-resize.directive';
 import { HitlService } from '../../core/services/hitl.service';
 import { WebSocketService, WS_RECONECTADO } from '../../core/services/websocket.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -146,7 +147,7 @@ function chipFamiliaPor(subagente: string): string {
 @Component({
   selector: 'app-generando-hu',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, FeatureShellComponent, LoadingScreenComponent],
+  imports: [CommonModule, FormsModule, RouterModule, FeatureShellComponent, LoadingScreenComponent, AutoResizeDirective],
   templateUrl: './generando-hu.component.html',
   styleUrl: './generando-hu.component.css',
 })

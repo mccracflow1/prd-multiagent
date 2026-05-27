@@ -300,13 +300,15 @@
 }
 .input-row { display: flex; align-items: center; gap: 12px; }
 .input-box {
-  flex: 1; height: 36px; min-height: 36px; max-height: 96px;
+  flex: 1; min-height: 36px; max-height: 200px;
   background: var(--bg-input); border: 1px solid var(--bdr); border-radius: 8px;
   color: var(--tx-hi); font-size: 13px; font-family: inherit;
-  padding: 7px 12px; outline: none; transition: border-color 0.15s, background 0.25s, height 0.1s;
+  padding: 7px 12px; outline: none; resize: none; overflow-y: hidden;
+  transition: border-color 0.15s, background 0.25s;
+  box-sizing: border-box; line-height: 1.45;
 }
 .input-box::placeholder { color: var(--tx-faint); font-size: 12px; }
-.input-box:focus { border-color: var(--blue-base); box-shadow: var(--focus-ring); height: 64px; }
+.input-box:focus { border-color: var(--blue-base); box-shadow: var(--focus-ring); }
 .input-box-ph { flex: 1; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--tx-faint); }
 
 .btn-enviar {

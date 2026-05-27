@@ -6,6 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { Subscription, of } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
+import { AutoResizeDirective } from '../../shared/directives/auto-resize.directive';
 import { FeatureService, DSRChecklist } from '../../core/services/feature.service';
 import { HitlService } from '../../core/services/hitl.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -136,7 +137,7 @@ function chipFamiliaPor(subagente: string): string {
 @Component({
   selector: 'app-definiendo',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, FeatureShellComponent, LoadingScreenComponent],
+  imports: [CommonModule, FormsModule, RouterModule, FeatureShellComponent, LoadingScreenComponent, AutoResizeDirective],
   templateUrl: './definiendo.component.html',
   styleUrl: './definiendo.component.css',
 })

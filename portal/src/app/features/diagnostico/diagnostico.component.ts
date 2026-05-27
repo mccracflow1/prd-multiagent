@@ -3,6 +3,7 @@ import { CommonModule, JsonPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { AutoResizeDirective } from '../../shared/directives/auto-resize.directive';
 import { FeatureService } from '../../core/services/feature.service';
 import { HitlService } from '../../core/services/hitl.service';
 import { WebSocketService, WS_RECONECTADO } from '../../core/services/websocket.service';
@@ -108,7 +109,7 @@ function parseComprension(payload: Record<string, unknown>): Fase1Card {
 @Component({
   selector: 'app-diagnostico',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, JsonPipe, FeatureShellComponent, LoadingScreenComponent],
+  imports: [CommonModule, FormsModule, RouterModule, JsonPipe, FeatureShellComponent, LoadingScreenComponent, AutoResizeDirective],
   templateUrl: './diagnostico.component.html',
   styleUrl: './diagnostico.component.css',
 })

@@ -224,11 +224,12 @@
                 </div>
                 <textarea
                   #chatInputEl
+                  autoResize
                   class="reply-textarea"
                   placeholder="Escribe tu corrección o ajuste (opcional)..."
                   [value]="correccionTexto()"
                   (input)="correccionTexto.set($any($event.target).value)"
-                  rows="2"
+                  rows="1"
                   aria-label="Texto de corrección o ajuste"
                 ></textarea>
                 <div class="input-btns">

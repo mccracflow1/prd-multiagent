@@ -228,8 +228,8 @@
                 </div>
                 @if (modoAjuste()) {
                   <div class="input-row">
-                    <textarea class="input-box input-box-ta" placeholder="Describir ajustes requeridos al GI Final..."
-                      [value]="ajusteTexto()" (input)="ajusteTexto.set($any($event.target).value)" rows="3"></textarea>
+                  <textarea class="input-box input-box-ta" autoResize placeholder="Describir ajustes requeridos al GI Final..."
+                      [value]="ajusteTexto()" (input)="ajusteTexto.set($any($event.target).value)" rows="1"></textarea>
                   </div>
                   <div class="input-row">
                     <button class="btn-enviar" [disabled]="respondiendo() || !ajusteTexto().trim() || modoHistorial()" (click)="solicitarAjustesGI()">Solicitar ajustes →</button>
@@ -247,9 +247,10 @@
             <div class="input-area">
               <div class="input-inner">
                 <div class="input-row">
-                  <input class="input-box" type="text" placeholder="Responder preguntas técnicas..."
+                  <textarea class="input-box" autoResize placeholder="Responder preguntas técnicas..."
+                    rows="1"
                     [value]="respuestaTexto()" (input)="respuestaTexto.set($any($event.target).value)"
-                    (keydown.enter)="enviarRespuestaTanda()" />
+                    (keydown.enter)="$event.preventDefault(); enviarRespuestaTanda()"></textarea>
                   <button class="btn-enviar" [disabled]="respondiendo() || !respuestaTexto().trim() || modoHistorial()" (click)="enviarRespuestaTanda()">Enviar</button>
                 </div>
               </div>

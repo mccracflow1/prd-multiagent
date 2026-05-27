@@ -838,8 +838,10 @@
   box-shadow: var(--mac-sh-focus);
 }
 .input-box-ta {
-  resize: vertical;
-  min-height: 60px;
+  resize: none;
+  overflow-y: hidden;
+  min-height: 36px;
+  max-height: 200px;
   font-family: inherit;
   line-height: 1.55;
 }

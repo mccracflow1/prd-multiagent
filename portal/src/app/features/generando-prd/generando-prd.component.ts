@@ -22,6 +22,7 @@ import {
 } from '../../core/models/domain';
 import { LoadingScreenComponent } from '../../shared/loading-screen/loading-screen.component';
 import { FeatureShellComponent } from '../../shared/feature-shell/feature-shell.component';
+import { AutoResizeDirective } from '../../shared/directives/auto-resize.directive';
 
 // ── Interfaces locales ────────────────────────────────────────────────────────
 
@@ -79,14 +80,17 @@ function nombreSubagentePor(raw: string): string {
 
 function chipClasePor(seccion: string): string {
   const n = seccion.toLowerCase();
-  if (n.includes('critico') || n.includes('crítico'))           return 'chip-critico';
-  if (n.includes('objetivo') || n.includes('vision'))           return 'chip-orch';
-  if (n.includes('funcional') || n.includes('requisito'))       return 'chip-backend';
-  if (n.includes('ux') || n.includes('experiencia'))            return 'chip-frontend';
-  if (n.includes('dato') || n.includes('modelo'))               return 'chip-datos';
-  if (n.includes('integraci'))                                  return 'chip-integraciones';
-  if (n.includes('devops') || n.includes('infraestructura'))    return 'chip-devops';
-  if (n.includes('seguridad') || n.includes('privacidad'))      return 'chip-seguridad';
+  if (n.includes('critico') || n.includes('crítico'))                       return 'chip-critico';
+  if (n.includes('backend') || n.includes('funcional') || n.includes('requisito')) return 'chip-backend';
+  if (n.includes('frontend') || n.includes('ux') || n.includes('experiencia'))     return 'chip-frontend';
+  if (n.includes('dato') || n.includes('modelo'))                           return 'chip-datos';
+  if (n.includes('seguridad') || n.includes('privacidad'))                  return 'chip-seguridad';
+  if (n.includes('qa') || n.includes('calidad') || n.includes('prueba'))    return 'chip-qa';
+  if (n.includes('arquitect'))                                              return 'chip-arquitecto';
+  if (n.includes('alcance') || n.includes('negocio') || n.includes('tecnico')) return 'chip-alcance';
+  if (n.includes('integraci'))                                              return 'chip-integraciones';
+  if (n.includes('devops') || n.includes('infraestructura'))                return 'chip-devops';
+  if (n.includes('objetivo') || n.includes('vision'))                       return 'chip-orch';
   return 'chip-orch';
 }
 
@@ -104,7 +108,7 @@ function chipFamiliaPor(subagente: string): string {
 @Component({
   selector: 'app-generando-prd',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, FeatureShellComponent, LoadingScreenComponent],
+  imports: [CommonModule, FormsModule, RouterModule, FeatureShellComponent, LoadingScreenComponent, AutoResizeDirective],
   templateUrl: './generando-prd.component.html',
   styleUrl: './generando-prd.component.css',
 })
@@ -113,6 +117,7 @@ export class GenerandoPrdComponent implements OnInit, OnDestroy {
   private readonly sanitizer = inject(DomSanitizer);
 
   @ViewChild('logEl') logEl!: ElementRef<HTMLDivElement>;
+  @ViewChild('panelLogEl') panelLogEl!: ElementRef<HTMLDivElement>;
 
   // Core state
   prdId        = '';
@@ -138,13 +143,14 @@ export class GenerandoPrdComponent implements OnInit, OnDestroy {
   modoRevision     = signal(false);
   modoReconstruir  = signal(false);
 
-  // Panel resize
-  panelLogWidth = signal(420);
+  // Panel resize — null = flex:1 (50/50), number = ancho fijo tras drag
+  panelLogWidth = signal<number | null>(null);
 
   onResizeStart(e: MouseEvent): void {
     e.preventDefault();
     const startX = e.clientX;
-    const startW = this.panelLogWidth();
+    // Leer el ancho real actual del panel (ya sea flex o fijo)
+    const startW = this.panelLogEl?.nativeElement.offsetWidth ?? 0;
     const onMove = (ev: MouseEvent) => {
       const delta = ev.clientX - startX;
       this.panelLogWidth.set(Math.max(260, Math.min(720, startW + delta)));
@@ -289,14 +295,17 @@ export class GenerandoPrdComponent implements OnInit, OnDestroy {
       }
 
       case 'WORKER_COMPLETADO': {
-        const sub = String(payload['seccion'] ?? payload['subagente'] ?? 'Worker');
+        const sub = String(payload['worker'] ?? payload['seccion'] ?? payload['subagente'] ?? 'Worker');
         const ronda = Number(payload['ronda'] ?? this.rondaActual());
         const analisis = String(payload['resumen'] ?? payload['analisis'] ?? '');
-        const card: WorkerCard = { subagente: sub, ronda, analisis };
-        this.mensajes.update((l) => [...l, {
-          tipo: 'worker', subagente: sub, workerCard: card, timestamp: new Date(),
-        }]);
-        // Track active sections
+        // Solo pintar en el chat si hay contenido visible
+        if (analisis.trim()) {
+          const card: WorkerCard = { subagente: sub, ronda, analisis };
+          this.mensajes.update((l) => [...l, {
+            tipo: 'worker', subagente: sub, workerCard: card, timestamp: new Date(),
+          }]);
+        }
+        // Track active sections independientemente del contenido
         this.seccionesActivas.update((s) => s.includes(sub) ? s : [...s, sub]);
         break;
       }
@@ -308,8 +317,8 @@ export class GenerandoPrdComponent implements OnInit, OnDestroy {
           analisis: String(payload['analisis'] ?? payload['razon'] ?? ''),
           implementable: Boolean(payload['implementable']),
         };
-        const conflictosRaw = (payload['conflictos_sin_resolver'] as PRDConflicto[] | undefined) ?? [];
-        if (conflictosRaw.length) this.conflictos.set(conflictosRaw);
+        // No actualizar conflictos desde este evento — el backend envía solo IDs (strings),
+        // no objetos PRDConflicto completos. Los datos reales llegan vía recibirInterrupt().
         this.mensajes.update((l) => [...l, {
           tipo: 'critico', subagente: 'Sub Critico', criticoCard: card, timestamp: new Date(),
         }]);

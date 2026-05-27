@@ -44,7 +44,7 @@ export class FeatureCreateComponent implements OnInit {
 
   // ── Constantes ───────────────────────────────────────────────────────────────
   readonly NOMBRE_MAX      = 120;
-  readonly DESCRIPCION_MAX = 1000;
+  readonly DESCRIPCION_MAX = 10000;
   readonly steps           = STEPS;
   private readonly DRAFT_KEY = 'bss_feature_create_draft';
 

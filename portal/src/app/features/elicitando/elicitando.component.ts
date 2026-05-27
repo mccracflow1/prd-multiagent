@@ -6,6 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { FeatureService } from '../../core/services/feature.service';
+import { AutoResizeDirective } from '../../shared/directives/auto-resize.directive';
 import { HitlService } from '../../core/services/hitl.service';
 import { AuthService } from '../../core/services/auth.service';
 import { WebSocketService } from '../../core/services/websocket.service';
@@ -164,7 +165,7 @@ const SUBAGENTES_LISTA = [
 @Component({
   selector: 'app-elicitando',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, FeatureShellComponent, LoadingScreenComponent],
+  imports: [CommonModule, FormsModule, RouterModule, FeatureShellComponent, LoadingScreenComponent, AutoResizeDirective],
   templateUrl: './elicitando.component.html',
   styleUrl: './elicitando.component.css',
 })
