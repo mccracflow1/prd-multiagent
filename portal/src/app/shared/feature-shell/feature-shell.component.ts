@@ -56,12 +56,45 @@ import { StepperComponent } from '../stepper/stepper.component';
       </div>
 
       <div class="nav-right">
+        @if (!esDashboard()) {
+          <button
+            class="btn-home"
+            (click)="irAlDashboard()"
+            title="Ir al Dashboard"
+            aria-label="Dashboard"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M2 6.5L8 2l6 4.5V14a1 1 0 01-1 1H3a1 1 0 01-1-1V6.5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+              <path d="M6 15v-5h4v5" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        }
         <button
           class="btn-theme"
           (click)="themeSvc.toggle()"
           [title]="themeSvc.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
           aria-label="Cambiar tema"
-        >{{ themeSvc.isDark() ? '&#9788;' : '&#9790;' }}</button>
+        >
+          @if (themeSvc.isDark()) {
+            <!-- Sol — modo oscuro activo, cambiar a claro -->
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.2"/>
+              <line x1="8" y1="1.5" x2="8" y2="3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              <line x1="8" y1="13" x2="8" y2="14.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              <line x1="1.5" y1="8" x2="3" y2="8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              <line x1="13" y1="8" x2="14.5" y2="8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              <line x1="3.4" y1="3.4" x2="4.5" y2="4.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              <line x1="11.5" y1="11.5" x2="12.6" y2="12.6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              <line x1="12.6" y1="3.4" x2="11.5" y2="4.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              <line x1="4.5" y1="11.5" x2="3.4" y2="12.6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+            </svg>
+          } @else {
+            <!-- Luna — modo claro activo, cambiar a oscuro -->
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M12 10.5a5.5 5.5 0 01-7-7 5.5 5.5 0 107 7z" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          }
+        </button>
 
         <!-- Badge custom proyectado (ej. Dashboard con cambio de rol) -->
         <ng-content select="[slot=nav-badge]" />
@@ -79,6 +112,9 @@ import { StepperComponent } from '../stepper/stepper.component';
     <!-- BANNER MODO HISTORIAL (full-width, entre nav y body) -->
     @if (modoHistorial()) {
       <div class="historial-banner">
+        <button class="historial-volver" (click)="volver()">
+          ← Dashboard
+        </button>
         <span class="historial-badge">MODO HISTORIAL</span>
         <span class="historial-label">
           Vista de lectura — estado actual:
@@ -196,6 +232,28 @@ import { StepperComponent } from '../stepper/stepper.component';
       gap: 10px;
     }
 
+    .btn-home {
+      background: transparent;
+      border: 1px solid var(--bdr-sub);
+      border-radius: 8px;
+      color: var(--tx-2nd);
+      width: 34px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      padding: 0;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .btn-home:hover {
+      background: var(--btn-sec-bg);
+      color: var(--tx-hi);
+      border-color: var(--bdr);
+    }
+
     .btn-theme {
       background: transparent;
       border: 1px solid var(--bdr-sub);
@@ -206,11 +264,9 @@ import { StepperComponent } from '../stepper/stepper.component';
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 16px;
       cursor: pointer;
       flex-shrink: 0;
       padding: 0;
-      font-family: inherit;
       transition: background 0.15s, color 0.15s, border-color 0.15s;
     }
 
@@ -265,14 +321,26 @@ import { StepperComponent } from '../stepper/stepper.component';
     /* ── HISTORIAL BANNER ─────────────────────────────────────────────────── */
 
     .historial-banner {
-      display: flex;
+      display: grid;
+      grid-template-columns: 1fr auto auto 1fr;
       align-items: center;
-      gap: 12px;
+      gap: 8px;
       padding: 8px 20px;
       flex-shrink: 0;
       background: var(--hist-bg);
       border-bottom: 1px solid var(--hist-bdr);
       font-size: 12px;
+    }
+
+    /* col 1: btn ← Dashboard — alineado a la izquierda */
+    .historial-volver:first-child {
+      justify-self: start;
+    }
+
+    /* col 2 y 3: badge y label — centrados (auto-width) */
+    /* col 4: btn Estado actual → — alineado a la derecha */
+    .historial-volver:last-child {
+      justify-self: end;
     }
 
     .historial-badge {
@@ -295,7 +363,8 @@ import { StepperComponent } from '../stepper/stepper.component';
     }
 
     .historial-volver {
-      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
       background: transparent;
       border: 1px solid var(--hist-btn-bdr);
       color: var(--hist-btn-txt);
@@ -303,12 +372,25 @@ import { StepperComponent } from '../stepper/stepper.component';
       border-radius: 6px;
       cursor: pointer;
       font-size: 12px;
+      font-family: inherit;
+      white-space: nowrap;
+      transition: background 0.15s, color 0.15s, transform 0.1s;
     }
 
     .historial-volver:hover {
       background: var(--hist-btn-hvr-bg);
       color: var(--hist-btn-hvr-txt);
     }
+
+    .btn-gray-sm {
+      background: var(--btn-sec-bg); color: var(--btn-sec-txt);
+      border: 1px solid var(--bdr-sub); border-radius: 8px;
+      padding: 5px 12px; font-size: 12px;
+      cursor: pointer; font-family: inherit; white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+    .btn-gray-sm:hover { background: var(--btn-sec-hvr); border-color: var(--bdr); }
+    .btn-gray-sm:active { transform: scale(0.97); }
   `,
 })
 export class FeatureShellComponent implements OnInit, OnDestroy {
@@ -411,5 +493,18 @@ export class FeatureShellComponent implements OnInit, OnDestroy {
     } else {
       this.router.navigate(['/dashboard']);
     }
+  }
+
+  readonly esDashboard = computed(() =>
+    this.router.url.startsWith('/dashboard') || this.router.url === '/'
+  );
+
+  irAlDashboard(): void {
+    this.router.navigate(['/dashboard']);
+  }
+
+  volver(): void {
+    const f = this.feature();
+    this.router.navigate(['/'], { queryParams: { proyecto: f?.proyecto_id } });
   }
 }

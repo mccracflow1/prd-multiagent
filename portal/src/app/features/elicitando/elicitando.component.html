@@ -193,13 +193,13 @@
         <!-- ── ZONA INFERIOR — cambia entre S3 (input) y S4 (action zone) ── -->
         @if (modoHistorial()) {
           <!-- Modo historial: zona de lectura sin acciones -->
-          <div class="input-area">
+          <!-- <div class="input-area">
             <div class="input-row">
               <span class="historial-info-inline">Vista de solo lectura — sesión histórica</span>
-              <button class="historial-volver" (click)="volverAlEstadoActual()">Estado actual →</button>
               <button class="btn-gray-sm" (click)="volver()">← Dashboard</button>
+              <button class="historial-volver" (click)="volverAlEstadoActual()">Estado actual →</button>
             </div>
-          </div>
+          </div> -->
         } @else if (sesionCerrada() && feature()?.estado_flujo_feature !== 'GI_BORRADOR') {
 
           <!-- Checklist PO — primero el PO revisa, luego confirma -->

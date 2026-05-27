@@ -280,23 +280,24 @@
                 <!-- Estado 4: pausa / sin interrupt -->
                 <div class="input-btns">
                   <button class="btn-confirmar" (click)="relanzarGrafo()">↺ Relanzar diagnóstico</button>
-                  <button class="btn-ajuste" (click)="volver()">← Dashboard</button>
+                  <button class="btn-gray-sm" (click)="volver()">← Dashboard</button>
                 </div>
               }
 
             </div>
           </div>
-        } @else {
+        }
+        <!-- @else {
           <div class="input-area">
             <div class="input-inner">
               <div class="input-btns">
                 <span class="historial-info-inline">Vista de solo lectura — diagnóstico histórico</span>
-                <button class="btn-ajuste" (click)="volver()">← Dashboard</button>
+                <button class="btn-gray-sm" (click)="volver()">← Dashboard</button>
                 <button class="historial-volver" (click)="volverAlEstadoActual()">Estado actual →</button>
               </div>
             </div>
           </div>
-        }
+        } -->
 
       </div>
       <!-- /chat-center -->

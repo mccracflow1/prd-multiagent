@@ -321,8 +321,9 @@
 .btn-enviar:hover { background: var(--blue-hover); }
 .btn-enviar:disabled { opacity: 0.4; cursor: not-allowed; }
 
-.btn-gray-sm { background: var(--btn-sec-bg); color: var(--btn-sec-txt); border: none; border-radius: 6px; padding: 6px 12px; font-size: 12px; cursor: pointer; font-family: inherit; transition: background 0.15s; }
-.btn-gray-sm:hover { background: var(--btn-sec-hvr); }
+.btn-gray-sm { background: var(--btn-sec-bg); color: var(--btn-sec-txt); border: 1px solid var(--bdr-sub); border-radius: 8px; padding: 6px 12px; font-size: 12px; cursor: pointer; font-family: inherit; white-space: nowrap; transition: background 0.15s, border-color 0.15s, transform 0.1s; }
+.btn-gray-sm:hover { background: var(--btn-sec-hvr); border-color: var(--bdr); }
+.btn-gray-sm:active { transform: scale(0.97); }
 
 /* Estado procesando */
 .input-procesando { display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 2px 0; }
@@ -376,22 +377,25 @@
 
 .btn-confirmar-cierre {
   align-self: flex-start;
-  height: 32px;
-  padding: 0 16px;
-  background: var(--tag-green-bg);
-  color: var(--tag-green-txt);
-  border: 1px solid rgba(74, 222, 128, 0.35);
-  border-radius: 6px;
+  height: 34px;
+  padding: 0 18px;
+  background: var(--green-base);
+  background-image: linear-gradient(to bottom, rgba(255,255,255,0.10) 0%, transparent 100%);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   font-family: inherit;
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.20), inset 0 1px 0 rgba(255,255,255,0.12);
+  transition: background 0.15s, box-shadow 0.15s, transform 0.1s, opacity 0.15s;
 }
-.btn-confirmar-cierre:hover {
-  background: color-mix(in srgb, var(--tag-green-bg) 80%, var(--bg-card));
-  border-color: rgba(74, 222, 128, 0.6);
+.btn-confirmar-cierre:hover:not(:disabled) {
+  background: var(--green-hover);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.12);
 }
+.btn-confirmar-cierre:active:not(:disabled) { transform: scale(0.97); }
 .btn-confirmar-cierre:disabled { opacity: 0.4; cursor: not-allowed; }
 
 /* Checklist Zone border accent → azul sutil */

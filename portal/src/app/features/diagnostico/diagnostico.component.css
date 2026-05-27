@@ -379,41 +379,48 @@
   animation: dot-pulse 2s infinite;
 }
 
-/* Botón primario — verde */
+/* Botón primario — verde macOS */
 .btn-primary-confirm,
 .btn-confirmar {
   flex: 1;
   display: flex; align-items: center; justify-content: center; gap: 5px;
-  height: 28px; padding: 0 12px;
-  background: var(--green-base); color: #fff;
-  border: none; border-radius: 7px;
-  font-size: 11px; font-weight: 600; font-family: inherit;
+  height: 32px; padding: 0 14px;
+  background: var(--green-base);
+  background-image: linear-gradient(to bottom, rgba(255,255,255,0.10) 0%, transparent 100%);
+  color: #fff;
+  border: none; border-radius: 8px;
+  font-size: 12px; font-weight: 600; font-family: inherit;
   cursor: pointer; white-space: nowrap;
-  transition: background 0.15s, opacity 0.15s;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.20), inset 0 1px 0 rgba(255,255,255,0.12);
+  transition: background 0.15s, box-shadow 0.15s, transform 0.1s;
 }
 .btn-primary-confirm svg,
 .btn-confirmar svg { width: 11px; height: 11px; flex-shrink: 0; }
 .btn-primary-confirm:hover:not(:disabled),
-.btn-confirmar:hover:not(:disabled) { background: var(--green-hover); }
+.btn-confirmar:hover:not(:disabled) { background: var(--green-hover); box-shadow: 0 2px 6px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.12); }
+.btn-primary-confirm:active:not(:disabled),
+.btn-confirmar:active:not(:disabled) { transform: scale(0.97); }
 .btn-primary-confirm:disabled,
 .btn-confirmar:disabled { opacity: 0.5; cursor: not-allowed; }
 
-/* Botón secundario — azul cuando habilitado */
+/* Botón secundario — gris macOS */
 .btn-secondary-adjust,
 .btn-ajuste {
   flex: 1;
   display: flex; align-items: center; justify-content: center; gap: 5px;
-  height: 28px; padding: 0 12px;
-  background: var(--blue-base); color: #fff;
-  border: none; border-radius: 7px;
-  font-size: 11px; font-weight: 500; font-family: inherit;
+  height: 32px; padding: 0 14px;
+  background: var(--btn-sec-bg); color: var(--btn-sec-txt);
+  border: 1px solid var(--bdr-sub); border-radius: 8px;
+  font-size: 12px; font-weight: 500; font-family: inherit;
   cursor: pointer; white-space: nowrap;
-  transition: background 0.15s, opacity 0.15s;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
 }
 .btn-secondary-adjust svg,
 .btn-ajuste svg { width: 11px; height: 11px; flex-shrink: 0; }
 .btn-secondary-adjust:hover:not(:disabled),
-.btn-ajuste:hover:not(:disabled) { background: var(--blue-hover); }
+.btn-ajuste:hover:not(:disabled) { background: var(--btn-sec-hvr); border-color: var(--bdr); }
+.btn-secondary-adjust:active:not(:disabled),
+.btn-ajuste:active:not(:disabled) { transform: scale(0.97); }
 .btn-secondary-adjust:disabled,
 .btn-ajuste:disabled { opacity: 0.4; cursor: not-allowed; }
 
@@ -490,13 +497,29 @@
 .input-area-historial .input-inner { padding: 10px 20px; }
 .input-row { display: flex; align-items: center; gap: 8px; }
 
+/* Botón "Estado actual →" — modo historial, navegación hacia adelante */
+.historial-volver {
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  height: 32px; padding: 0 14px;
+  background: var(--tag-blue-bg); color: var(--tag-blue-txt);
+  border: 1px solid var(--blue-border); border-radius: 8px;
+  font-size: 12px; font-weight: 600; font-family: inherit;
+  cursor: pointer; white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+}
+.historial-volver:hover { background: var(--blue-mid, var(--tag-blue-bg)); border-color: var(--blue-base); }
+.historial-volver:active { transform: scale(0.97); }
+
 /* Botones legacy usados en modo historial */
 .btn-gray-sm {
-  background: var(--btn-sec-bg); color: var(--btn-sec-txt); border: none;
-  border-radius: 7px; padding: 5px 11px; font-size: 12px;
-  cursor: pointer; font-family: inherit; transition: background 0.15s; white-space: nowrap;
+  background: var(--btn-sec-bg); color: var(--btn-sec-txt);
+  border: 1px solid var(--bdr-sub); border-radius: 8px;
+  padding: 5px 12px; font-size: 12px;
+  cursor: pointer; font-family: inherit; white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
 }
-.btn-gray-sm:hover { background: var(--btn-sec-hvr); }
+.btn-gray-sm:hover { background: var(--btn-sec-hvr); border-color: var(--bdr); }
+.btn-gray-sm:active { transform: scale(0.97); }
 
 
 /* ══════════════════════════════════════════════════════════════════════════════
