@@ -192,6 +192,25 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
   modoIteracion      = signal(false);
   gruposColapsados   = signal<Set<string>>(new Set());
 
+  // Panel resize
+  panelLogWidth = signal(420);
+
+  onResizeStart(e: MouseEvent): void {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = this.panelLogWidth();
+    const onMove = (ev: MouseEvent) => {
+      const delta = ev.clientX - startX;
+      this.panelLogWidth.set(Math.max(260, Math.min(720, startW + delta)));
+    };
+    const onUp = () => {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  }
+
   // Computed: HUs agrupadas por componente, ordenadas según plan
   husAgrupadas = computed<HuGroup[]>(() => {
     const plan = this.planActual();

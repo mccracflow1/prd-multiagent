@@ -138,6 +138,25 @@ export class GenerandoPrdComponent implements OnInit, OnDestroy {
   modoRevision     = signal(false);
   modoReconstruir  = signal(false);
 
+  // Panel resize
+  panelLogWidth = signal(420);
+
+  onResizeStart(e: MouseEvent): void {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = this.panelLogWidth();
+    const onMove = (ev: MouseEvent) => {
+      const delta = ev.clientX - startX;
+      this.panelLogWidth.set(Math.max(260, Math.min(720, startW + delta)));
+    };
+    const onUp = () => {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  }
+
   // View
   tabDer = signal<'actividad' | 'prd'>('actividad');
 
@@ -182,6 +201,15 @@ export class GenerandoPrdComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.prdId = this.route.snapshot.paramMap.get('id') ?? '';
     this.cargando.set(false);
+
+    // Usar la feature pasada por router state para que el stepper
+    // muestre el estado correcto desde el primer render (sin esperar HTTP)
+    const navFeature = history.state?.feature as Feature | undefined;
+    if (navFeature) {
+      this.feature.set(navFeature);
+      this.featureId.set(navFeature.id);
+    }
+
     this.cargarFeatureId();
     this.conectarWS();
     this.cargarInterruptActivo();

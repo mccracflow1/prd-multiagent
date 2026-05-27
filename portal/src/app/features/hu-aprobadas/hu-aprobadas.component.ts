@@ -359,7 +359,9 @@ export class HuAprobadasComponent implements OnInit {
     }).subscribe({
       next: (resp: LanzarPRDResponse) => {
         this.generandoPRD.set(false);
-        this.router.navigate(['/generando-prd', resp.prd_id]);
+        this.router.navigate(['/generando-prd', resp.prd_id], {
+          state: { feature: this.feature() }
+        });
       },
       error: (e) => {
         this.toast.error('Error al lanzar PRD', e?.error?.detail ?? e?.message);
@@ -369,7 +371,9 @@ export class HuAprobadasComponent implements OnInit {
   }
 
   verPRD(prdId: string): void {
-    this.router.navigate(['/generando-prd', prdId]);
+    this.router.navigate(['/generando-prd', prdId], {
+      state: { feature: this.feature() }
+    });
   }
 
   pasarAListaDesarrollo(): void {

@@ -13,7 +13,7 @@
     <div class="workspace">
 
       <!-- ── PANEL IZQUIERDO: log de actividad ─────────────────────────────── -->
-      <div class="panel-log">
+      <div class="panel-log" [style.width.px]="panelLogWidth()">
         <!-- ── Panel header: log ──────────────────────────────────────────── -->
         <div class="rhdr">
           <span class="panel-log-title">Actividad</span>
@@ -33,6 +33,7 @@
         </div>
 
         <div class="log-scroll" #logEl>
+          <div class="log-inner">
           @if (mensajes().length === 0) {
             <div class="log-empty">
               <p>Iniciando Grafo 3...</p>
@@ -96,10 +97,12 @@
             }
 
           }
+          </div>
         </div>
       </div>
 
       <!-- ── PANEL DERECHO: pestañas Plan | HUs ────────────────────────────── -->
+      <div class="resize-handle-v" (mousedown)="onResizeStart($event)" title="Arrastrar para redimensionar"></div>
       <div class="panel-content">
 
         <!-- Tab bar -->

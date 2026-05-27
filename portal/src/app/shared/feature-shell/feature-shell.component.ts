@@ -53,6 +53,9 @@ import { StepperComponent } from '../stepper/stepper.component';
       <!-- Slot: título de la fase (proyectado por cada feature) -->
       <div class="nav-title-slot">
         <ng-content select="[slot=nav-title]" />
+        @if (feature()?.titulo_idea) {
+          <span class="nav-feature-name">{{ feature()?.titulo_idea }}</span>
+        }
       </div>
 
       <div class="nav-right">
@@ -204,11 +207,23 @@ import { StepperComponent } from '../stepper/stepper.component';
     .nav-title-slot {
       flex: 1;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 10px;
+      gap: 2px;
       min-width: 0;
       overflow: hidden;
+    }
+
+    .nav-feature-name {
+      font-size: 11px;
+      color: var(--tx-faint);
+      font-weight: 400;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 340px;
+      padding-top: 0.2rem;
     }
 
     /* Título proyectado en nav-title */
