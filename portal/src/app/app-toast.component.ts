@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ToastService } from './core/services/toast.service';
 
@@ -10,20 +10,46 @@ import { ToastService } from './core/services/toast.service';
     <div class="toast-container" role="region" aria-label="Notificaciones">
       @for (toast of toastSvc.toasts(); track toast.id) {
         <div class="toast toast-{{ toast.tipo }}" role="alert">
-          <span class="toast-icon">{{ toast.tipo === 'error' ? '✕' : toast.tipo === 'success' ? '✓' : '◌' }}</span>
+
+          <span class="toast-icon">
+            @if (toast.tipo === 'success') {
+              <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden="true">
+                <circle cx="7.5" cy="7.5" r="6.5" stroke="currentColor" stroke-width="1.2"/>
+                <path d="M4.5 7.5l2 2 4-4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            } @else if (toast.tipo === 'error') {
+              <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden="true">
+                <circle cx="7.5" cy="7.5" r="6.5" stroke="currentColor" stroke-width="1.2"/>
+                <path d="M5.5 5.5l4 4M9.5 5.5l-4 4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              </svg>
+            } @else if (toast.tipo === 'warning') {
+              <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden="true">
+                <path d="M7.5 2L13.5 13H1.5L7.5 2z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+                <line x1="7.5" y1="6" x2="7.5" y2="9.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                <circle cx="7.5" cy="11.5" r="0.6" fill="currentColor"/>
+              </svg>
+            } @else {
+              <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden="true">
+                <circle cx="7.5" cy="7.5" r="6.5" stroke="currentColor" stroke-width="1.2"/>
+                <line x1="7.5" y1="6.5" x2="7.5" y2="10.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                <circle cx="7.5" cy="4.5" r="0.6" fill="currentColor"/>
+              </svg>
+            }
+          </span>
+
           <div class="toast-body">
             <p class="toast-msg">{{ toast.mensaje }}</p>
             @if (toast.detail) {
-              @if (expandedId() === toast.id) {
-                <p class="toast-detail">{{ toast.detail }}</p>
-                <button class="toast-expand" (click)="collapse()">▲ Contraer</button>
-              } @else {
-                <p class="toast-detail toast-detail-ellipsis">{{ toast.detail }}</p>
-                <button class="toast-expand" (click)="expand(toast.id)">▼ Ver más</button>
-              }
+              <p class="toast-detail">{{ toast.detail }}</p>
             }
           </div>
-          <button class="toast-close" (click)="toastSvc.dismiss(toast.id)" aria-label="Cerrar">✕</button>
+
+          <button class="toast-close" (click)="toastSvc.dismiss(toast.id)" aria-label="Cerrar">
+            <svg width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden="true">
+              <path d="M1.5 1.5l8 8M9.5 1.5l-8 8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>
+          </button>
+
         </div>
       }
     </div>
@@ -31,86 +57,91 @@ import { ToastService } from './core/services/toast.service';
   styles: [`
     .toast-container {
       position: fixed;
-      bottom: 24px;
-      right: 24px;
+      bottom: 20px;
+      right: 20px;
       z-index: 9999;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      max-width: 420px;
+      gap: 8px;
+      width: 360px;
+      pointer-events: none;
     }
     .toast {
+      pointer-events: all;
       display: flex;
       align-items: flex-start;
       gap: 10px;
-      padding: 14px 16px;
-      border-radius: 8px;
-      background: #1e1e2e;
-      color: #cdd6f4;
-      box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--bg-surface);
+      color: var(--tx-body);
+      border: 1px solid var(--bdr);
+      border-left: 3px solid var(--bdr);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.10), 0 1px 3px rgba(0,0,0,0.06);
       font-size: 13px;
-      animation: toast-in 0.2s ease;
-      border-left: 4px solid;
-      max-width: 420px;
+      font-family: var(--font-ui, inherit);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      animation: toast-in 0.18s cubic-bezier(.16,1,.3,1) both;
+      max-width: 360px;
     }
-    .toast-error { border-left-color: #f38ba8; }
-    .toast-success { border-left-color: #a6e3a1; }
-    .toast-info { border-left-color: #89b4fa; }
-    .toast-icon { font-size: 16px; flex-shrink: 0; margin-top: 2px; }
+    .toast-success { border-left-color: var(--green-base, #16a34a); }
+    .toast-success .toast-icon { color: var(--green-base, #16a34a); }
+    .toast-error   { border-left-color: #dc2626; }
+    .toast-error   .toast-icon { color: #dc2626; }
+    .toast-warning { border-left-color: #d97706; }
+    .toast-warning .toast-icon { color: #d97706; }
+    .toast-info    { border-left-color: var(--blue-base, #2563eb); }
+    .toast-info    .toast-icon { color: var(--blue-base, #2563eb); }
+
+    .toast-icon {
+      flex-shrink: 0;
+      margin-top: 1px;
+      display: flex;
+      align-items: center;
+    }
     .toast-body { flex: 1; min-width: 0; }
-    .toast-msg { font-weight: 600; margin: 0 0 4px; word-break: break-word; }
+    .toast-msg {
+      font-weight: 600;
+      margin: 0 0 2px;
+      color: var(--tx-body);
+      word-break: break-word;
+      line-height: 1.4;
+    }
     .toast-detail {
       margin: 0;
-      opacity: 0.75;
-      font-size: 12px;
-      white-space: pre-wrap;
-      word-break: break-all;
-    }
-    .toast-detail-ellipsis {
+      color: var(--tx-2nd);
+      font-size: 11.5px;
+      line-height: 1.4;
+      word-break: break-word;
       overflow: hidden;
       display: -webkit-box;
       -webkit-line-clamp: 2;
       -webkit-box-orient: vertical;
     }
-    .toast-expand {
-      background: none;
-      border: none;
-      color: #89b4fa;
-      cursor: pointer;
-      padding: 2px 0 0;
-      font-size: 11px;
-      margin-top: 2px;
-    }
     .toast-close {
       background: none;
       border: none;
-      color: inherit;
+      color: var(--tx-muted);
       cursor: pointer;
-      padding: 0;
-      font-size: 12px;
-      opacity: 0.5;
+      padding: 1px;
       flex-shrink: 0;
       align-self: flex-start;
+      display: flex;
+      align-items: center;
+      border-radius: 4px;
+      transition: color 0.12s, background 0.12s;
+    }
+    .toast-close:hover {
+      color: var(--tx-body);
+      background: var(--btn-sec-hvr, rgba(0,0,0,0.06));
     }
     @keyframes toast-in {
-      from { opacity: 0; transform: translateY(12px); }
-      to { opacity: 1; transform: translateY(0); }
+      from { opacity: 0; transform: translateY(8px) scale(0.97); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
     }
   `],
 })
 export class ToastComponent {
   toastSvc = inject(ToastService);
-  private _expandedId = signal<number | null>(null);
-
-  expand(id: number): void {
-    this._expandedId.set(id);
-  }
-
-  collapse(): void {
-    this._expandedId.set(null);
-  }
-
-  expandedId() {
-    return this._expandedId();
-  }
 }

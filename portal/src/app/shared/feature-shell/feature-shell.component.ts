@@ -7,6 +7,7 @@ import {
   signal,
   OnInit,
   OnDestroy,
+  HostListener,
 } from '@angular/core';
 import { Router, ActivatedRoute } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -15,6 +16,7 @@ import { map } from 'rxjs/operators';
 import { AuthService } from '../../core/services/auth.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { NavigationStateService } from '../../core/services/navigation-state.service';
+import { ToastService } from '../../core/services/toast.service';
 import { Feature, BSS_ROLE_LABELS, BssRole, STEPS } from '../../core/models/domain';
 import { StepperComponent } from '../stepper/stepper.component';
 
@@ -72,6 +74,63 @@ import { StepperComponent } from '../stepper/stepper.component';
             </svg>
           </button>
         }
+
+        <!-- Campana de notificaciones -->
+        <div class="notif-wrap">
+          <button
+            class="btn-notif"
+            (click)="toggleNotifPanel()"
+            title="Notificaciones"
+            aria-label="Notificaciones"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M8 2a5 5 0 00-5 5v2.5L2 11h12l-1-1.5V7a5 5 0 00-5-5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+              <path d="M6.5 13a1.5 1.5 0 003 0" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+            </svg>
+            @if (toastSvc.unreadCount() > 0) {
+              <span class="notif-badge">{{ toastSvc.unreadCount() > 9 ? '9+' : toastSvc.unreadCount() }}</span>
+            }
+          </button>
+
+          @if (notifPanelOpen()) {
+            <div class="notif-panel" role="dialog" aria-label="Panel de notificaciones">
+              <div class="notif-panel-header">
+                <span class="notif-panel-title">Notificaciones</span>
+                <div class="notif-panel-actions">
+                  @if (toastSvc.history().length > 0) {
+                    <button class="notif-action-btn" (click)="toastSvc.markAllRead()">Marcar todo leído</button>
+                    <button class="notif-action-btn notif-action-clear" (click)="toastSvc.clearHistory()">Limpiar</button>
+                  }
+                </div>
+              </div>
+              <div class="notif-list">
+                @if (toastSvc.history().length === 0) {
+                  <div class="notif-empty">
+                    <svg width="28" height="28" viewBox="0 0 16 16" fill="none" aria-hidden="true" style="opacity:0.3">
+                      <path d="M8 2a5 5 0 00-5 5v2.5L2 11h12l-1-1.5V7a5 5 0 00-5-5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+                      <path d="M6.5 13a1.5 1.5 0 003 0" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                    </svg>
+                    <span>Sin notificaciones</span>
+                  </div>
+                } @else {
+                  @for (n of toastSvc.history(); track n.id) {
+                    <div class="notif-item notif-item-{{ n.tipo }}" [class.notif-unread]="!n.leida">
+                      <span class="notif-dot notif-dot-{{ n.tipo }}"></span>
+                      <div class="notif-item-body">
+                        <p class="notif-item-msg">{{ n.mensaje }}</p>
+                        @if (n.detail) {
+                          <p class="notif-item-detail">{{ n.detail }}</p>
+                        }
+                        <span class="notif-item-time">{{ tiempoRelativo(n.timestamp) }}</span>
+                      </div>
+                    </div>
+                  }
+                }
+              </div>
+            </div>
+          }
+        </div>
+
         <button
           class="btn-theme"
           (click)="themeSvc.toggle()"
@@ -291,6 +350,168 @@ import { StepperComponent } from '../stepper/stepper.component';
       border-color: var(--bdr);
     }
 
+    /* ── Campana de notificaciones ─────────────────────────────────────── */
+    .notif-wrap {
+      position: relative;
+    }
+
+    .btn-notif {
+      background: transparent;
+      border: 1px solid var(--bdr-sub);
+      border-radius: 8px;
+      color: var(--tx-2nd);
+      width: 34px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      padding: 0;
+      position: relative;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+    .btn-notif:hover {
+      background: var(--btn-sec-bg);
+      color: var(--tx-hi);
+      border-color: var(--bdr);
+    }
+
+    .notif-badge {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      background: #dc2626;
+      color: #fff;
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1;
+      min-width: 16px;
+      height: 16px;
+      border-radius: 8px;
+      padding: 0 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid var(--bg-app);
+    }
+
+    .notif-panel {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      width: 320px;
+      background: var(--bg-surface);
+      border: 1px solid var(--bdr);
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.12), 0 2px 8px rgba(0,0,0,0.08);
+      z-index: 9000;
+      overflow: hidden;
+      animation: notif-panel-in 0.15s cubic-bezier(.16,1,.3,1) both;
+    }
+
+    @keyframes notif-panel-in {
+      from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .notif-panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px 10px;
+      border-bottom: 1px solid var(--bdr-sub);
+    }
+    .notif-panel-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--tx-body);
+    }
+    .notif-panel-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .notif-action-btn {
+      background: none;
+      border: none;
+      font-size: 11px;
+      font-family: inherit;
+      color: var(--blue-base, #2563eb);
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 4px;
+      transition: background 0.12s;
+    }
+    .notif-action-btn:hover { background: var(--tag-blue-bg); }
+    .notif-action-clear { color: var(--tx-muted) !important; }
+    .notif-action-clear:hover { background: var(--btn-sec-hvr) !important; }
+
+    .notif-list {
+      max-height: 340px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--sb-thumb) transparent;
+    }
+
+    .notif-empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 32px 16px;
+      color: var(--tx-muted);
+      font-size: 12px;
+    }
+
+    .notif-item {
+      display: flex;
+      gap: 10px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--bdr-sub);
+      transition: background 0.12s;
+    }
+    .notif-item:last-child { border-bottom: none; }
+    .notif-item:hover { background: var(--btn-sec-bg); }
+    .notif-unread { background: var(--tag-blue-bg, rgba(59,130,246,0.06)); }
+    .notif-unread:hover { background: var(--btn-sec-hvr); }
+
+    .notif-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      margin-top: 4px;
+      background: var(--bdr);
+    }
+    .notif-dot-success { background: var(--green-base, #16a34a); }
+    .notif-dot-error   { background: #dc2626; }
+    .notif-dot-warning { background: #d97706; }
+    .notif-dot-info    { background: var(--blue-base, #2563eb); }
+
+    .notif-item-body { flex: 1; min-width: 0; }
+    .notif-item-msg {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tx-body);
+      margin: 0 0 2px;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+    .notif-item-detail {
+      font-size: 11px;
+      color: var(--tx-2nd);
+      margin: 0 0 3px;
+      line-height: 1.4;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+    .notif-item-time {
+      font-size: 10px;
+      color: var(--tx-muted);
+    }
+
     .badge-user {
       display: flex;
       align-items: center;
@@ -431,11 +652,12 @@ export class FeatureShellComponent implements OnInit, OnDestroy {
 
   // ── Servicios ───────────────────────────────────────────────────────────────
 
-  readonly themeSvc = inject(ThemeService);
+  readonly themeSvc  = inject(ThemeService);
+  readonly toastSvc  = inject(ToastService);
   private readonly authSvc = inject(AuthService);
-  private readonly navSvc = inject(NavigationStateService);
-  private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
+  private readonly navSvc  = inject(NavigationStateService);
+  private readonly router  = inject(Router);
+  private readonly route   = inject(ActivatedRoute);
 
   // ── Estado de sesión ────────────────────────────────────────────────────────
 
@@ -521,5 +743,30 @@ export class FeatureShellComponent implements OnInit, OnDestroy {
   volver(): void {
     const f = this.feature();
     this.router.navigate(['/'], { queryParams: { proyecto: f?.proyecto_id } });
+  }
+
+  // ── Notificaciones ──────────────────────────────────────────────────────────
+
+  readonly notifPanelOpen = signal(false);
+
+  toggleNotifPanel(): void {
+    this.notifPanelOpen.update((open) => !open);
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(e: MouseEvent): void {
+    const target = e.target as HTMLElement;
+    if (!target.closest('.notif-wrap')) {
+      if (this.notifPanelOpen()) this.toastSvc.markAllRead();
+      this.notifPanelOpen.set(false);
+    }
+  }
+
+  tiempoRelativo(date: Date): string {
+    const diff = Math.floor((Date.now() - date.getTime()) / 1000);
+    if (diff < 60)   return 'Ahora';
+    if (diff < 3600) return `Hace ${Math.floor(diff / 60)} min`;
+    if (diff < 86400) return `Hace ${Math.floor(diff / 3600)} h`;
+    return `Hace ${Math.floor(diff / 86400)} d`;
   }
 }
