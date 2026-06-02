@@ -654,10 +654,19 @@ if (!this.panelDerAbierto() || this.vistaPanel() !== 'comprension') { this.badge
         // No mostramos tokens individuales — el diagCard llega completo
         break;
 
-      // ── Contenido inválido ─────────────────────────────────────────────────
+      // ── Contenido inválido ────────────────────────────────────────────────
+      // La idea no pudo procesarse. Se elimina la feature y se vuelve al dashboard.
       case 'CONTENIDO_INVALIDO': {
         const motivo = payload['motivo'] as string | undefined;
-        this.toast.info('Contenido inválido', `${motivo ?? 'sin detalle'} — reintentando...`);
+        this.toast.error(
+          'Contenido inválido',
+          motivo ?? 'La idea no pudo procesarse. La feature será eliminada.',
+        );
+        const proyectoId = this.feature()?.proyecto_id;
+        this.featureSvc.eliminar(this.featureId).subscribe({
+          next: () => this.router.navigate(['/'], { queryParams: { proyecto: proyectoId } }),
+          error: () => this.router.navigate(['/'], { queryParams: { proyecto: proyectoId } }),
+        });
         break;
       }
 

@@ -30,6 +30,9 @@ dependencies = [
     # PostgreSQL async driver
     "asyncpg>=0.29",
     "psycopg[binary,pool]>=3.1",
+    "pytest-mock>=3.15.1",
+    "pytest-asyncio>=0.24",
+    "pytest-cov>=7.1.0",
 ]
 
 [project.optional-dependencies]

@@ -44,7 +44,7 @@ async def crear_sesion_elicitacion(feature_id: str) -> str:
         try:
             result = await mcp_client.call_tool(
                 tool_name="sesion_crear",
-                arguments={"feature_id": feature_id},
+                arguments={"feature_id": feature_id, "grafo_id": "GRAFO_1"},
             )
             span.set_attribute("mcp.duration_ms", round((time.monotonic() - t_start) * 1000, 2))
             sesion_id: str = result["id"]
@@ -109,7 +109,8 @@ async def escribir_tanda_preguntas(
 async def leer_sesion_activa(feature_id: str) -> dict[str, Any] | None:
     """Lee la sesión activa de elicitación desde MCP.
 
-    MCP tool: sesion_leer(feature_id) → dict | None
+    MCP tool: sesion_leer(feature_id, grafo_id) → dict | None
+    Filtra por GRAFO_1 para no colisionar con sesiones de Grafo 2.
     """
     log = logger.bind(feature_id=feature_id, mcp_tool="sesion_leer")
     tracer = get_tracer()
@@ -119,7 +120,7 @@ async def leer_sesion_activa(feature_id: str) -> dict[str, Any] | None:
         try:
             result = await mcp_client.call_tool(
                 tool_name="sesion_leer",
-                arguments={"feature_id": feature_id},
+                arguments={"feature_id": feature_id, "grafo_id": "GRAFO_1"},
             )
             span.set_attribute("mcp.duration_ms", round((time.monotonic() - t_start) * 1000, 2))
             return result  # type: ignore[no-any-return]

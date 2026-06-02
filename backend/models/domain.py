@@ -289,6 +289,7 @@ class SesionElicitacion(Base):
     cerrada_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     resumen_cierre: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    grafo_id: Mapped[str] = mapped_column(String(50), nullable=False, server_default="GRAFO_1")
 
     feature: Mapped["Feature"] = relationship("Feature", back_populates="sesiones_elicitacion")
     tandas: Mapped[list["TandaPreguntas"]] = relationship("TandaPreguntas", back_populates="sesion", cascade="all, delete-orphan")

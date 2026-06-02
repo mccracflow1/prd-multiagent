@@ -32,36 +32,30 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
+def _col_exists(conn, table: str, column: str) -> bool:
+    r = conn.execute(sa.text(
+        "SELECT 1 FROM information_schema.columns "
+        "WHERE table_name=:t AND column_name=:c"
+    ), {"t": table, "c": column})
+    return r.fetchone() is not None
+
+
 def upgrade() -> None:
+    conn = op.get_bind()
     # ── 1. Columnas nuevas en historias_usuario (todas nullable) ──────────────
-    op.add_column(
-        "historias_usuario",
-        sa.Column("pasos_flujo", JSONB, nullable=True),
-    )
-    op.add_column(
-        "historias_usuario",
-        sa.Column("notas_tecnicas", JSONB, nullable=True),
-    )
-    op.add_column(
-        "historias_usuario",
-        sa.Column("story_points", sa.Integer(), nullable=True),
-    )
-    op.add_column(
-        "historias_usuario",
-        sa.Column("dependencias", JSONB, nullable=True),
-    )
-    op.add_column(
-        "historias_usuario",
-        sa.Column("modulos_impactados", JSONB, nullable=True),
-    )
-    op.add_column(
-        "historias_usuario",
-        sa.Column("orden", sa.Integer(), nullable=True),
-    )
+    new_cols = [
+        ("pasos_flujo",        JSONB),
+        ("notas_tecnicas",     JSONB),
+        ("story_points",       sa.Integer()),
+        ("dependencias",       JSONB),
+        ("modulos_impactados", JSONB),
+        ("orden",              sa.Integer()),
+    ]
+    for col_name, col_type in new_cols:
+        if not _col_exists(conn, "historias_usuario", col_name):
+            op.add_column("historias_usuario", sa.Column(col_name, col_type, nullable=True))
 
     # ── 2. Extender enum escenario_gherkin ────────────────────────────────────
-    # ALTER TYPE … ADD VALUE no puede correr dentro de una transacción en PG.
-    # Alembic lo maneja ejecutando fuera de la transacción implícita.
     op.execute("ALTER TYPE escenario_gherkin ADD VALUE IF NOT EXISTS 'PERFORMANCE'")
     op.execute("ALTER TYPE escenario_gherkin ADD VALUE IF NOT EXISTS 'SEGURIDAD'")
     op.execute("ALTER TYPE escenario_gherkin ADD VALUE IF NOT EXISTS 'CONCURRENCIA'")

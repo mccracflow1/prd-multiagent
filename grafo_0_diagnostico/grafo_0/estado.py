@@ -28,6 +28,13 @@ class Grafo0Estado(TypedDict):
     # --- ADRs cargados al inicio (cached, no re-fetch) ---
     adrs_contexto: list[dict[str, Any]]  # Lista TOON-formatted ADRs GLOBAL+PROYECTO
 
+    # --- Contexto del proyecto (cargado al inicio, cached) ---
+    features_existentes: list[dict[str, Any]]  # Otras features del proyecto (backlog)
+    se_diag_previo: dict[str, Any] | None       # SE_DIAG previo si es re-diagnóstico
+    se_comp_previo: dict[str, Any] | None       # SE_COMP previo si es re-diagnóstico
+    gi_previo: dict[str, Any] | None            # GI_BORRADOR o GI_FINAL previo
+    componentes_proyecto: list[dict[str, Any]]  # Componentes técnicos del proyecto
+
     # --- Validación de contenido ---
     contenido_valido: bool  # True si el payload es una idea de software válida
     intentos_contenido_invalido: int  # Contador de reformulaciones inválidas (max=3)
@@ -84,6 +91,11 @@ def estado_inicial(
         descripcion_idea=descripcion_idea,
         lt_responsable_id=lt_responsable_id,
         adrs_contexto=[],
+        features_existentes=[],
+        se_diag_previo=None,
+        se_comp_previo=None,
+        gi_previo=None,
+        componentes_proyecto=[],
         contenido_valido=False,
         intentos_contenido_invalido=0,
         se_diag=None,

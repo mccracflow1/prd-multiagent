@@ -209,6 +209,7 @@ class InterruptHITLRead(_Base):
 class SesionElicitacionCreate(BaseModel):
     feature_id: uuid.UUID
     numero_rondas: int = 0
+    grafo_id: str = "GRAFO_1"
 
 
 class SesionElicitacionUpdate(BaseModel):
@@ -226,6 +227,7 @@ class SesionElicitacionRead(_Base):
     iniciada_en: datetime
     cerrada_en: datetime | None
     resumen_cierre: dict | None = None
+    grafo_id: str = "GRAFO_1"
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -614,3 +616,13 @@ class FeatureResumen(BaseModel):
     adrs: list[ADRRead] = Field(default_factory=list)
     nfrs: list[NFRRead] = Field(default_factory=list)
     plan_desarrollo: PlanDesarrolloRead | None = None
+
+
+class IniciarGeneracionPRDRequest(BaseModel):
+    """Body para POST /features/{fid}/iniciar-generacion-prd."""
+    hu_ids: list[uuid.UUID]
+
+
+class PrdAprobadoPayload(BaseModel):
+    """Body para PATCH /internal/features/{fid}/prd-aprobado."""
+    prd_id: str
