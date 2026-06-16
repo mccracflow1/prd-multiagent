@@ -111,6 +111,14 @@ async def interrupt_leer_historial(
                 grafo_id=grafo_id,
             )
         return [_ser(i) for i in interrupts]
+
+
+@mcp.tool()
+async def interrupt_leer_activo(
+    feature_id: str | None = None,
+    grafo_id: str | None = None,
+    thread_id: str | None = None,
+) -> dict | None:
     """
     Lee el InterruptHITL activo (ESPERANDO_RESPUESTA) para una feature o thread.
 

@@ -110,7 +110,7 @@ services:
         Base.metadata.create_all(engine)
         engine.dispose()
         print("[migrate] schema creado con create_all")
-          CREATEEOF
+        CREATEEOF
           python -m alembic -c backend/alembic.ini stamp z0000000000
           echo "[migrate] alembic stampeado en z0000000000"
         else
