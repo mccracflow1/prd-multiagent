@@ -146,6 +146,7 @@ export class GenerandoPrdComponent implements OnInit, OnDestroy {
     this.cargando.set(false);
     this.cargarFeatureId();
     this.conectarWS();
+    this.cargarHistorial();
     this.cargarInterruptActivo();
     this.iniciarPolling();
   }
@@ -334,6 +335,37 @@ export class GenerandoPrdComponent implements OnInit, OnDestroy {
     this.hitlSvc.getInterruptActivoGrafo4(this.prdId).subscribe({
       next: (interrupt) => {
         if (interrupt?.estado === 'ESPERANDO_RESPUESTA') this.recibirInterrupt(interrupt);
+      },
+      error: () => {},
+    });
+  }
+
+  private cargarHistorial(): void {
+    this.hitlSvc.getSesionHistorialGrafo4(this.prdId).subscribe({
+      next: ({ interrupts }) => {
+        if (!interrupts?.length) return;
+
+        for (const interrupt of interrupts) {
+          if (interrupt.estado !== 'RESPONDIDO') continue;
+
+          const respuesta = interrupt.respuesta ?? {};
+          const tipo = respuesta['tipo'] as string ?? '';
+
+          if (interrupt.tipo === 'PRD_REVISION') {
+            this.mensajes.update((l) => [...l, {
+              tipo: 'interrupt',
+              subagente: 'LT',
+              texto: tipo === 'APROBADO'
+                ? 'PRD aprobado.'
+                : tipo === 'REVISION_PUNTUAL'
+                  ? 'Revisión puntual solicitada.'
+                  : tipo === 'RECONSTRUIR'
+                    ? 'PRD reconstruido.'
+                    : 'Respuesta registrada.',
+              timestamp: new Date(interrupt.respondido_en ?? interrupt.creado_en),
+            }]);
+          }
+        }
       },
       error: () => {},
     });

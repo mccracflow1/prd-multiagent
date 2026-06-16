@@ -87,9 +87,11 @@ export interface InterruptHITL {
   feature_id: string;
   tipo: TipoInterrupt;
   payload: Record<string, unknown>;
+  respuesta?: Record<string, unknown>;
   estado: EstadoInterrupt;
   thread_id?: string;
   creado_en: string;
+  respondido_en?: string;
 }
 
 export interface InterruptResponder {

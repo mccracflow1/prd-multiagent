@@ -300,6 +300,7 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
         // GENERANDO_HU: conectar WS + cargar interrupt activo + polling defensivo
         if (!this.modoHistorial()) {
           this.conectarWS();
+          this.cargarHistorial();
           this.cargarInterruptActivo();
           this.iniciarPolling();
         }
@@ -573,6 +574,53 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
       next: (interrupt) => {
         if (interrupt?.estado === 'ESPERANDO_RESPUESTA') {
           this.recibirInterrupt(interrupt);
+        }
+      },
+      error: () => {},
+    });
+  }
+
+  private cargarHistorial(): void {
+    this.hitlSvc.getSesionHistorialGrafo3(this.featureId).subscribe({
+      next: ({ interrupts }) => {
+        if (!interrupts?.length) return;
+
+        for (const interrupt of interrupts) {
+          // Solo mostrar interrupts que fueron respondidos
+          if (interrupt.estado !== 'RESPONDIDO') continue;
+
+          const payload = interrupt.payload ?? {};
+          const respuesta = interrupt.respuesta ?? {};
+
+          // PLAN_REVISION — el PO respondió al plan
+          if (interrupt.tipo === 'PLAN_REVISION') {
+            const tipo = respuesta['tipo'] as string ?? '';
+            this.mensajes.update((l) => [...l, {
+              tipo: 'interrupt',
+              subagente: 'PO',
+              texto: tipo === 'RECHAZAR_PLAN'
+                ? 'Plan rechazado. Solicita ajustes.'
+                : tipo === 'SOLICITAR_ITERACION'
+                  ? 'Iteración solicitada.'
+                  : 'Plan aprobado.',
+              timestamp: new Date(interrupt.respondido_en ?? interrupt.creado_en),
+            }]);
+          }
+
+          // HU_REVISION — el PO respondió a las HUs
+          if (interrupt.tipo === 'HU_REVISION') {
+            const tipo = respuesta['tipo'] as string ?? '';
+            this.mensajes.update((l) => [...l, {
+              tipo: 'interrupt',
+              subagente: 'PO',
+              texto: tipo === 'APROBAR_HUS'
+                ? 'HUs aprobadas.'
+                : tipo === 'SOLICITAR_ITERACION'
+                  ? 'Iteración solicitada.'
+                  : 'Respuesta registrada.',
+              timestamp: new Date(interrupt.respondido_en ?? interrupt.creado_en),
+            }]);
+          }
         }
       },
       error: () => {},

@@ -127,6 +127,14 @@ export class HitlService {
     );
   }
 
+  getSesionHistorialGrafo3(featureId: string): Observable<{
+    interrupts: InterruptHITL[];
+  }> {
+    return this.http.get<{
+      interrupts: InterruptHITL[];
+    }>(`${this.grafo3}/features/${featureId}/sesion-historial`);
+  }
+
   // ── Grafo 4 ────────────────────────────────────────────────────────────────
 
   /** Lanza el Grafo 4 a través del backend central.
@@ -145,6 +153,14 @@ export class HitlService {
     return this.http.get<InterruptHITL | null>(
       `${this.grafo4}/prds/${prdId}/hitl/activo`
     );
+  }
+
+  getSesionHistorialGrafo4(prdId: string): Observable<{
+    interrupts: InterruptHITL[];
+  }> {
+    return this.http.get<{
+      interrupts: InterruptHITL[];
+    }>(`${this.grafo4}/prds/${prdId}/sesion-historial`);
   }
 
   /** LT responde al interrupt PRD_REVISION. */

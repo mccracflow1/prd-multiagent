@@ -111,3 +111,31 @@ async def marcar_procesado(interrupt_id: str) -> bool:
     from grafo_4.servicios.cliente_interno import marcar_interrupt_procesado
 
     return await marcar_interrupt_procesado(interrupt_id)
+
+
+@retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10), reraise=True)
+async def leer_historial_interrupts(prd_id: str) -> list[dict[str, Any]]:
+    """Lee el historial completo de interrupts del Grafo 4 para un PRD.
+
+    MCP tool: interrupt_leer_historial(thread_id=prd_id, grafo_id="GRAFO_4")
+
+    Returns:
+        Lista de interrupts ordenados por creado_en ASC.
+    """
+    log = logger.bind(prd_id=prd_id)
+    tracer = get_tracer()
+    with tracer.start_as_current_span("mcp.interrupt_leer_historial") as span:
+        span.set_attribute("mcp.tool", "interrupt_leer_historial")
+        t = time.monotonic()
+        try:
+            result = await mcp_client.call_tool(
+                "interrupt_leer_historial",
+                {"thread_id": prd_id, "grafo_id": _GRAFO_ID},
+            )
+            span.set_attribute("mcp.duration_ms", round((time.monotonic() - t) * 1000, 2))
+            log.info("mcp_interrupt.historial_leido", cantidad=len(result) if result else 0)
+            return result if result else []  # type: ignore[no-any-return]
+        except Exception as exc:
+            span.set_attribute("mcp.duration_ms", round((time.monotonic() - t) * 1000, 2))
+            log.error("mcp_interrupt.historial_leer.error", error=str(exc))
+            raise

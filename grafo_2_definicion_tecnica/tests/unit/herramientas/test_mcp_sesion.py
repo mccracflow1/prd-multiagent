@@ -38,7 +38,7 @@ class TestCrearSesionTecnica:
             result = await mod.crear_sesion_tecnica("feat-abc")
         assert result == "sesion-123"
         mock_call.assert_awaited_once_with(
-            tool_name="sesion_crear", arguments={"feature_id": "feat-abc"}
+            tool_name="sesion_crear", arguments={"feature_id": "feat-abc", "grafo_id": "GRAFO_2"}
         )
 
     async def test_raises_on_error(self, tracer: MagicMock) -> None:

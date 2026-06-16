@@ -96,6 +96,7 @@ class TestBuildEngine:
                 pool_pre_ping=_POOL_PRE_PING,
                 pool_size=_POOL_SIZE,
                 max_overflow=_MAX_OVERFLOW,
+                connect_args={"ssl": False},
             )
             assert result is mock_engine
 
@@ -171,41 +172,41 @@ class TestSessionScope:
 class TestGetDb:
     @pytest.mark.asyncio
     async def test_yields_session_happy_path(self):
-        from backend.database import get_db
+        from backend.database import get_session
         session = _make_session_mock()
         factory = _make_session_factory(session)
         collected = []
-        async for s in get_db(session_factory=factory):
+        async with get_session(session_factory=factory) as s:
             collected.append(s)
         assert collected == [session]
 
     @pytest.mark.asyncio
     async def test_commits_on_success_happy_path(self):
-        from backend.database import get_db
+        from backend.database import get_session
         session = _make_session_mock()
         factory = _make_session_factory(session)
-        async for _ in get_db(session_factory=factory):
+        async with get_session(session_factory=factory) as _:
             pass
         session.commit.assert_awaited_once()
 
     @pytest.mark.asyncio
     async def test_raises_database_session_error_on_commit_failure(self):
-        from backend.database import get_db, DatabaseSessionError
+        from backend.database import get_session, DatabaseSessionError
         session = _make_session_mock()
         session.commit.side_effect = Exception("commit failed")
         factory = _make_session_factory(session)
         with pytest.raises(DatabaseSessionError):
-            async for _ in get_db(session_factory=factory):
+            async with get_session(session_factory=factory) as _:
                 pass
 
     @pytest.mark.asyncio
     async def test_triggers_rollback_when_commit_fails(self):
-        from backend.database import get_db, DatabaseSessionError
+        from backend.database import get_session, DatabaseSessionError
         session = _make_session_mock()
         session.commit.side_effect = Exception("commit failed")
         factory = _make_session_factory(session)
         with pytest.raises(DatabaseSessionError):
-            async for _ in get_db(session_factory=factory):
+            async with get_session(session_factory=factory) as _:
                 pass
         session.rollback.assert_awaited_once()
 

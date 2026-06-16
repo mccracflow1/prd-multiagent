@@ -8,7 +8,7 @@ import structlog
 from fastapi import APIRouter, BackgroundTasks, status
 
 from grafo_3.herramientas.mcp_hu import leer_hus
-from grafo_3.herramientas.mcp_interrupt import leer_interrupt_activo, marcar_procesado
+from grafo_3.herramientas.mcp_interrupt import leer_historial_interrupts, leer_interrupt_activo, marcar_procesado
 from grafo_3.schemas import RespuestaHITLRequest, RespuestaHITLResponse
 from grafo_3.servicios.lanzador import reanudar_grafo_3
 from grafo_3.transporte.evento_ws import TipoEventoWS, build_evento
@@ -118,3 +118,19 @@ async def obtener_hus(feature_id: str, plan_id: str | None = None) -> Any:
         return []
     hus = await leer_hus(plan_desarrollo_id=plan_id)
     return hus or []
+
+
+@router.get(
+    "/features/{feature_id}/sesion-historial",
+    response_model=dict,
+    status_code=status.HTTP_200_OK,
+)
+async def obtener_sesion_historial(feature_id: str) -> Any:
+    """Devuelve el historial completo de interrupts HITL del Grafo 3.
+
+    Usado por el portal para reconstruir el chat al recargar S7.
+    Estructura de respuesta:
+      { interrupts: [{id, tipo, estado, payload, respuesta, creado_en, respondido_en}] }
+    """
+    interrupts = await leer_historial_interrupts(feature_id)
+    return {"interrupts": interrupts}

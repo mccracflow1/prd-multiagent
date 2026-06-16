@@ -106,6 +106,63 @@ class InterruptHITLService(CRUDBase[InterruptHITL]):
         await db.refresh(interrupt)
         return interrupt
 
+    async def get_por_feature(
+        self,
+        db: AsyncSession,
+        *,
+        feature_id: uuid.UUID,
+        grafo_id: str | None = None,
+    ) -> list[InterruptHITL]:
+        """Busca todos los interrupts para una feature (cualquier estado).
+
+        Útil para reconstruir el historial completo de interacciones HITL.
+        Ordenados por creation timestamp ascendente.
+
+        Args:
+            db: Sesión de BD.
+            feature_id: UUID de la feature asociada.
+            grafo_id: Opcional, filtra por grafo específico.
+
+        Returns:
+            Lista de interrupts ordenados por creado_en ASC.
+        """
+        conditions = [InterruptHITL.feature_id == feature_id]
+        if grafo_id is not None:
+            conditions.append(InterruptHITL.grafo_id == grafo_id)
+        result = await db.execute(
+            select(InterruptHITL)
+            .where(*conditions)
+            .order_by(InterruptHITL.creado_en.asc())
+        )
+        return list(result.scalars().all())
+
+    async def get_por_thread(
+        self,
+        db: AsyncSession,
+        *,
+        thread_id: str,
+        grafo_id: str | None = None,
+    ) -> list[InterruptHITL]:
+        """Busca todos los interrupts para un thread_id (cualquier estado).
+
+        Args:
+            db: Sesión de BD.
+            thread_id: ID del thread de conversación.
+            grafo_id: Opcional, filtra por grafo específico.
+
+        Returns:
+            Lista de interrupts ordenados por creado_en ASC.
+        """
+        conditions = [InterruptHITL.thread_id == thread_id]
+        if grafo_id is not None:
+            conditions.append(InterruptHITL.grafo_id == grafo_id)
+        result = await db.execute(
+            select(InterruptHITL)
+            .where(*conditions)
+            .order_by(InterruptHITL.creado_en.asc())
+        )
+        return list(result.scalars().all())
+
     async def marcar_procesado(
         self, db: AsyncSession, *, interrupt_id: uuid.UUID
     ) -> InterruptHITL | None:

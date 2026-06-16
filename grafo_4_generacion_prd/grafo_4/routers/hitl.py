@@ -7,7 +7,7 @@ from typing import Any
 import structlog
 from fastapi import APIRouter, BackgroundTasks, status
 
-from grafo_4.herramientas.mcp_interrupt import leer_interrupt_activo, marcar_procesado
+from grafo_4.herramientas.mcp_interrupt import leer_historial_interrupts, leer_interrupt_activo, marcar_procesado
 from grafo_4.schemas import HITLPRDRequest, HITLPRDResponse
 from grafo_4.servicios.lanzador import reanudar_prd
 from grafo_4.transporte.evento_ws import TipoEventoWS, build_evento
@@ -111,3 +111,19 @@ async def obtener_interrupt_activo(prd_id: str) -> Any:
     """Retorna el interrupt activo (ESPERANDO_RESPUESTA) para un PRD."""
     interrupt = await leer_interrupt_activo(prd_id)
     return interrupt or {}
+
+
+@router.get(
+    "/prds/{prd_id}/sesion-historial",
+    response_model=dict,
+    status_code=status.HTTP_200_OK,
+)
+async def obtener_sesion_historial(prd_id: str) -> Any:
+    """Devuelve el historial completo de interrupts HITL del Grafo 4.
+
+    Usado por el portal para reconstruir el chat al recargar S9.
+    Estructura de respuesta:
+      { interrupts: [{id, tipo, estado, payload, respuesta, creado_en, respondido_en}] }
+    """
+    interrupts = await leer_historial_interrupts(prd_id)
+    return {"interrupts": interrupts}

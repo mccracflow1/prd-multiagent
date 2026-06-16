@@ -72,11 +72,45 @@ async def interrupt_crear(
 
 
 @mcp.tool()
-async def interrupt_leer_activo(
+async def interrupt_leer_historial(
     feature_id: str | None = None,
     grafo_id: str | None = None,
     thread_id: str | None = None,
-) -> dict | None:
+) -> list[dict]:
+    """
+    Lee el historial COMPLETO de interrupts para una feature o thread.
+    A diferencia de interrupt_leer_activo que sólo retorna el activo,
+    esta tool retorna TODOS los interrupts (todos los estados) en orden
+    cronológico ascendente.
+
+    Permite al portal reconstruir la conversación completa al recargar.
+
+    feature_id: UUID de la feature (Grafos 0-3, donde thread_id == feature_id).
+    thread_id:  ID del thread LangGraph (Grafo 4, donde thread_id == prd_id).
+      Usar thread_id cuando feature_id y thread_id difieren (p.ej. Grafo 4).
+    grafo_id: si se proporciona, filtra sólo los interrupts de ese grafo.
+      Valores válidos: "GRAFO_0", "GRAFO_1", "GRAFO_2", "GRAFO_3", "GRAFO_4".
+
+    Respuesta: Lista de InterruptHITLRead ordenados por creado_en ASC.
+      [{ id, feature_id, grafo_id, thread_id, tipo, estado,
+         payload, respuesta, creado_en, respondido_en }, ...]
+    """
+    async with get_session() as db:
+        if thread_id is not None:
+            interrupts = await interrupt_service.get_por_thread(
+                db,
+                thread_id=thread_id,
+                grafo_id=grafo_id,
+            )
+        else:
+            if feature_id is None:
+                return []
+            interrupts = await interrupt_service.get_por_feature(
+                db,
+                feature_id=uuid.UUID(feature_id),
+                grafo_id=grafo_id,
+            )
+        return [_ser(i) for i in interrupts]
     """
     Lee el InterruptHITL activo (ESPERANDO_RESPUESTA) para una feature o thread.
 
