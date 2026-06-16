@@ -14,7 +14,9 @@ _ENV_FILE = Path(__file__).parent.parent / ".env"
 
 class Settings(BaseSettings):
     # --- LLM (Azure OpenAI) ---
-    azure_openai_api_key: str = "9zYRdVNVSAecruSNE37smJjD1szY6U34SwsiV0lCUXdNn9xminuNJQQJ99BEACYeBjFXJ3w3AAABACOGJ1G8"
+    # La API key se carga desde grafo_0_diagnostico/.env (gitignored) o env var del sistema.
+    # Coincide con el patrón usado en grafo_1..grafo_4.
+    azure_openai_api_key: str = ""
     azure_openai_endpoint: str = "https://n8n-llm-pruebas.openai.azure.com/"
     azure_openai_deployment: str = "gpt-4o"
     openai_api_version: str = "2024-12-01-preview"
