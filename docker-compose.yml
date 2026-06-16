@@ -88,8 +88,35 @@ services:
         print("[migrate] timeout esperando DB")
         sys.exit(1)
         PYEOF
-        echo "[migrate] ejecutando alembic upgrade head"
-        python -m alembic -c backend/alembic.ini upgrade head
+        echo "[migrate] verificando si la BD está vacía (sin alembic_version)..."
+        python - <<'INITEOF'
+        import psycopg2, sys
+        conn = psycopg2.connect("postgresql://postgres:postgres@postgres:5432/botsquad_studio")
+        cur = conn.cursor()
+        cur.execute("SELECT to_regclass('public.alembic_version')")
+        exists = cur.fetchone()[0]
+        cur.close(); conn.close()
+        sys.exit(0 if exists else 1)
+        INITEOF
+        if [ $? -ne 0 ]; then
+          echo "[migrate] BD vacía — creando schema desde modelos y stampeando..."
+          python - <<'CREATEEOF'
+        import sys
+        sys.path.insert(0, '/workspace')
+        from sqlalchemy import create_engine
+        from backend.database import Base
+        import backend.models.domain
+        engine = create_engine("postgresql://postgres:postgres@postgres:5432/botsquad_studio")
+        Base.metadata.create_all(engine)
+        engine.dispose()
+        print("[migrate] schema creado con create_all")
+          CREATEEOF
+          python -m alembic -c backend/alembic.ini stamp z0000000000
+          echo "[migrate] alembic stampeado en z0000000000"
+        else
+          echo "[migrate] BD existente — ejecutando alembic upgrade heads"
+          python -m alembic -c backend/alembic.ini upgrade heads
+        fi
         echo "[migrate] migraciones completadas"
         echo "[migrate] sembrando usuarios fijos del sistema..."
         python - <<'SEEDEOF'
@@ -145,8 +172,8 @@ services:
       API__SECRET_KEY: ${SECRET_KEY:-changeme-use-a-real-secret-in-production}
       SERVICE_TOKEN: ${SERVICE_TOKEN:-changeme-internal-service-token}
       SERVICE__SERVICE_TOKEN: ${SERVICE_TOKEN:-changeme-internal-service-token}
-      CORS_ORIGINS: '["http://localhost:4200","http://localhost:3000","http://localhost:8080"]'
-      API__CORS_ORIGINS: '["http://localhost:4200","http://localhost:3000","http://localhost:8080"]'
+      CORS_ORIGINS: '["http://localhost:4200","http://localhost:4201","http://localhost:3000","http://localhost:8080"]'
+      API__CORS_ORIGINS: '["http://localhost:4200","http://localhost:4201","http://localhost:3000","http://localhost:8080"]'
       GRAFO0_URL: http://grafo0:8002
       GRAFO1_URL: http://grafo1:8003
       GRAFO2_URL: http://grafo2:8004
@@ -478,22 +505,78 @@ services:
   # Portal e inspector arrancan después de api+mcp con un pequeño delay.
   # ════════════════════════════════════════════════════════════════════════════
 
-  portal:
+  botsquad-front:
     build:
-      context: ./portal
-    image: botsquad-studio-portal:latest
+      context: ./botsquad-front
+      dockerfile: Dockerfile
+    image: botsquad-studio-front:latest
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "4200:4200"
     depends_on:
       api:
         condition: service_started
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/"]
-      interval: 30s
-      timeout: 10s
+      test: ["CMD-SHELL", "curl -f http://localhost:4200/ || exit 1"]
+      interval: 15s
+      timeout: 5s
       retries: 3
-      start_period: 20s
+      start_period: 10s
+    networks:
+      - botsquad-net
+
+  # portal: comentado — se ejecuta manualmente fuera de compose
+  # portal:
+  #   build:
+  #     context: ./portal
+  #   image: botsquad-studio-portal:latest
+  #   restart: unless-stopped
+  #   ports:
+  #     - "8080:8080"
+  #   depends_on:
+  #     api:
+  #       condition: service_started
+  #   healthcheck:
+  #     test: ["CMD", "wget", "-qO-", "http://localhost:8080/"]
+  #     interval: 30s
+  #     timeout: 10s
+  #     retries: 3
+  #     start_period: 20s
+  #   networks:
+  #     - botsquad-net
+
+  security-gateway:
+    build:
+      context: ./security-apigateway
+      dockerfile: Dockerfile
+    image: botsquad-studio-security-gateway:latest
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      ENVIRONMENT: development
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-K7mN9pQ2rS5tU8vW1xY4zA6bC3dE0fG9hJ2kL5mN8pQ1rS4tU7vW0xY3zA6bC9}
+      JWT_ISSUER: BotSquad
+      JWT_AUDIENCE: BotSquadStudio
+      JWT_EXPIRATION_MINUTES: "60"
+      JWT_ALGORITHM: HS256
+      URL_VALIDATE_FORTITOKEN: ${URL_VALIDATE_FORTITOKEN:-https://fac2.telefonicawebsites.co/api/v1/oauth/verify_token/}
+      URL_INFO_USER: ${URL_INFO_USER:-https://fac2.telefonicawebsites.co/api/v1/oauth/userinfo/}
+      GROUPS_APP: bss_admin,bss_lt,bss_po,bss_viewer,bss_dev
+      ROLE_MAPPING: bss_admin:ADMIN,bss_lt:LT,bss_dev:LT,bss_po:PO,bss_viewer:PO
+      USUARIOS_API_URL: http://api:8000
+      CORS_ORIGINS: ""
+      DOMINIO_TECH_APP: ""
+      SSL_VERIFY: "false"
+    depends_on:
+      api:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:5000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     networks:
       - botsquad-net
 

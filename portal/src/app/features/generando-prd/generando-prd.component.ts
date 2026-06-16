@@ -11,13 +11,18 @@ import { HitlService } from '../../core/services/hitl.service';
 import { WebSocketService, WS_RECONECTADO } from '../../core/services/websocket.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ThemeService } from '../../core/services/theme.service';
+import { FeatureService } from '../../core/services/feature.service';
 import { environment } from '../../../environments/environment';
 import {
+  Feature,
   InterruptHITL,
   PRDInterruptPayload,
   PRDConflicto,
   TipoRespuestaHITLGrafo4,
 } from '../../core/models/domain';
+import { LoadingScreenComponent } from '../../shared/loading-screen/loading-screen.component';
+import { FeatureShellComponent } from '../../shared/feature-shell/feature-shell.component';
+import { AutoResizeDirective } from '../../shared/directives/auto-resize.directive';
 
 // ── Interfaces locales ────────────────────────────────────────────────────────
 
@@ -51,16 +56,51 @@ function stripMarkdownFences(raw: string): string {
   return raw.replace(/^```(?:markdown)?\s*\n?/i, '').replace(/\n?```\s*$/i, '').trim();
 }
 
+function nombreSubagentePor(raw: string): string {
+  const n = raw.toLowerCase();
+  if (n.includes('critico') || n.includes('crítico'))           return 'Revisor Crítico';
+  if (n.includes('objetivo') || n.includes('vision'))           return 'Visionario de Producto';
+  if (n.includes('funcional') || n.includes('requisito'))       return 'Analista Funcional';
+  if (n.includes('ux') || n.includes('experiencia'))            return 'Diseñador UX';
+  if (n.includes('datos') || n.includes('dato') || n.includes('modelo')) return 'Especialista de Datos';
+  if (n.includes('integraci'))                                  return 'Integrador de Sistemas';
+  if (n.includes('devops') || n.includes('infraestructura'))    return 'Ingeniero DevOps';
+  if (n.includes('seguridad') || n.includes('privacidad'))      return 'Especialista en Seguridad';
+  if (n.includes('backend'))                                    return 'Ingeniero Backend';
+  if (n.includes('frontend'))                                   return 'Desarrollador Frontend';
+  if (n.includes('performance'))                                return 'Analista de Rendimiento';
+  if (n.includes('riesgo'))                                     return 'Analista de Riesgos';
+  if (n.includes('deuda'))                                      return 'Auditor de Deuda Técnica';
+  if (n.includes('arquitecto'))                                 return 'Arquitecto de Sistemas';
+  if (n.includes('orch'))                                       return 'Coordinador IA';
+  if (n.includes('po'))                                         return 'Product Owner';
+  if (n.includes('lt'))                                         return 'Lead Técnico';
+  return 'Agente IA';
+}
+
 function chipClasePor(seccion: string): string {
   const n = seccion.toLowerCase();
-  if (n.includes('objetivo') || n.includes('vision'))      return 'chip-orch';
-  if (n.includes('funcional') || n.includes('requisito'))  return 'chip-backend';
-  if (n.includes('ux') || n.includes('experiencia'))       return 'chip-frontend';
-  if (n.includes('dato') || n.includes('modelo'))          return 'chip-datos';
-  if (n.includes('integraci'))                             return 'chip-integraciones';
-  if (n.includes('devops') || n.includes('infraestructura')) return 'chip-devops';
-  if (n.includes('seguridad') || n.includes('privacidad')) return 'chip-seguridad';
+  if (n.includes('critico') || n.includes('crítico'))                       return 'chip-critico';
+  if (n.includes('backend') || n.includes('funcional') || n.includes('requisito')) return 'chip-backend';
+  if (n.includes('frontend') || n.includes('ux') || n.includes('experiencia'))     return 'chip-frontend';
+  if (n.includes('dato') || n.includes('modelo'))                           return 'chip-datos';
+  if (n.includes('seguridad') || n.includes('privacidad'))                  return 'chip-seguridad';
+  if (n.includes('qa') || n.includes('calidad') || n.includes('prueba'))    return 'chip-qa';
+  if (n.includes('arquitect'))                                              return 'chip-arquitecto';
+  if (n.includes('alcance') || n.includes('negocio') || n.includes('tecnico')) return 'chip-alcance';
+  if (n.includes('integraci'))                                              return 'chip-integraciones';
+  if (n.includes('devops') || n.includes('infraestructura'))                return 'chip-devops';
+  if (n.includes('objetivo') || n.includes('vision'))                       return 'chip-orch';
   return 'chip-orch';
+}
+
+function chipFamiliaPor(subagente: string): string {
+  const n = subagente.toLowerCase();
+  if (n.includes('critico') || n.includes('crítico') || n.includes('riesgo') || n.includes('deuda')) return 'chip-familia-control';
+  if (n.includes('datos') || n.includes('dato') || n.includes('data') || n.includes('modelo')) return 'chip-familia-datos';
+  if (n.includes('backend') || n.includes('frontend') || n.includes('arquitecto') || n.includes('integraci') || n.includes('devops') || n.includes('infraestructura') || n.includes('seguridad') || n.includes('privacidad') || n.includes('performance') || n.includes('tecnico') || n.includes('técnico')) return 'chip-familia-tecnica';
+  if (n.includes('funcional') || n.includes('ux') || n.includes('experiencia') || n.includes('objetivo') || n.includes('vision') || n.includes('requisito')) return 'chip-familia-negocio';
+  return 'chip-familia-orch';
 }
 
 // ── Componente ────────────────────────────────────────────────────────────────
@@ -68,7 +108,7 @@ function chipClasePor(seccion: string): string {
 @Component({
   selector: 'app-generando-prd',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, FeatureShellComponent, LoadingScreenComponent, AutoResizeDirective],
   templateUrl: './generando-prd.component.html',
   styleUrl: './generando-prd.component.css',
 })
@@ -77,10 +117,12 @@ export class GenerandoPrdComponent implements OnInit, OnDestroy {
   private readonly sanitizer = inject(DomSanitizer);
 
   @ViewChild('logEl') logEl!: ElementRef<HTMLDivElement>;
+  @ViewChild('panelLogEl') panelLogEl!: ElementRef<HTMLDivElement>;
 
   // Core state
   prdId        = '';
   featureId    = signal('');
+  feature      = signal<Feature | null>(null);
   mensajes     = signal<MensajeChat[]>([]);
   cargando     = signal(true);
   respondiendo = signal(false);
@@ -100,6 +142,26 @@ export class GenerandoPrdComponent implements OnInit, OnDestroy {
   modoRevisionText = signal('');
   modoRevision     = signal(false);
   modoReconstruir  = signal(false);
+
+  // Panel resize — null = flex:1 (50/50), number = ancho fijo tras drag
+  panelLogWidth = signal<number | null>(null);
+
+  onResizeStart(e: MouseEvent): void {
+    e.preventDefault();
+    const startX = e.clientX;
+    // Leer el ancho real actual del panel (ya sea flex o fijo)
+    const startW = this.panelLogEl?.nativeElement.offsetWidth ?? 0;
+    const onMove = (ev: MouseEvent) => {
+      const delta = ev.clientX - startX;
+      this.panelLogWidth.set(Math.max(260, Math.min(720, startW + delta)));
+    };
+    const onUp = () => {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  }
 
   // View
   tabDer = signal<'actividad' | 'prd'>('actividad');
@@ -130,6 +192,7 @@ export class GenerandoPrdComponent implements OnInit, OnDestroy {
     private hitlSvc: HitlService,
     private wsSvc: WebSocketService,
     private toast: ToastService,
+    private featureSvc: FeatureService,
   ) {
     effect(() => {
       this.mensajes();
@@ -144,6 +207,15 @@ export class GenerandoPrdComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.prdId = this.route.snapshot.paramMap.get('id') ?? '';
     this.cargando.set(false);
+
+    // Usar la feature pasada por router state para que el stepper
+    // muestre el estado correcto desde el primer render (sin esperar HTTP)
+    const navFeature = history.state?.feature as Feature | undefined;
+    if (navFeature) {
+      this.feature.set(navFeature);
+      this.featureId.set(navFeature.id);
+    }
+
     this.cargarFeatureId();
     this.conectarWS();
     this.cargarHistorial();
@@ -164,7 +236,13 @@ export class GenerandoPrdComponent implements OnInit, OnDestroy {
     if (this.featureId()) return; // already set (e.g. from WS GRAFO_INICIADO)
     this.hitlSvc.getPRD(this.prdId).subscribe({
       next: (prd) => {
-        if (prd.feature_id) this.featureId.set(prd.feature_id);
+        if (prd.feature_id) {
+          this.featureId.set(prd.feature_id);
+          this.featureSvc.obtener(prd.feature_id).subscribe({
+            next: (f) => this.feature.set(f),
+            error: () => {}, // non-fatal
+          });
+        }
         // Populate the document whenever content exists (covers REVISION_PENDIENTE too)
         if (prd.contenido_markdown && !this.documentoFinal()) {
           this.documentoFinal.set(prd.contenido_markdown);
@@ -218,14 +296,17 @@ export class GenerandoPrdComponent implements OnInit, OnDestroy {
       }
 
       case 'WORKER_COMPLETADO': {
-        const sub = String(payload['seccion'] ?? payload['subagente'] ?? 'Worker');
+        const sub = String(payload['worker'] ?? payload['seccion'] ?? payload['subagente'] ?? 'Worker');
         const ronda = Number(payload['ronda'] ?? this.rondaActual());
         const analisis = String(payload['resumen'] ?? payload['analisis'] ?? '');
-        const card: WorkerCard = { subagente: sub, ronda, analisis };
-        this.mensajes.update((l) => [...l, {
-          tipo: 'worker', subagente: sub, workerCard: card, timestamp: new Date(),
-        }]);
-        // Track active sections
+        // Solo pintar en el chat si hay contenido visible
+        if (analisis.trim()) {
+          const card: WorkerCard = { subagente: sub, ronda, analisis };
+          this.mensajes.update((l) => [...l, {
+            tipo: 'worker', subagente: sub, workerCard: card, timestamp: new Date(),
+          }]);
+        }
+        // Track active sections independientemente del contenido
         this.seccionesActivas.update((s) => s.includes(sub) ? s : [...s, sub]);
         break;
       }
@@ -237,8 +318,8 @@ export class GenerandoPrdComponent implements OnInit, OnDestroy {
           analisis: String(payload['analisis'] ?? payload['razon'] ?? ''),
           implementable: Boolean(payload['implementable']),
         };
-        const conflictosRaw = (payload['conflictos_sin_resolver'] as PRDConflicto[] | undefined) ?? [];
-        if (conflictosRaw.length) this.conflictos.set(conflictosRaw);
+        // No actualizar conflictos desde este evento — el backend envía solo IDs (strings),
+        // no objetos PRDConflicto completos. Los datos reales llegan vía recibirInterrupt().
         this.mensajes.update((l) => [...l, {
           tipo: 'critico', subagente: 'Sub Critico', criticoCard: card, timestamp: new Date(),
         }]);
@@ -517,5 +598,8 @@ export class GenerandoPrdComponent implements OnInit, OnDestroy {
     }
   }
 
-  chipClase(seccion: string): string { return chipClasePor(seccion); }
+  chipClase(seccion: string): string      { return chipClasePor(seccion); }
+  chipFamilia(subagente: string): string  { return chipFamiliaPor(subagente); }
+  nombreSubagente(raw: string): string    { return nombreSubagentePor(raw); }
+  accentClase(subagente: string): string  { return chipClasePor(subagente).replace('chip-', 'accent-'); }
 }

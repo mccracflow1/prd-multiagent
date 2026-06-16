@@ -1,29 +1,12 @@
-<div class="shell">
-
-  <!-- ── NAV ──────────────────────────────────────────────────────────────────── -->
-  <nav class="nav">
-    <span class="logo">botsquad·studio</span>
-    <div class="nav-sp">
-      @if (feature(); as f) {
-        <span class="nav-title">{{ f.titulo_idea }}</span>
-      }
-    </div>
-    <div class="nav-right">
-      <button class="btn-theme" (click)="themeSvc.toggle()"
-        [title]="themeSvc.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
-        {{ themeSvc.isDark() ? '&#9788;' : '&#9790;' }}
-      </button>
-      <span class="rol-pill rol-pill-po">PO</span>
-      <span class="nav-user">Product Owner</span>
-    </div>
-  </nav>
-
-  <!-- ── STEPPER ───────────────────────────────────────────────────────────── -->
-  <app-stepper [featureId]="featureId" [currentStateIndex]="currentStepIndex()" />
+<app-feature-shell
+  [featureId]="featureId"
+  [feature]="feature()"
+  #shell
+>
 
   <!-- ── BODY ─────────────────────────────────────────────────────────────── -->
   @if (cargando()) {
-    <div class="loading-full">Cargando...</div>
+    <app-loading-screen texto="Cargando HUs aprobadas..." />
   } @else {
 
     <!-- ── WORKSPACE ──────────────────────────────────────────────────────── -->
@@ -84,7 +67,7 @@
         <!-- HU list -->
         @if (cargandoHUs()) {
           <div class="list-empty">
-            <span class="waiting-dot"></span>
+            <span class="waiting-dots"><span></span><span></span><span></span></span>
             <span class="waiting-text">Cargando HUs...</span>
           </div>
         } @else if (husAgrupadas().length > 0) {
@@ -92,7 +75,7 @@
             @for (grupo of husAgrupadas(); track grupo.componente) {
               <div class="hu-group">
                 <div class="hu-group-hdr">
-                  <span class="chip {{ chipClase(grupo.worker) }}">{{ grupo.worker }}</span>
+                  <span class="chip {{ chipClase(grupo.worker) }} {{ chipFamilia(grupo.worker) }}"><span class="chip-icon chip-icon-ia" aria-hidden="true"></span>{{ nombreSubagente(grupo.worker) }}</span>
                   <span class="hu-group-nombre">{{ grupo.componente }}</span>
                   <span class="hu-group-count">{{ grupo.hus.length }}</span>
                 </div>
@@ -276,7 +259,7 @@
           <!-- PRD list -->
           @if (cargandoPRDs()) {
             <div class="prds-empty">
-              <span class="waiting-dot"></span>
+              <span class="waiting-dots"><span></span><span></span><span></span></span>
               <span class="waiting-text">Cargando PRDs...</span>
             </div>
           } @else if (prdsLista().length > 0) {
@@ -360,4 +343,4 @@
 
   }
 
-</div>
+</app-feature-shell>

@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy, signal, inject, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule, ActivatedRoute } from '@angular/router';
-import { interval, Subscription, forkJoin, of } from 'rxjs';
+import { interval, Subscription, of } from 'rxjs';
 import { switchMap, takeWhile, catchError } from 'rxjs/operators';
 import { ProyectoService } from '../../core/services/proyecto.service';
 import { FeatureService } from '../../core/services/feature.service';
@@ -10,7 +10,8 @@ import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { EpicoDecomposerService } from '../../core/services/epico-decomposer.service';
-import { Proyecto, Feature, EstadoFlujoFeature } from '../../core/models/domain';
+import { Proyecto, Feature, EstadoFlujoFeature, BSS_ROLE_LABELS, BssRole } from '../../core/models/domain';
+import { FeatureShellComponent } from '../../shared/feature-shell/feature-shell.component';
 
 /** Estados que indican que el agente sigue trabajando — el dashboard debe refrescar. */
 const ESTADOS_EN_PROCESO: EstadoFlujoFeature[] = [
@@ -25,13 +26,40 @@ const POLL_INTERVAL_MS = 4000;
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [CommonModule, RouterModule, FeatureShellComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
 })
 export class DashboardComponent implements OnInit, OnDestroy {
   readonly themeSvc = inject(ThemeService);
+  private readonly auth = inject(AuthService);
+  private readonly proyectoSvc = inject(ProyectoService);
+  private readonly featureSvc = inject(FeatureService);
+  private readonly hitlSvc = inject(HitlService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly toast = inject(ToastService);
+  private readonly epicoDecomposer = inject(EpicoDecomposerService);
 
+  // ── Signals de permisos expuestos al template ──────────────────────────────
+  readonly canCreate   = this.auth.canCreate;
+  readonly canEdit     = this.auth.canEdit;
+  readonly isAdmin     = this.auth.isAdmin;
+  readonly activeRole  = this.auth.activeRole;
+  readonly bssRoles    = this.auth.bssRoles;
+  readonly nombreUsuario = this.auth.session;
+
+  /** Etiqueta legible del rol activo (ej. "PO" en lugar de "bss_po"). */
+  readonly activeRoleLabel = computed(() => {
+    const role = this.auth.activeRole();
+    if (!role) return '';
+    return BSS_ROLE_LABELS[role as BssRole] ?? role;
+  });
+
+  /** True si el usuario tiene más de un rol BSS y puede cambiar. */
+  readonly puedeRol = computed(() => this.auth.bssRoles().length > 1);
+
+  // ── Estado de UI ───────────────────────────────────────────────────────────
   proyectos = signal<Proyecto[]>([]);
   features = signal<Feature[]>([]);
   proyectoSeleccionado = signal<Proyecto | null>(null);
@@ -41,6 +69,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
   mostrarCrearProyecto = signal(false);
   nuevoProyectoNombre = signal('');
   nuevoProyectoDesc = signal('');
+
+  vistaLista = signal(false);
 
   featureAEliminar = signal<Feature | null>(null);
   eliminando = signal(false);
@@ -72,20 +102,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
     return enDiag.length > 0 && enDiag.some(f => !this.conDiagnostico.has(f.id));
   });
 
-  constructor(
-    private proyectoSvc: ProyectoService,
-    private featureSvc: FeatureService,
-    private hitlSvc: HitlService,
-    private router: Router,
-    private route: ActivatedRoute,
-    private auth: AuthService,
-    private toast: ToastService,
-    private epicoDecomposer: EpicoDecomposerService,
-  ) {}
-
   ngOnInit(): void {
     const proyectoIdParam = this.route.snapshot.queryParamMap.get('proyecto');
-    this.proyectoSvc.listar(this.auth.usuarioActual().id).subscribe({
+    // canViewAll: admin y viewer ven todos los proyectos; el resto solo los propios
+    const propietarioId = this.auth.canViewAll() ? undefined : (this.auth.userId() ?? undefined);
+
+    this.proyectoSvc.listar(propietarioId).subscribe({
       next: (data) => {
         this.proyectos.set(data);
         if (data.length > 0) {
@@ -131,9 +153,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
    * Para cada feature en DIAGNOSTICANDO, consulta su SE_DIAG.
    * Si el último diagnóstico es ÉPICO (sin comprensión todavía) y aún no fue
    * descompuesto, delega al EpicoDecomposerService y refresca el listado.
-   *
-   * Solo consulta features que NO están ya en curso para evitar N requests
-   * innecesarias en cada tick del polling.
    */
   private detectarYDescomponerEpicos(features: Feature[]): void {
     const candidatas = features.filter(
@@ -147,26 +166,21 @@ export class DashboardComponent implements OnInit, OnDestroy {
       this.featureSvc.getDiagnosticoHistorial(f.id).pipe(
         catchError(() => of({ diagnosticos: [], comprensiones: [] })),
       ).subscribe(({ diagnosticos, comprensiones }) => {
-        // Sin diagnóstico todavía (Grafo 0 aún corriendo) → ignorar hasta el próximo tick
         if (!diagnosticos.length) return;
 
-        // Ya tiene SE_DIAG — registrar para que hayPendientesDeSeDiag lo excluya
         this.conDiagnostico.add(f.id);
 
-        // Si ya tiene comprensión el PO avanzó manualmente — no descomponer
         if (comprensiones.length) return;
 
         const ultimo = diagnosticos[diagnosticos.length - 1];
         const contenido = ultimo.contenido as Record<string, unknown>;
         const alcance = contenido['evaluacionAlcance'] as Record<string, string> | undefined;
         if (alcance?.['tipo'] !== 'EPICO') {
-          this.noEpicas.add(f.id); // marcar como no-épica — no volver a consultar
+          this.noEpicas.add(f.id);
           return;
         }
 
-        // Es ÉPICO sin comprensión — descomponer en background
         this.epicoDecomposer.descomponer(f, contenido, () => {
-          // Refrescar listado tras eliminar la feature padre
           const proyectoId = this.proyectoSeleccionado()?.id;
           if (proyectoId) {
             this.featureSvc.listar(proyectoId).subscribe(updated => this.features.set(updated));
@@ -178,8 +192,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   seleccionarProyecto(p: Proyecto): void {
     this.pollSub?.unsubscribe();
-    this.noEpicas.clear();      // resetear caché al cambiar de proyecto
-    this.conDiagnostico.clear(); // ídem — nuevo proyecto, nuevas features
+    this.noEpicas.clear();
+    this.conDiagnostico.clear();
     this.proyectoSeleccionado.set(p);
     this.cargandoFeatures.set(true);
     this.featureSvc.listar(p.id).subscribe({
@@ -201,11 +215,16 @@ export class DashboardComponent implements OnInit, OnDestroy {
       this.toast.error('Validación', 'El nombre del proyecto es requerido');
       return;
     }
+    const userId = this.auth.userId();
+    if (!userId) {
+      this.toast.error('Sesión inválida', 'No se pudo identificar tu usuario. Recarga la página o vuelve a iniciar sesión.');
+      return;
+    }
     this.proyectoSvc
       .crear({
         nombre,
         descripcion: this.nuevoProyectoDesc().trim() || undefined,
-        propietario_id: this.auth.usuarioActual().id,
+        propietario_id: userId,
       })
       .subscribe({
         next: (p) => {
@@ -228,10 +247,13 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.router.navigate(['/feature/nueva'], { queryParams: { proyectoId: p.id } });
   }
 
+  cambiarRol(): void {
+    this.router.navigate(['/rol-selector']);
+  }
+
   irAFeature(f: Feature): void {
     switch (f.estado_flujo_feature) {
       case 'BORRADOR':
-        // Sin pantalla propia — mostrar aviso; el usuario debe usar "Iniciar Diagnóstico"
         this.toast.info('Feature en Borrador', 'Esta feature todavía no inició el diagnóstico.');
         break;
       case 'DIAGNOSTICANDO':
@@ -272,7 +294,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
         });
         break;
       default:
-        // Estados futuros aún sin pantalla implementada
         this.toast.info(
           'Pantalla no disponible',
           `La pantalla para "${this.estadoLabel(f.estado_flujo_feature)}" aún no está implementada.`
@@ -282,7 +303,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   puedeEliminar(f: Feature): boolean {
-    return f.estado_flujo_feature === 'BORRADOR' || f.estado_flujo_feature === 'DIAGNOSTICANDO';
+    return (
+      this.auth.canEdit() &&
+      (f.estado_flujo_feature === 'BORRADOR' || f.estado_flujo_feature === 'DIAGNOSTICANDO')
+    );
   }
 
   confirmarEliminar(f: Feature, event: MouseEvent): void {

@@ -46,6 +46,7 @@ class UsuarioCreate(BaseModel):
     nombre: str
     email: EmailStr
     rol: RolUsuario
+    bss_roles: list[str] = []
     password: str | None = None
 
 
@@ -53,6 +54,7 @@ class UsuarioUpdate(BaseModel):
     nombre: str | None = None
     email: EmailStr | None = None
     rol: RolUsuario | None = None
+    bss_roles: list[str] | None = None
 
 
 class UsuarioRead(_Base):
@@ -60,6 +62,7 @@ class UsuarioRead(_Base):
     nombre: str
     email: str
     rol: RolUsuario
+    bss_roles: list[str] = []
 
 
 # ─────────────────────────────────────────────────────────────────────────────

@@ -6,14 +6,16 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { Subscription, of } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
+import { AutoResizeDirective } from '../../shared/directives/auto-resize.directive';
 import { FeatureService, DSRChecklist } from '../../core/services/feature.service';
 import { HitlService } from '../../core/services/hitl.service';
+import { AuthService } from '../../core/services/auth.service';
 import { WebSocketService, WS_RECONECTADO } from '../../core/services/websocket.service';
 import { ToastService } from '../../core/services/toast.service';
-import { ThemeService } from '../../core/services/theme.service';
 import { environment } from '../../../environments/environment';
 import { Feature, InterruptHITL, STEPS } from '../../core/models/domain';
-import { StepperComponent } from '../../shared/stepper/stepper.component';
+import { FeatureShellComponent } from '../../shared/feature-shell/feature-shell.component';
+import { LoadingScreenComponent } from '../../shared/loading-screen/loading-screen.component';
 
 // ── Interfaces ────────────────────────────────────────────────────────────────
 
@@ -80,18 +82,54 @@ function toPreguntas(val: unknown): Array<{ id?: string; texto: string; itemAbie
   });
 }
 
+function nombreSubagentePor(raw: string): string {
+  const n = raw.toLowerCase();
+  if (n.includes('critico') || n.includes('crítico'))           return 'Revisor Crítico';
+  if (n.includes('arquitecto'))                                 return 'Arquitecto de Sistemas';
+  if (n.includes('funcional'))                                  return 'Analista Funcional';
+  if (n.includes('datos') || n.includes('data'))                return 'Especialista de Datos';
+  if (n.includes('integraci'))                                  return 'Integrador de Sistemas';
+  if (n.includes('performance'))                                return 'Analista de Rendimiento';
+  if (n.includes('devops') || n.includes('infraestructura'))    return 'Ingeniero DevOps';
+  if (n.includes('riesgo'))                                     return 'Analista de Riesgos';
+  if (n.includes('deuda'))                                      return 'Auditor de Deuda Técnica';
+  if (n.includes('backend'))                                    return 'Ingeniero Backend';
+  if (n.includes('frontend'))                                   return 'Desarrollador Frontend';
+  if (n.includes('seguridad') || n.includes('privacidad'))      return 'Especialista en Seguridad';
+  if (n.includes('ux') || n.includes('experiencia'))            return 'Diseñador UX';
+  if (n.includes('tecnico') || n.includes('técnico'))           return 'Arquitecto Técnico';
+  if (n.includes('impacto'))                                    return 'Evaluador de Impacto';
+  if (n.includes('legal'))                                      return 'Asesor Legal';
+  if (n.includes('contexto'))                                   return 'Analista de Contexto';
+  if (n.includes('objetivo') || n.includes('vision'))           return 'Visionario de Producto';
+  if (n.includes('requisito'))                                  return 'Analista de Requisitos';
+  if (n.includes('orch'))                                       return 'Coordinador IA';
+  if (n.includes('po'))                                         return 'Product Owner';
+  if (n.includes('lt'))                                         return 'Lead Técnico';
+  return 'Agente IA';
+}
+
 function chipClasePor(subagente: string): string {
   const n = subagente.toLowerCase();
-  if (n.includes('arquitecto'))                                    return 'chip-arquitecto';
-  if (n.includes('funcional'))                                     return 'chip-funcional';
-  if (n.includes('datos'))                                         return 'chip-datos';
-  if (n.includes('integracion') || n.includes('integración'))      return 'chip-integraciones';
-  if (n.includes('performance'))                                   return 'chip-performance';
-  if (n.includes('devops'))                                        return 'chip-devops';
-  if (n.includes('riesgo'))                                        return 'chip-riesgos';
-  if (n.includes('deuda'))                                         return 'chip-deuda';
-  if (n.includes('critico') || n.includes('crítico'))              return 'chip-critico';
+  if (n.includes('critico') || n.includes('crítico'))           return 'chip-critico';
+  if (n.includes('arquitecto'))                                 return 'chip-arquitecto';
+  if (n.includes('funcional'))                                  return 'chip-funcional';
+  if (n.includes('datos'))                                      return 'chip-datos';
+  if (n.includes('integracion') || n.includes('integración'))   return 'chip-integraciones';
+  if (n.includes('performance'))                                return 'chip-performance';
+  if (n.includes('devops'))                                     return 'chip-devops';
+  if (n.includes('riesgo'))                                     return 'chip-riesgos';
+  if (n.includes('deuda'))                                      return 'chip-deuda';
   return 'chip-orch';
+}
+
+function chipFamiliaPor(subagente: string): string {
+  const n = subagente.toLowerCase();
+  if (n.includes('critico') || n.includes('crítico') || n.includes('riesgo') || n.includes('deuda')) return 'chip-familia-control';
+  if (n.includes('datos') || n.includes('data'))                return 'chip-familia-datos';
+  if (n.includes('arquitecto') || n.includes('tecnico') || n.includes('técnico') || n.includes('integraci') || n.includes('devops') || n.includes('infraestructura') || n.includes('performance') || n.includes('backend') || n.includes('frontend') || n.includes('seguridad') || n.includes('privacidad')) return 'chip-familia-tecnica';
+  if (n.includes('funcional') || n.includes('ux') || n.includes('experiencia') || n.includes('impacto') || n.includes('legal') || n.includes('contexto') || n.includes('objetivo') || n.includes('vision') || n.includes('requisito')) return 'chip-familia-negocio';
+  return 'chip-familia-orch';
 }
 
 // ── Componente ────────────────────────────────────────────────────────────────
@@ -99,14 +137,19 @@ function chipClasePor(subagente: string): string {
 @Component({
   selector: 'app-definiendo',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, StepperComponent],
+  imports: [CommonModule, FormsModule, RouterModule, FeatureShellComponent, LoadingScreenComponent, AutoResizeDirective],
   templateUrl: './definiendo.component.html',
   styleUrl: './definiendo.component.css',
 })
 export class DefiniendoComponent implements OnInit, OnDestroy {
-  readonly themeSvc = inject(ThemeService);
 
   @ViewChild('chatEl') chatEl!: ElementRef<HTMLDivElement>;
+
+  private readonly authSvc = inject(AuthService);
+  readonly nombreUsuario = computed(() => {
+    const s = this.authSvc.session();
+    return s ? `${s.firstName} ${s.lastName}` : 'Usuario';
+  });
 
   feature      = signal<Feature | null>(null);
   interrupt    = signal<InterruptHITL | null>(null);
@@ -168,7 +211,28 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
   modoAjuste         = signal(false);
   ajusteTexto        = signal('');
 
-  // Panel derecho
+  // Panel derecho — presentación
+  panelAbierto = signal(true);
+  panelWidth   = signal(380);
+
+  onResizeStart(event: MouseEvent): void {
+    event.preventDefault();
+    const startX     = event.clientX;
+    const startWidth = this.panelWidth();
+    const onMove = (e: MouseEvent) => {
+      const delta = startX - e.clientX;
+      const next  = Math.min(640, Math.max(260, startWidth + delta));
+      this.panelWidth.set(next);
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup',   onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup',   onUp);
+  }
+
+  // Panel derecho — tabs
   tabActivo = signal<'gi-borrador' | 'gi-final'>('gi-borrador');
   giFinalTab = signal<'resumen' | 'nfrs' | 'adrs' | 'componentes' | 'riesgos' | 'devops' | 'deuda'>('resumen');
 
@@ -191,6 +255,32 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
 
   isExpanded(key: string): boolean {
     return this.expandedCards().has(key);
+  }
+
+  getVisibleLinesCount(panelWidth: number): number {
+    return Math.floor(panelWidth / 20);
+  }
+
+  shouldShowExpandButton(key: string, content: string | undefined | null): boolean {
+    if (!this.panelAbierto() || !content) return false;
+    const lines = this.countContentLines(content, this.panelWidth());
+    return lines > 3 && !this.isExpanded(key);
+  }
+
+  countContentLines(text: string, panelWidth: number = 380): number {
+    if (!text) return 0;
+    // Ancho disponible menos padding lateral (~24px), ~6.6px por caracter a font-size 12px
+    const charsPerLine = Math.floor((panelWidth - 24) / 6.6);
+    const naturalLines = text.split('\n');
+    return naturalLines.reduce((total, line) => {
+      return total + Math.max(1, Math.ceil((line.length || 1) / charsPerLine));
+    }, 0);
+  }
+
+  shouldCollapseCard(key: string, content: string | undefined | null): boolean {
+    if (!this.panelAbierto()) return false;
+    if (!content) return false;
+    return this.countContentLines(content, this.panelWidth()) > 3 && !this.isExpanded(key);
   }
 
   // Contenido del GI Borrador aplanado y listo para el template.
@@ -251,11 +341,6 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
     add(gi['criteriosAceptacion'],           'id', 'descripcion');
     add(gi['criteriosAceptacionPreliminares'],'id', 'descripcion');
     return map;
-  });
-
-  currentStepIndex = computed(() => {
-    const estado = this.feature()?.estado_flujo_feature;
-    return STEPS.find((s) => s.estado === estado)?.index ?? 5;
   });
 
   get tieneInterruptActivo(): boolean {
@@ -334,6 +419,13 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
           this.chatEl.nativeElement.scrollTop = this.chatEl.nativeElement.scrollHeight;
         }
       }, 50);
+    });
+
+    // Resetear tarjetas expandidas cuando el panel se cierra
+    effect(() => {
+      if (!this.panelAbierto()) {
+        this.expandedCards.set(new Set());
+      }
     });
   }
 
@@ -589,8 +681,10 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
         this.totalRondas.set(maxRonda);
 
         // Cargar interrupt activo DESPUÉS de hidratar historial,
-        // pasando los tanda_ids ya representados para dedup
-        this.cargarInterruptActivo(tandaIdsHidratadas);
+        // pasando los tanda_ids ya representados para dedup.
+        // También pasamos las tandas para construir un interrupt sintético
+        // como fallback si el endpoint no devuelve nada válido.
+        this.cargarInterruptActivo(tandaIdsHidratadas, tandas);
       },
       error: () => {
         this.cargarInterruptActivo();
@@ -598,7 +692,10 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
     });
   }
 
-  private cargarInterruptActivo(tandaIdsHidratadas?: Set<string>): void {
+  private cargarInterruptActivo(
+    tandaIdsHidratadas?: Set<string>,
+    tandas?: Array<{ tanda: unknown; respuesta: unknown }>,
+  ): void {
     this.hitlSvc.getInterruptActivoGrafo2(this.featureId).subscribe({
       next: (interrupt) => {
         if (interrupt?.estado === 'ESPERANDO_RESPUESTA') {
@@ -609,10 +706,67 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
           const tandaId = String(payload['tanda_id'] ?? '');
           const yaHidratada = tandaIdsHidratadas?.has(tandaId) ?? false;
           this.recibirInterrupt(interrupt, yaHidratada);
+        } else {
+          // Fallback: el endpoint no devolvió un interrupt válido (p. ej. devuelve {}).
+          // Si hay una tanda pendiente sin respuesta en el historial, construimos
+          // un interrupt sintético para que el LT pueda responder.
+          this.intentarInterruptSintetico(tandas, tandaIdsHidratadas);
         }
       },
-      error: () => {},
+      error: () => {
+        this.intentarInterruptSintetico(tandas, tandaIdsHidratadas);
+      },
     });
+  }
+
+  /** Construye un InterruptHITL sintético desde la última tanda pendiente del historial.
+   *  Se usa cuando el endpoint /hitl/activo no devuelve un interrupt válido. */
+  private intentarInterruptSintetico(
+    tandas?: Array<{ tanda: unknown; respuesta: unknown }>,
+    tandaIdsHidratadas?: Set<string>,
+  ): void {
+    if (!tandas?.length) return;
+
+    // Buscar la última tanda sin respuesta
+    const ultima = [...tandas].reverse().find(({ respuesta }) => !respuesta);
+    if (!ultima) return;
+
+    const tanda = ultima.tanda as Record<string, unknown>;
+    const tandaEstado = String(tanda['estado'] ?? '');
+    // Solo si está PENDIENTE (no respondida)
+    if (tandaEstado === 'RESPONDIDA' || tandaEstado === 'RESPONDIDO') return;
+
+    const tandaId   = String(tanda['id'] ?? '');
+    const ronda     = Number(tanda['numero_ronda'] ?? 0);
+    const interruptId = String(tanda['interrupt_id'] ?? tandaId);
+
+    // Extraer todas las preguntas de preguntas_por_worker
+    const pwMap = (tanda['preguntas_por_worker'] ?? {}) as Record<string, unknown[]>;
+    const preguntas = Object.values(pwMap).flatMap((pArr) =>
+      (pArr as Array<Record<string, unknown>>).map((p) => ({
+        id: String(p['id'] ?? ''),
+        texto: String(p['texto'] ?? ''),
+        itemAbierto: String(p['itemAbierto'] ?? p['item_abierto'] ?? ''),
+      }))
+    );
+
+    const interruptSintetico: InterruptHITL = {
+      id: interruptId,
+      feature_id: this.featureId,
+      tipo: 'TANDA_PREGUNTAS',
+      estado: 'ESPERANDO_RESPUESTA',
+      creado_en: String(tanda['creada_en'] ?? ''),
+      payload: {
+        tanda_id: tandaId,
+        ronda,
+        preguntas,
+      },
+    };
+
+    // yaHidratada=true: la tanda ya está en el chat, solo registramos el interrupt
+    // para habilitar el input de respuesta sin duplicar el mensaje.
+    const yaHidratada = tandaIdsHidratadas?.has(tandaId) ?? true;
+    this.recibirInterrupt(interruptSintetico, yaHidratada);
   }
 
   // ── Acción LT — Iniciar Definición Técnica ────────────────────────────────
@@ -1085,8 +1239,26 @@ export class DefiniendoComponent implements OnInit, OnDestroy {
 
   // ── Helpers de template ────────────────────────────────────────────────────
 
-  chipClase(subagente: string): string { return chipClasePor(subagente); }
-  isString(val: unknown): boolean      { return typeof val === 'string'; }
+  chipClase(subagente: string): string    { return chipClasePor(subagente); }
+  chipFamilia(subagente: string): string  { return chipFamiliaPor(subagente); }
+  nombreSubagente(raw: string): string    { return nombreSubagentePor(raw); }
+  isString(val: unknown): boolean         { return typeof val === 'string'; }
+  toStr(val: any): string                 { if (!val) return ''; if (typeof val === 'string') return val; if (Array.isArray(val)) return val.join(', '); return String(val); }
+
+  /** Devuelve la clase CSS de color de burbuja según el subagente */
+  bubbleAgentClase(subagente: string): string {
+    const n = subagente.toLowerCase();
+    if (n.includes('arquitecto'))                               return 'bubble-agent-arquitecto';
+    if (n.includes('funcional'))                               return 'bubble-agent-funcional';
+    if (n.includes('datos'))                                   return 'bubble-agent-datos';
+    if (n.includes('integracion') || n.includes('integración'))return 'bubble-agent-integraciones';
+    if (n.includes('performance'))                             return 'bubble-agent-performance';
+    if (n.includes('devops'))                                  return 'bubble-agent-devops';
+    if (n.includes('riesgo'))                                  return 'bubble-agent-riesgos';
+    if (n.includes('deuda'))                                   return 'bubble-agent-deuda';
+    if (n.includes('critico') || n.includes('crítico'))        return 'bubble-agent-critico';
+    return 'bubble-agent-orch';
+  }
 
   nfrIcon(tipo: string): string {
     return tipo === 'LATENCIA' ? '⚡' : tipo === 'DISPONIBILIDAD' ? '◉' : tipo === 'THROUGHPUT' ? '⬆' : tipo === 'SEGURIDAD' ? '🔒' : '◉';

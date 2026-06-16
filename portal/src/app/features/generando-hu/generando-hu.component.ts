@@ -6,14 +6,15 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { AutoResizeDirective } from '../../shared/directives/auto-resize.directive';
 import { HitlService } from '../../core/services/hitl.service';
 import { WebSocketService, WS_RECONECTADO } from '../../core/services/websocket.service';
 import { ToastService } from '../../core/services/toast.service';
-import { ThemeService } from '../../core/services/theme.service';
 import { FeatureService } from '../../core/services/feature.service';
 import { environment } from '../../../environments/environment';
-import { Feature, InterruptHITL, LanzarPRDResponse, STEPS } from '../../core/models/domain';
-import { StepperComponent } from '../../shared/stepper/stepper.component';
+import { Feature, InterruptHITL, LanzarPRDResponse } from '../../core/models/domain';
+import { FeatureShellComponent } from '../../shared/feature-shell/feature-shell.component';
+import { LoadingScreenComponent } from '../../shared/loading-screen/loading-screen.component';
 
 // ── Interfaces ────────────────────────────────────────────────────────────────
 
@@ -96,16 +97,49 @@ interface HuGroup {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+function nombreSubagentePor(raw: string): string {
+  const n = raw.toLowerCase();
+  if (n.includes('critico') || n.includes('crítico'))           return 'Revisor Crítico';
+  if (n.includes('backend'))                                    return 'Ingeniero Backend';
+  if (n.includes('frontend'))                                   return 'Desarrollador Frontend';
+  if (n.includes('datos') || n.includes('data'))                return 'Especialista de Datos';
+  if (n.includes('integraci'))                                  return 'Integrador de Sistemas';
+  if (n.includes('devops') || n.includes('infraestructura'))    return 'Ingeniero DevOps';
+  if (n.includes('seguridad') || n.includes('privacidad'))      return 'Especialista en Seguridad';
+  if (n.includes('arquitecto'))                                 return 'Arquitecto de Sistemas';
+  if (n.includes('funcional'))                                  return 'Analista Funcional';
+  if (n.includes('performance'))                                return 'Analista de Rendimiento';
+  if (n.includes('riesgo'))                                     return 'Analista de Riesgos';
+  if (n.includes('deuda'))                                      return 'Auditor de Deuda Técnica';
+  if (n.includes('ux') || n.includes('experiencia'))            return 'Diseñador UX';
+  if (n.includes('tecnico') || n.includes('técnico'))           return 'Arquitecto Técnico';
+  if (n.includes('objetivo') || n.includes('vision'))           return 'Visionario de Producto';
+  if (n.includes('requisito'))                                  return 'Analista de Requisitos';
+  if (n.includes('orch'))                                       return 'Coordinador IA';
+  if (n.includes('po'))                                         return 'Product Owner';
+  if (n.includes('lt'))                                         return 'Lead Técnico';
+  return 'Agente IA';
+}
+
 function chipClasePor(subagente: string): string {
   const n = subagente.toLowerCase();
-  if (n.includes('backend'))                                       return 'chip-backend';
-  if (n.includes('frontend'))                                      return 'chip-frontend';
-  if (n.includes('datos'))                                         return 'chip-datos';
-  if (n.includes('integracion') || n.includes('integraci'))        return 'chip-integraciones';
-  if (n.includes('devops'))                                        return 'chip-devops';
-  if (n.includes('seguridad'))                                     return 'chip-seguridad';
-  if (n.includes('critico') || n.includes('critico'))              return 'chip-critico';
+  if (n.includes('critico') || n.includes('crítico'))           return 'chip-critico';
+  if (n.includes('backend'))                                    return 'chip-backend';
+  if (n.includes('frontend'))                                   return 'chip-frontend';
+  if (n.includes('datos'))                                      return 'chip-datos';
+  if (n.includes('integracion') || n.includes('integraci'))     return 'chip-integraciones';
+  if (n.includes('devops'))                                     return 'chip-devops';
+  if (n.includes('seguridad'))                                  return 'chip-seguridad';
   return 'chip-orch';
+}
+
+function chipFamiliaPor(subagente: string): string {
+  const n = subagente.toLowerCase();
+  if (n.includes('critico') || n.includes('crítico') || n.includes('riesgo') || n.includes('deuda')) return 'chip-familia-control';
+  if (n.includes('datos') || n.includes('data'))                return 'chip-familia-datos';
+  if (n.includes('backend') || n.includes('frontend') || n.includes('arquitecto') || n.includes('integraci') || n.includes('devops') || n.includes('infraestructura') || n.includes('seguridad') || n.includes('privacidad') || n.includes('performance') || n.includes('tecnico') || n.includes('técnico')) return 'chip-familia-tecnica';
+  if (n.includes('funcional') || n.includes('ux') || n.includes('experiencia') || n.includes('impacto') || n.includes('legal') || n.includes('contexto') || n.includes('objetivo') || n.includes('vision') || n.includes('requisito')) return 'chip-familia-negocio';
+  return 'chip-familia-orch';
 }
 
 // ── Componente ────────────────────────────────────────────────────────────────
@@ -113,12 +147,11 @@ function chipClasePor(subagente: string): string {
 @Component({
   selector: 'app-generando-hu',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, StepperComponent],
+  imports: [CommonModule, FormsModule, RouterModule, FeatureShellComponent, LoadingScreenComponent, AutoResizeDirective],
   templateUrl: './generando-hu.component.html',
   styleUrl: './generando-hu.component.css',
 })
 export class GenerandoHuComponent implements OnInit, OnDestroy {
-  readonly themeSvc = inject(ThemeService);
   private http = inject(HttpClient);
 
   @ViewChild('logEl') logEl!: ElementRef<HTMLDivElement>;
@@ -157,7 +190,27 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
   rechazoPlanTexto = signal('');
   iteracionTexto   = signal('');
   modoRechazoPlan  = signal(false);
-  modoIteracion    = signal(false);
+  modoIteracion      = signal(false);
+  gruposColapsados   = signal<Set<string>>(new Set());
+
+  // Panel resize
+  panelLogWidth = signal(420);
+
+  onResizeStart(e: MouseEvent): void {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = this.panelLogWidth();
+    const onMove = (ev: MouseEvent) => {
+      const delta = ev.clientX - startX;
+      this.panelLogWidth.set(Math.max(260, Math.min(720, startW + delta)));
+    };
+    const onUp = () => {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  }
 
   // Computed: HUs agrupadas por componente, ordenadas según plan
   husAgrupadas = computed<HuGroup[]>(() => {
@@ -204,11 +257,6 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
     const map = new Map<string, number>();
     this.husOrdenadas().forEach((hu, i) => map.set(hu.id, i + 1));
     return map;
-  });
-
-  currentStepIndex = computed(() => {
-    const estado = this.feature()?.estado_flujo_feature;
-    return STEPS.find((s) => s.estado === estado)?.index ?? 7;
   });
 
   get tieneInterruptActivo(): boolean {
@@ -679,12 +727,12 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
       }
     }
 
-    // Agregar al log de actividad (tipo interrupt simplificado)
+    // Agregar al log de actividad (tipo interrupt — requiere accion del PO)
     const resumen = String(payload['resumen'] ?? payload['mensaje_al_po'] ?? '');
     this.mensajes.update((l) => [...l, {
-      tipo: 'sistema',
+      tipo: 'interrupt',
       texto: esPlan
-        ? `Plan listo para revision: ${resumen.slice(0, 80)}`
+        ? `Plan listo para revision: ${resumen.slice(0, 120)}`
         : `HUs listas para revision del PO`,
       timestamp: new Date(),
     }]);
@@ -824,7 +872,29 @@ export class GenerandoHuComponent implements OnInit, OnDestroy {
     }
   }
 
-  chipClase(subagente: string): string { return chipClasePor(subagente); }
+  chipClase(subagente: string): string    { return chipClasePor(subagente); }
+  chipFamilia(subagente: string): string  { return chipFamiliaPor(subagente); }
+  nombreSubagente(raw: string): string    { return nombreSubagentePor(raw); }
+
+  accentClase(subagente: string): string {
+    const n = (subagente ?? '').toLowerCase();
+    if (n.includes('backend'))                               return 'accent-backend';
+    if (n.includes('frontend'))                              return 'accent-frontend';
+    if (n.includes('datos'))                                 return 'accent-datos';
+    if (n.includes('integracion') || n.includes('integraci')) return 'accent-integraciones';
+    if (n.includes('devops'))                                return 'accent-devops';
+    if (n.includes('seguridad'))                             return 'accent-seguridad';
+    if (n.includes('critico'))                               return 'accent-critico';
+    return 'accent-orch';
+  }
+
+  toggleGrupo(componente: string): void {
+    this.gruposColapsados.update(set => {
+      const next = new Set(set);
+      next.has(componente) ? next.delete(componente) : next.add(componente);
+      return next;
+    });
+  }
 
   // ── Selección de HUs para PRD ──────────────────────────────────────────────
 

@@ -1,34 +1,35 @@
-<div class="shell">
+<app-feature-shell
+  [featureId]="featureId()"
+  [feature]="feature()"
+  #shell
+>
 
-  <!-- ── NAV ──────────────────────────────────────────────────────────────────── -->
-  <nav class="nav">
-    <span class="logo">botsquad·studio</span>
-    <div class="nav-sp">
-      <span class="nav-title">Generando PRD</span>
-      @if (prdId) {
-        <span class="nav-prd-id">{{ prdId.slice(-8).toUpperCase() }}</span>
-      }
-    </div>
-    <div class="nav-right">
-      <button class="btn-theme" (click)="themeSvc.toggle()"
-        [title]="themeSvc.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
-        {{ themeSvc.isDark() ? '&#9788;' : '&#9790;' }}
-      </button>
-      <span class="rol-pill rol-pill-lt">LT</span>
-      <span class="nav-user">Lead Técnico</span>
-    </div>
-  </nav>
+  <!-- ── Título en el nav del shell ────────────────────────────────────────── -->
+  <span slot="nav-title">
+    Generando PRD
+    @if (prdAprobado()) {
+      <span class="meta-fase meta-fase-green">APROBADO</span>
+    } @else if (tieneInterruptActivo()) {
+      <span class="meta-fase meta-fase-amber">En Revisión</span>
+    } @else if (grafoError()) {
+      <span class="meta-fase meta-fase-red">Error</span>
+    } @else if (!grafoTerminado()) {
+      <span class="meta-fase meta-fase-live">live</span>
+    }
+  </span>
 
   <!-- ── BODY ──────────────────────────────────────────────────────────────── -->
   @if (cargando()) {
-    <div class="loading-full">Cargando...</div>
+    <app-loading-screen texto="Cargando documento PRD..." />
   } @else {
 
     <!-- ── WORKSPACE (2 columnas) ─────────────────────────────────────────── -->
     <div class="workspace">
 
       <!-- ── PANEL IZQUIERDO: actividad ─────────────────────────────────── -->
-      <div class="panel-log">
+      <div class="panel-log" #panelLogEl
+           [style.width.px]="panelLogWidth() ?? null"
+           [style.flex]="panelLogWidth() !== null ? '0 0 auto' : null">
         <div class="rhdr">
           <span class="rtab rtab-active" style="cursor:default">Actividad</span>
           <div style="flex:1"></div>
@@ -47,55 +48,57 @@
         </div>
 
         <div class="log-scroll" #logEl>
-          @if (mensajes().length === 0) {
-            <div class="log-empty">
-              <p>Iniciando Grafo 4...</p>
-              <p class="log-empty-sub">Las secciones del PRD apareceran aqui automaticamente.</p>
-            </div>
-          }
-
-          @for (msg of mensajes(); track msg.timestamp.getTime()) {
-
-            @if (msg.tipo === 'worker') {
-              <div class="log-msg">
-                <span class="chip {{ chipClase(msg.subagente ?? '') }}">{{ msg.subagente }}</span>
-                @if (msg.workerCard; as wc) {
-                  <div class="bubble bubble-worker">
-                    @if (wc.analisis) { <p class="msg-text">{{ wc.analisis }}</p> }
-                  </div>
-                }
+          <div class="log-inner">
+            @if (mensajes().length === 0) {
+              <div class="log-empty">
+                <p>Iniciando Grafo 4...</p>
+                <p class="log-empty-sub">Las secciones del PRD apareceran aqui automaticamente.</p>
               </div>
-
-            } @else if (msg.tipo === 'ronda') {
-              <div class="sistema-msg sistema-ronda">
-                &#9839; {{ msg.texto }}
-              </div>
-
-            } @else if (msg.tipo === 'critico') {
-              <div class="log-msg">
-                <span class="chip chip-critico">{{ msg.subagente ?? 'Sub Critico PRD' }}</span>
-                @if (msg.criticoCard; as cc) {
-                  <div class="bubble bubble-critico">
-                    @if (cc.analisis) { <p class="msg-text">{{ cc.analisis }}</p> }
-                    @if (cc.implementable) {
-                      <div class="sistema-msg" style="margin-top:6px;background:rgba(34,197,94,.12);color:#4ade80;border-color:#4ade80">
-                        &#10003; PRD implementable — Pasando a redacción final
-                      </div>
-                    }
-                  </div>
-                }
-              </div>
-
-            } @else if (msg.tipo === 'lt') {
-              <div class="log-msg log-msg-po">
-                <span class="chip chip-po-actor">LT</span>
-                <div class="bubble bubble-po"><p class="msg-text">{{ msg.texto }}</p></div>
-              </div>
-
-            } @else if (msg.tipo === 'sistema') {
-              <div class="sistema-msg">{{ msg.texto }}</div>
             }
-          }
+
+            @for (msg of mensajes(); track msg.timestamp.getTime()) {
+
+              @if (msg.tipo === 'worker') {
+                <div class="log-msg {{ accentClase(msg.subagente ?? '') }}">
+                  <span class="chip {{ chipClase(msg.subagente ?? '') }} {{ chipFamilia(msg.subagente ?? '') }}"><span class="chip-icon chip-icon-ia" aria-hidden="true"></span>{{ nombreSubagente(msg.subagente ?? '') }}</span>
+                  @if (msg.workerCard; as wc) {
+                    <div class="bubble bubble-worker">
+                      @if (wc.analisis) { <p class="msg-text">{{ wc.analisis }}</p> }
+                    </div>
+                  }
+                </div>
+
+              } @else if (msg.tipo === 'ronda') {
+                <div class="ronda-divider">
+                  <span class="ronda-divider-label">{{ msg.texto }}</span>
+                </div>
+
+              } @else if (msg.tipo === 'critico') {
+                <div class="log-msg accent-critico">
+                  <span class="chip chip-critico chip-familia-control"><span class="chip-icon chip-icon-ia" aria-hidden="true"></span>{{ nombreSubagente(msg.subagente ?? 'SUB_CRITICO') }}</span>
+                  @if (msg.criticoCard; as cc) {
+                    <div class="bubble bubble-critico">
+                      @if (cc.analisis) { <p class="msg-text">{{ cc.analisis }}</p> }
+                      @if (cc.implementable) {
+                        <div class="sistema-msg" style="margin-top:6px;background:rgba(34,197,94,.12);color:#4ade80;border-color:#4ade80">
+                          &#10003; PRD implementable — Pasando a redacción final
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+
+              } @else if (msg.tipo === 'lt') {
+                <div class="log-msg log-msg-po">
+                  <span class="chip chip-po-actor chip-familia-po"><span class="chip-icon chip-icon-persona" aria-hidden="true"></span>LT</span>
+                  <div class="bubble bubble-po"><p class="msg-text">{{ msg.texto }}</p></div>
+                </div>
+
+              } @else if (msg.tipo === 'sistema') {
+                <div class="sistema-pill">{{ msg.texto }}</div>
+              }
+            }
+          </div><!-- /log-inner -->
         </div>
 
         <!-- Conflictos panel (if any) -->
@@ -106,7 +109,7 @@
             </span>
             @for (c of conflictosSinResolver(); track c.id) {
               <div class="conflicto-item">
-                <span class="conflicto-secciones">{{ c.secciones_afectadas.join(', ') }}</span>
+                <span class="conflicto-secciones">{{ (c.secciones_afectadas || []).join(', ') }}</span>
                 <p class="conflicto-desc">{{ c.descripcion }}</p>
               </div>
             }
@@ -114,7 +117,8 @@
         }
       </div>
 
-      <!-- ── PANEL DERECHO: pestañas Actividad | PRD ─────────────────────── -->
+      <!-- ── PANEL DERECHO: pestañas Secciones | PRD ──────────────────────── -->
+      <div class="resize-handle-v" (mousedown)="onResizeStart($event)" title="Arrastrar para redimensionar"></div>
       <div class="panel-content">
 
         <!-- Tab bar -->
@@ -142,8 +146,11 @@
             <div class="content-scroll">
               <div class="secciones-grid">
                 @for (seccion of seccionesActivas(); track seccion) {
-                  <div class="seccion-card">
-                    <span class="chip {{ chipClase(seccion) }}">{{ seccion }}</span>
+                  <div class="seccion-card {{ chipFamilia(seccion) }}">
+                    <div class="seccion-card-top">
+                      <span class="seccion-dot {{ chipClase(seccion) }}"></span>
+                      <span class="seccion-nombre">{{ nombreSubagente(seccion) }}</span>
+                    </div>
                     <span class="seccion-badge-ok">&#10003; generada</span>
                   </div>
                 }
@@ -152,7 +159,7 @@
           } @else {
             <div class="content-empty">
               <div class="content-empty-inner">
-                <span class="waiting-dot"></span>
+                <img class="content-waiting-logo" src="assets/bs-logo.png" alt="" aria-hidden="true" />
                 <p class="waiting-text">Las secciones del PRD apareceran aqui.</p>
               </div>
             </div>
@@ -168,7 +175,7 @@
           } @else {
             <div class="content-empty">
               <div class="content-empty-inner">
-                <span class="waiting-dot"></span>
+                <img class="content-waiting-logo" src="assets/bs-logo.png" alt="" aria-hidden="true" />
                 <p class="waiting-text">El documento PRD aparecera aqui una vez ensamblado.</p>
               </div>
             </div>
@@ -216,11 +223,11 @@
         @if (modoRevision()) {
           <!-- REVISION PUNTUAL -->
           <div class="action-row action-row-col">
-            <textarea class="input-box input-box-ta"
+            <textarea autoResize class="input-box input-box-ta"
               placeholder="Secciones a revisar e instrucciones para el LT..."
               [value]="modoRevisionText()"
               (input)="modoRevisionText.set($any($event.target).value)"
-              rows="2"></textarea>
+              rows="1"></textarea>
             <div class="action-btns">
               <button class="btn-enviar" [disabled]="respondiendo() || !modoRevisionText().trim()" (click)="solicitarRevisionPuntual()">
                 Revision puntual &#8635;
@@ -232,11 +239,11 @@
         } @else if (modoReconstruir()) {
           <!-- RECONSTRUIR -->
           <div class="action-row action-row-col">
-            <textarea class="input-box input-box-ta"
+            <textarea autoResize class="input-box input-box-ta"
               placeholder="Instrucciones detalladas para reconstruir el PRD..."
               [value]="modoRevisionText()"
               (input)="modoRevisionText.set($any($event.target).value)"
-              rows="2"></textarea>
+              rows="1"></textarea>
             <div class="action-btns">
               <button class="btn-rechazar" [disabled]="respondiendo() || !modoRevisionText().trim()" (click)="solicitarReconstruir()">
                 Reconstruir PRD &#10005;
@@ -248,7 +255,12 @@
         } @else {
           <!-- REVISION PRINCIPAL -->
           <div class="action-row">
-            <span class="action-hint">&#8595; Revise el documento PRD (panel derecho) antes de aprobar.</span>
+            <div class="interrupt-msg">
+              <div class="interrupt-msg-hdr">
+                <span class="interrupt-msg-label">Revisión PRD &mdash; LT</span>
+              </div>
+              <p class="interrupt-msg-texto">Revise el documento PRD (panel derecho) antes de aprobar.</p>
+            </div>
             <div class="action-btns">
               <button class="btn-aprobar" [disabled]="respondiendo()" (click)="aprobarPRD()">&#10003; Aprobar PRD</button>
               <button class="btn-gray-sm" [disabled]="respondiendo()" (click)="modoRevision.set(true)">Revision puntual</button>
@@ -263,7 +275,7 @@
       } @else {
         <div class="action-row">
           <div class="waiting-indicator">
-            <span class="waiting-dot"></span>
+            <img class="waiting-logo" src="assets/bs-logo.png" alt="" aria-hidden="true" />
             <span class="waiting-text">Workers generando secciones del PRD...</span>
           </div>
           <div class="action-btns">
@@ -278,4 +290,4 @@
 
   }
 
-</div>
+</app-feature-shell>

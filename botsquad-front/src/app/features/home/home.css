@@ -1,0 +1,342 @@
+/* Container principal */
+.home-container {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	height: 100vh;
+	background: #0f1419;
+}
+
+/* Header superior */
+.main-header {
+	width: 100%;
+	height: 48px;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	background: #181f2a;
+	border-bottom: 1px solid #232e41;
+	padding: 0 2rem;
+	position: sticky;
+	top: 0;
+	z-index: 1001;
+	flex-shrink: 0;
+}
+
+.header-title {
+	font-size: 1.1rem;
+	font-weight: 700;
+	letter-spacing: 1px;
+	color: #a5b4fc;
+	background: linear-gradient(90deg, #6366f1, #22d3ee);
+	-webkit-background-clip: text;
+	-webkit-text-fill-color: transparent;
+	background-clip: text;
+}
+
+.header-right {
+	display: flex;
+	align-items: center;
+	gap: 1.5rem;
+}
+
+.user-greeting {
+	font-size: 0.95rem;
+	font-weight: 500;
+	color: #a5b4fc;
+	white-space: nowrap;
+}
+
+.user-icon-btn {
+	background: none;
+	border: none;
+	cursor: pointer;
+	padding: 0.2rem 0.4rem;
+	display: flex;
+	align-items: center;
+	color: #a5b4fc;
+	transition: color 0.2s;
+}
+
+.user-icon-btn:hover {
+	color: #22d3ee;
+}
+
+.user-icon {
+	width: 28px;
+	height: 28px;
+	display: block;
+}
+
+/* Preload overlay */
+.preload-overlay {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	background: linear-gradient(135deg, rgba(15, 20, 25, 0.95) 0%, rgba(24, 31, 42, 0.95) 100%);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	z-index: 1000;
+	backdrop-filter: blur(4px);
+	animation: fadeIn 0.3s ease-in;
+}
+
+@keyframes fadeIn {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+.preload-content {
+	text-align: center;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 2rem;
+}
+
+.preload-spinner {
+	position: relative;
+	width: 80px;
+	height: 80px;
+}
+
+.spinner-ring {
+	position: absolute;
+	width: 100%;
+	height: 100%;
+	border: 3px solid transparent;
+	border-radius: 50%;
+	border-top-color: #6366f1;
+	border-right-color: #22d3ee;
+	animation: spin 1.5s linear infinite;
+}
+
+.spinner-ring:nth-child(2) {
+	width: 60px;
+	height: 60px;
+	top: 10px;
+	left: 10px;
+	border-top-color: #22d3ee;
+	border-right-color: #a5b4fc;
+	animation: spin 1s linear infinite reverse;
+}
+
+.spinner-ring:nth-child(3) {
+	width: 40px;
+	height: 40px;
+	top: 20px;
+	left: 20px;
+	border-top-color: #a5b4fc;
+	border-right-color: #6366f1;
+	animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+.preload-text {
+	font-size: 1.75rem;
+	font-weight: 700;
+	background: linear-gradient(90deg, #6366f1, #22d3ee);
+	-webkit-background-clip: text;
+	-webkit-text-fill-color: transparent;
+	background-clip: text;
+	margin: 0;
+	letter-spacing: 0.5px;
+}
+
+.preload-subtext {
+	font-size: 0.95rem;
+	color: #a5b4fc;
+	margin: 0;
+	opacity: 0.8;
+	max-width: 300px;
+}
+
+/* Welcome overlay */
+.welcome-overlay {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	background: linear-gradient(135deg, rgba(15, 20, 25, 0.9) 0%, rgba(24, 31, 42, 0.9) 100%);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	z-index: 1000;
+	backdrop-filter: blur(8px);
+	animation: fadeIn 0.4s ease-out;
+}
+
+.welcome-card {
+	background: linear-gradient(135deg, #1a2332 0%, #232e41 100%);
+	border: 1px solid #2a3a52;
+	border-radius: 16px;
+	padding: 3rem;
+	max-width: 420px;
+	width: 90%;
+	box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5), 0 0 40px rgba(99, 102, 241, 0.1);
+	animation: slideUp 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+	text-align: center;
+}
+
+@keyframes slideUp {
+	from {
+		opacity: 0;
+		transform: translateY(30px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+.welcome-header {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 1rem;
+	margin-bottom: 1.5rem;
+}
+
+.welcome-icon {
+	width: 80px;
+	height: 80px;
+	background: linear-gradient(135deg, #6366f1 0%, #22d3ee 100%);
+	border-radius: 50%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: white;
+	box-shadow: 0 10px 30px rgba(99, 102, 241, 0.3);
+	animation: bounce 0.6s ease-out;
+}
+
+@keyframes bounce {
+	0% {
+		transform: scale(0.8);
+		opacity: 0;
+	}
+	50% {
+		transform: scale(1.1);
+	}
+	100% {
+		transform: scale(1);
+		opacity: 1;
+	}
+}
+
+.welcome-title {
+	font-size: 1.75rem;
+	font-weight: 700;
+	background: linear-gradient(90deg, #6366f1, #22d3ee);
+	-webkit-background-clip: text;
+	-webkit-text-fill-color: transparent;
+	background-clip: text;
+	margin: 0;
+	letter-spacing: 0.5px;
+}
+
+.welcome-description {
+	font-size: 0.95rem;
+	color: #a5b4fc;
+	margin: 0 0 2rem 0;
+	line-height: 1.6;
+	opacity: 0.9;
+}
+
+.welcome-button {
+	background: linear-gradient(135deg, #6366f1 0%, #22d3ee 100%);
+	color: white;
+	border: none;
+	border-radius: 8px;
+	padding: 0.875rem 1.75rem;
+	font-size: 1rem;
+	font-weight: 600;
+	cursor: pointer;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.75rem;
+	width: 100%;
+	transition: all 0.3s ease;
+	box-shadow: 0 10px 25px rgba(99, 102, 241, 0.3);
+}
+
+.welcome-button:hover {
+	transform: translateY(-2px);
+	box-shadow: 0 15px 35px rgba(99, 102, 241, 0.4);
+}
+
+.welcome-button:active {
+	transform: translateY(0);
+}
+
+/* iframe para Front 2 */
+.front2-iframe {
+	flex: 1;
+	width: 100%;
+	border: none;
+	background: #0f1419;
+}
+
+/* Error */
+.error-container {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: 100vh;
+	background: #0f1419;
+}
+
+.error-card {
+	background: #1a2332;
+	border: 1px solid #3f3f3f;
+	border-radius: 14px;
+	padding: 2.5rem;
+	max-width: 380px;
+	width: 90%;
+	text-align: center;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 1.25rem;
+}
+
+.error-icon {
+	color: #f87171;
+}
+
+.error-message {
+	font-size: 0.95rem;
+	color: #a5b4fc;
+	margin: 0;
+	line-height: 1.6;
+}
+
+.retry-button {
+	background: linear-gradient(135deg, #6366f1 0%, #22d3ee 100%);
+	color: white;
+	border: none;
+	border-radius: 8px;
+	padding: 0.75rem 1.5rem;
+	font-size: 0.95rem;
+	font-weight: 600;
+	cursor: pointer;
+	transition: opacity 0.2s ease;
+}
+
+.retry-button:hover {
+	opacity: 0.9;
+}

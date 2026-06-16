@@ -16,6 +16,29 @@ export type EstadoFlujoFeature =
 
 export type RolUsuario = 'PO' | 'LT' | 'ADMIN';
 
+// ── Roles BSS (grupos del IdP MFA) ───────────────────────────────────────────
+
+/** Roles provistos por el IdP MFA — viajan raw en el JWT claim 'roles'. */
+export type BssRole = 'bss_admin' | 'bss_lt' | 'bss_po' | 'bss_viewer' | 'bss_dev';
+
+/** Lista de roles BSS válidos para validación centralizada. */
+export const BSS_ROLES_VALIDOS: BssRole[] = [
+  'bss_admin',
+  'bss_lt',
+  'bss_po',
+  'bss_viewer',
+  'bss_dev',
+];
+
+/** Etiquetas legibles por rol para mostrar en la UI. */
+export const BSS_ROLE_LABELS: Record<BssRole, string> = {
+  bss_admin:  'Administrador',
+  bss_lt:     'Lead Técnico',
+  bss_po:     'Product Owner',
+  bss_viewer: 'Visualizador',
+  bss_dev:    'Desarrollador',
+};
+
 // ── Proyecto ──────────────────────────────────────────────────────────────────
 
 export interface Proyecto {
@@ -40,6 +63,7 @@ export interface Usuario {
   nombre: string;
   email: string;
   rol: RolUsuario;
+  bss_roles?: string[];
   activo?: boolean;
   creado_en?: string;
 }
@@ -393,10 +417,31 @@ export const STEPS: StepInfo[] = [
   { label: '6 · Def. Técnica',   estado: 'DEFINIENDO_REQ_TECNICOS',   index: 5 },
   { label: '7 · GI Final Pend.', estado: 'GI_FINAL_PENDIENTE',        index: 6 },
   { label: '8 · Req. Aprobados', estado: 'REQ_TECNICOS_APROBADOS',    index: 7 },
-  { label: '9 · Gen. HU',        estado: 'GENERANDO_HU',              index: 8 },
-  { label: '10 · HU Aprobadas',  estado: 'HU_APROBADAS',              index: 9 },
-  { label: '11 · Lista Dev',     estado: 'LISTA_PARA_DESARROLLO',     index: 10 },
+  { label: '9 · Gen. HU',        estado: 'GENERANDO_HU',              index: 8  },
+  { label: '10 · HU Aprobadas',  estado: 'HU_APROBADAS',              index: 9  },
+  { label: '11 · Gen. PRD',      estado: 'GENERANDO_PRD',             index: 10 },
+  { label: '12 · Lista Dev',     estado: 'LISTA_PARA_DESARROLLO',     index: 11 },
 ];
+
+// ── Sesión de autenticación cross-app ─────────────────────────────────────────
+
+/** Representa la sesión validada con el security-apigateway. */
+export interface AuthSession {
+  /** Token JWT emitido por security-apigateway (BotSquad JWT). */
+  token: string;
+  /** Nombre de usuario (campo `username` del payload JWT). */
+  username: string;
+  /** Nombre de pila del usuario. */
+  firstName: string;
+  /** Apellido del usuario. */
+  lastName: string;
+  /** Roles/grupos asignados al usuario en el gateway. */
+  roles: string[];
+  /** ID interno del usuario en el microservicio de usuarios. */
+  userId?: string;
+  /** Rol BSS activo seleccionado por el usuario (null si aún no ha seleccionado). */
+  activeRole?: BssRole;
+}
 
 // ── Stepper (10 nodes: 4 big phase circles + 6 small sub-state circles) ──────
 
@@ -415,9 +460,10 @@ export const STEPPER_NODES: StepperNode[] = [
   { index: 5,  label: 'Def. Técnica',   big: true,  route: '/definiendo'   },
   { index: 6,  label: 'GI Final',       big: false, route: '/definiendo'   },
   { index: 7,  label: 'Req. Aprobados', big: false, route: '/definiendo'   },
-  { index: 8,  label: 'Gen. HU',        big: true,  route: '/generando-hu' },
-  { index: 9,  label: 'HU Aprobadas',   big: false, route: '/hu-aprobadas' },
-  { index: 10, label: 'Lista Dev',       big: false, route: '/hu-aprobadas' },
+  { index: 8,  label: 'Gen. HU',        big: true,  route: '/generando-hu'  },
+  { index: 9,  label: 'HU Aprobadas',   big: false, route: '/hu-aprobadas'  },
+  { index: 10, label: 'Gen. PRD',        big: true,  route: '/generando-prd' },
+  { index: 11, label: 'Lista Dev',       big: false, route: '/hu-aprobadas'  },
 ];
 
 // ── Historia de Usuario (Grafo 3) ─────────────────────────────────────────────

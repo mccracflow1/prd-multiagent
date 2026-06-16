@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
 
 from ..dependencies import DbSession
 from ...services import usuario_service
@@ -34,10 +34,13 @@ async def crear_usuario(data: UsuarioCreate, db: DbSession) -> UsuarioRead:
 
 @router.get("/", response_model=list[UsuarioRead])
 async def listar_usuarios(
-    db: DbSession, skip: int = _DEFAULT_SKIP, limit: int = _DEFAULT_LIMIT
+    db: DbSession,
+    skip: int = _DEFAULT_SKIP,
+    limit: int = _DEFAULT_LIMIT,
+    email: str | None = Query(None, description="Filtrar por email exacto"),
 ) -> list[UsuarioRead]:
-    """List users with optional pagination."""
-    return await usuario_service.list(db, skip=skip, limit=limit)
+    """List users with optional pagination and email filter."""
+    return await usuario_service.list(db, skip=skip, limit=limit, email=email)
 
 
 @router.get("/{usuario_id}", response_model=UsuarioRead)

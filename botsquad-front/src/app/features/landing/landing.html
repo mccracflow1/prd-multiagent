@@ -1,0 +1,45 @@
+<section
+  class="landing relative min-h-screen flex items-center justify-center bg-background overflow-hidden"
+  aria-label="Landing page"
+  (mousemove)="onMouseMove($event)"
+  (mouseleave)="onMouseLeave()"
+>
+  <!-- Cursor spotlight -->
+  <div #spotlight class="cursor-spotlight" aria-hidden="true"></div>
+
+  <!-- Mouse particles -->
+  @for (p of particles; track p.id) {
+    <span
+      class="particle"
+      aria-hidden="true"
+      [style.left.px]="p.x"
+      [style.top.px]="p.y"
+      [style.width.px]="p.size"
+      [style.height.px]="p.size"
+      [style.--particle-hue]="p.hue"
+    ></span>
+  }
+
+  <!-- Animated background glow -->
+  <div class="glow glow--primary" aria-hidden="true"></div>
+  <div class="glow glow--accent" aria-hidden="true"></div>
+
+  <!-- Content -->
+  <div class="relative z-10 flex flex-col items-center text-center px-6 max-w-3xl">
+    <h1 class="landing-title font-bold tracking-tight text-4xl md:text-6xl lg:text-7xl">
+      BotSquad
+    </h1>
+
+    <p class="landing-tagline mt-6 text-base md:text-lg lg:text-xl text-gray-400">
+      Build, deploy, and manage AI bots at scale
+    </p>
+
+    <a routerLink="/app" class="landing-cta mt-10" (click)="onLoginClick()"
+        (keydown.enter)="onLoginClick()">
+      <span class="cta-inner">
+        <span class="cta-glow"></span>
+        <span class="cta-text">Iniciar</span>
+      </span>
+    </a>
+  </div>
+</section>

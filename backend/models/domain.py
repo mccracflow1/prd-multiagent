@@ -28,7 +28,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..database import Base
@@ -199,6 +199,7 @@ class Usuario(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
     hashed_password: Mapped[str | None] = mapped_column(String(255), nullable=True)
     rol: Mapped[RolUsuario] = mapped_column(Enum(RolUsuario, name="rol_usuario"), nullable=False)
+    bss_roles: Mapped[list[str]] = mapped_column(ARRAY(String), nullable=False, server_default="{}")
 
     features_lt: Mapped[list["Feature"]] = relationship("Feature", back_populates="lt_responsable", foreign_keys="Feature.lt_responsable_id")
     respuestas: Mapped[list["RespuestaHumano"]] = relationship("RespuestaHumano", back_populates="actor")

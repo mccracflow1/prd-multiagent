@@ -1,18 +1,21 @@
 import {
-  Component, OnInit, OnDestroy, signal, computed, ViewChild, ElementRef, effect, inject,
+  Component, OnInit, OnDestroy, signal, computed, ViewChild, ElementRef, effect, inject, HostListener,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { FeatureService } from '../../core/services/feature.service';
+import { AutoResizeDirective } from '../../shared/directives/auto-resize.directive';
 import { HitlService } from '../../core/services/hitl.service';
+import { AuthService } from '../../core/services/auth.service';
 import { WebSocketService } from '../../core/services/websocket.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { environment } from '../../../environments/environment';
-import { Feature, InterruptHITL, GiBorrador, STEPS } from '../../core/models/domain';
-import { StepperComponent } from '../../shared/stepper/stepper.component';
+import { Feature, InterruptHITL, GiBorrador, STEPS, StepInfo } from '../../core/models/domain';
+import { FeatureShellComponent } from '../../shared/feature-shell/feature-shell.component';
+import { LoadingScreenComponent } from '../../shared/loading-screen/loading-screen.component';
 
 // ── Interfaces de chat ────────────────────────────────────────────────────────
 
@@ -64,34 +67,118 @@ function toPreguntasObj(val: unknown): Array<{texto: string; worker: string; id:
   });
 }
 
-/** Color chip por nombre de sub-agente */
+/** Nombre visible por clave de subagente (substring matching) */
+function nombreSubagentePor(raw: string): string {
+  const n = raw.toLowerCase();
+  if (n.includes('critico') || n.includes('crítico'))           return 'Revisor Crítico';
+  if (n.includes('funcional'))                                  return 'Analista Funcional';
+  if (n.includes('ux') || n.includes('experiencia'))            return 'Diseñador UX';
+  if (n.includes('datos') || n.includes('data'))                return 'Especialista de Datos';
+  if (n.includes('tecnico') || n.includes('técnico'))           return 'Arquitecto Técnico';
+  if (n.includes('arquitecto'))                                 return 'Arquitecto de Sistemas';
+  if (n.includes('backend'))                                    return 'Ingeniero Backend';
+  if (n.includes('frontend'))                                   return 'Desarrollador Frontend';
+  if (n.includes('integraci'))                                  return 'Integrador de Sistemas';
+  if (n.includes('devops') || n.includes('infraestructura'))    return 'Ingeniero DevOps';
+  if (n.includes('seguridad') || n.includes('privacidad'))      return 'Especialista en Seguridad';
+  if (n.includes('performance'))                                return 'Analista de Rendimiento';
+  if (n.includes('riesgo'))                                     return 'Analista de Riesgos';
+  if (n.includes('deuda'))                                      return 'Auditor de Deuda Técnica';
+  if (n.includes('impacto'))                                    return 'Evaluador de Impacto';
+  if (n.includes('legal'))                                      return 'Asesor Legal';
+  if (n.includes('contexto'))                                   return 'Analista de Contexto';
+  if (n.includes('objetivo') || n.includes('vision'))           return 'Visionario de Producto';
+  if (n.includes('requisito'))                                  return 'Analista de Requisitos';
+  if (n.includes('orch'))                                       return 'Coordinador IA';
+  if (n.includes('po'))                                         return 'Product Owner';
+  if (n.includes('lt'))                                         return 'Lead Técnico';
+  return 'Agente IA';
+}
+
+/** Clase CSS del chip por nombre de sub-agente */
 function chipClasePor(subagente: string): string {
   const n = subagente.toLowerCase();
-  if (n.includes('funcional')) return 'chip-funcional';
-  if (n.includes('ux'))        return 'chip-ux';
-  if (n.includes('datos'))     return 'chip-datos';
-  if (n.includes('impacto'))   return 'chip-impacto';
-  if (n.includes('legal'))     return 'chip-legal';
-  if (n.includes('po'))        return 'chip-po-sub';
-  if (n.includes('lt'))        return 'chip-lt';
-  if (n.includes('contexto'))  return 'chip-contexto';
-  if (n.includes('critico') || n.includes('crítico')) return 'chip-critico';
+  if (n.includes('critico') || n.includes('crítico'))           return 'chip-critico';
+  if (n.includes('funcional'))                                  return 'chip-funcional';
+  if (n.includes('ux') || n.includes('experiencia'))            return 'chip-ux';
+  if (n.includes('datos') || n.includes('data'))                return 'chip-data';
+  if (n.includes('tecnico') || n.includes('técnico'))           return 'chip-tecnico';
+  if (n.includes('arquitecto'))                                 return 'chip-arquitecto';
+  if (n.includes('backend'))                                    return 'chip-backend';
+  if (n.includes('frontend'))                                   return 'chip-frontend';
+  if (n.includes('integraci'))                                  return 'chip-integraciones';
+  if (n.includes('devops') || n.includes('infraestructura'))    return 'chip-devops';
+  if (n.includes('seguridad') || n.includes('privacidad'))      return 'chip-seguridad';
+  if (n.includes('performance'))                                return 'chip-performance';
+  if (n.includes('riesgo'))                                     return 'chip-riesgos';
+  if (n.includes('deuda'))                                      return 'chip-deuda';
+  if (n.includes('impacto') || n.includes('legal') || n.includes('contexto')) return 'chip-funcional';
   return 'chip-orch';
 }
+
+/** Familia del chip para aplicar el borde de color por dominio */
+function chipFamiliaPor(subagente: string): string {
+  const n = subagente.toLowerCase();
+  if (n.includes('critico') || n.includes('crítico') || n.includes('riesgo') || n.includes('deuda')) return 'chip-familia-control';
+  if (n.includes('datos') || n.includes('data'))                return 'chip-familia-datos';
+  if (n.includes('backend') || n.includes('frontend') || n.includes('arquitecto') || n.includes('tecnico') || n.includes('técnico') || n.includes('integraci') || n.includes('devops') || n.includes('infraestructura') || n.includes('seguridad') || n.includes('privacidad') || n.includes('performance')) return 'chip-familia-tecnica';
+  if (n.includes('funcional') || n.includes('ux') || n.includes('experiencia') || n.includes('impacto') || n.includes('legal') || n.includes('contexto') || n.includes('objetivo') || n.includes('vision') || n.includes('requisito')) return 'chip-familia-negocio';
+  return 'chip-familia-orch';
+}
+
+/** Clase CSS del bubble-worker por nombre de sub-agente */
+function bubbleAgentClasePor(subagente: string): string {
+  const n = subagente.toLowerCase();
+  if (n.includes('funcional'))                       return 'bubble-agent-funcional';
+  if (n.includes('ux'))                              return 'bubble-agent-ux';
+  if (n.includes('datos') || n.includes('data'))     return 'bubble-agent-data';
+  if (n.includes('tecnico') || n.includes('técnico')) return 'bubble-agent-tecnico';
+  if (n.includes('critico') || n.includes('crítico')) return 'bubble-agent-critico';
+  if (n.includes('po'))                              return 'bubble-agent-po';
+  return 'bubble-agent-orch';
+}
+
+/** Clave normalizada de subagente para el set de activos */
+function agentKeyPor(raw: string): string {
+  const n = raw.toLowerCase();
+  if (n.includes('funcional'))                       return 'funcional';
+  if (n.includes('ux'))                              return 'ux';
+  if (n.includes('datos') || n.includes('data'))     return 'data';
+  if (n.includes('tecnico') || n.includes('técnico')) return 'tecnico';
+  if (n.includes('critico') || n.includes('crítico')) return 'critico';
+  if (n.includes('po'))                              return 'po';
+  return 'orch';
+}
+
+/** Lista estática de los 6 subagentes para el grid de chips */
+const SUBAGENTES_LISTA = [
+  { key: 'po',       nombre: 'Product Owner',      clase: 'chip-po' },
+  { key: 'funcional',nombre: 'Analista Funcional',  clase: 'chip-funcional' },
+  { key: 'critico',  nombre: 'Revisor Crítico',     clase: 'chip-critico' },
+  { key: 'tecnico',  nombre: 'Asesor Técnico',      clase: 'chip-tecnico' },
+  { key: 'ux',       nombre: 'Diseñador UX',        clase: 'chip-ux' },
+  { key: 'data',     nombre: 'Analista de Datos',   clase: 'chip-data' },
+] as const;
 
 // ── Componente ────────────────────────────────────────────────────────────────
 
 @Component({
   selector: 'app-elicitando',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, StepperComponent],
+  imports: [CommonModule, FormsModule, RouterModule, FeatureShellComponent, LoadingScreenComponent, AutoResizeDirective],
   templateUrl: './elicitando.component.html',
   styleUrl: './elicitando.component.css',
 })
 export class ElicitandoComponent implements OnInit, OnDestroy {
   readonly themeSvc = inject(ThemeService);
+  private readonly authSvc = inject(AuthService);
+  readonly nombreUsuario = computed(() => {
+    const s = this.authSvc.session();
+    return s ? `${s.firstName} ${s.lastName}` : 'Usuario';
+  });
 
   @ViewChild('chatEl') chatEl!: ElementRef<HTMLDivElement>;
+  @ViewChild('chatInputEl') chatInputEl?: ElementRef<HTMLTextAreaElement | HTMLInputElement>;
 
   feature     = signal<Feature | null>(null);
   interrupt   = signal<InterruptHITL | null>(null);
@@ -106,8 +193,20 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
   // Input de respuesta a tanda
   respuestaTexto = signal('');
 
-  // Panel derecho
-  tabActivo = signal<'gi' | 'sesion' | 'contexto'>('gi');
+  // Panel derecho — patrón idéntico a DiagnosticoComponent
+  vistaPanel  = signal<'gi' | 'sesion' | 'contexto'>('gi');
+  panelAbierto = signal(true);
+
+  readonly PANEL_MIN_WIDTH = 200;
+  readonly PANEL_MAX_WIDTH = 680;
+  panelWidth = signal(420);
+
+  // Badge de notificación en el toggle GI cuando el panel está cerrado y llega nuevo GI
+  badgeGI = signal(false);
+
+  private resizing = false;
+  private resizeStartX = 0;
+  private resizeStartW = 0;
   giTab = signal<'resumen' | 'casos' | 'reglas' | 'datos' | 'calidad' | 'ux'>('resumen');
 
   // Checklist S4 — 5 ítems para habilitar confirmar cierre
@@ -115,6 +214,12 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
 
   // Filtro de workers activos en el chat
   filtroWorker = signal<string>('todos');
+
+  // Subagentes activos durante la sesión (para el grid de chips)
+  subagentesActivos = signal<Set<string>>(new Set());
+
+  // Lista estática de subagentes para el grid
+  readonly subagentesLista = SUBAGENTES_LISTA;
 
   // Estado de la sesión
   sesionCerrada = signal(false);
@@ -154,8 +259,81 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
     });
   }
 
+  // ── Panel lateral — toggles, resize, shortcuts ────────────────────────────
+
+  /**
+   * Alterna entre vistas del panel lateral.
+   * - Panel colapsado → expande y activa la vista
+   * - Panel expandido + misma vista → colapsa
+   * - Panel expandido + vista distinta → solo cambia la vista
+   */
+  toggleVista(vista: 'gi' | 'sesion' | 'contexto'): void {
+    if (!this.panelAbierto()) {
+      // Colapsado → expandir con la vista solicitada
+      this.vistaPanel.set(vista);
+      this.panelAbierto.set(true);
+    } else if (this.vistaPanel() === vista) {
+      // Expandido + misma vista → colapsar
+      this.panelAbierto.set(false);
+    } else {
+      // Expandido + vista distinta → solo cambiar vista
+      this.vistaPanel.set(vista);
+    }
+    if (vista === 'gi') this.badgeGI.set(false);
+  }
+
+  onResizeStart(event: MouseEvent): void {
+    this.resizing = true;
+    this.resizeStartX = event.clientX;
+    this.resizeStartW = this.panelWidth();
+    event.preventDefault();
+  }
+
+  @HostListener('document:mousemove', ['$event'])
+  onResizeMove(event: MouseEvent): void {
+    if (!this.resizing) return;
+    const delta = this.resizeStartX - event.clientX;
+    const newW = Math.min(this.PANEL_MAX_WIDTH, Math.max(this.PANEL_MIN_WIDTH, this.resizeStartW + delta));
+    this.panelWidth.set(newW);
+  }
+
+  @HostListener('document:mouseup')
+  onResizeEnd(): void {
+    this.resizing = false;
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  onKeyDown(event: KeyboardEvent): void {
+    const tag = (event.target as HTMLElement).tagName;
+    const isEditing = tag === 'TEXTAREA' || tag === 'INPUT';
+    const metaOrCtrl = event.metaKey || event.ctrlKey;
+
+    if (metaOrCtrl && event.key === '1') {
+      event.preventDefault();
+      this.toggleVista('gi');
+      return;
+    }
+    if (metaOrCtrl && event.key === '2') {
+      event.preventDefault();
+      this.toggleVista('contexto');
+      return;
+    }
+    if (metaOrCtrl && event.key === '3') {
+      event.preventDefault();
+      if (this.sesionCerrada()) this.toggleVista('sesion');
+      return;
+    }
+    if (metaOrCtrl && event.key === 'k') {
+      event.preventDefault();
+      this.chatInputEl?.nativeElement.focus();
+      return;
+    }
+    if (event.key === 'Escape' && !isEditing) {
+      if (this.panelAbierto()) { this.panelAbierto.set(false); return; }
+    }
+  }
+
   ngOnInit(): void {
-    this.featureId = this.route.snapshot.paramMap.get('id') ?? '';
     // Suscripción reactiva a query params — necesaria porque Angular reutiliza la
     // instancia del componente en navegación mismo-componente (irAStep / volverAlEstadoActual)
     // y ngOnInit no vuelve a ejecutarse.
@@ -172,6 +350,7 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
         // ELICITACION_COMPLETADA / GI_BORRADOR: sesionCerrada ya es true, no necesita WS
       }
     });
+    this.featureId = this.route.snapshot.paramMap.get('id') ?? '';
     this.cargarFeature();
   }
 
@@ -184,6 +363,11 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
   // ── Carga inicial ──────────────────────────────────────────────────────────
 
   private cargarFeature(): void {
+    if (!this.featureId) {
+      this.toast.error('Error', 'ID de feature no válido.');
+      this.router.navigate(['/']);
+      return;
+    }
     this.featureSvc.obtener(this.featureId).subscribe({
       next: (f) => {
         this.feature.set(f);
@@ -513,6 +697,12 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
           workerCard: card,
           timestamp: new Date(),
         }]);
+        // Marcar el subagente como activo en el grid de chips
+        this.subagentesActivos.update((s) => {
+          const next = new Set(s);
+          next.add(agentKeyPor(sub));
+          return next;
+        });
         break;
       }
 
@@ -571,7 +761,12 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
           texto: `He revisado el contenido acumulado de las ${rondas || 'todas las'} rondas. Todos los ítems están cerrados. El Borrador ha sido consolidado. Puede confirmar el cierre para avanzar a la Definición Técnica.`,
           timestamp: new Date(),
         }]);
-        this.tabActivo.set('gi');
+        if (!this.panelAbierto() || this.vistaPanel() !== 'gi') {
+          this.badgeGI.set(true);
+        } else {
+          this.vistaPanel.set('gi');
+          this.panelAbierto.set(true);
+        }
         this.toast.success('GI Borrador listo', 'Revisa el borrador del GI antes de confirmar el cierre.');
         break;
       }
@@ -581,7 +776,12 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
         const gi = payload['gi_borrador'] as GiBorrador | undefined;
         if (gi) {
           this.giBorrador.set(gi);
-          this.tabActivo.set('gi');
+          if (!this.panelAbierto() || this.vistaPanel() !== 'gi') {
+            this.badgeGI.set(true);
+          } else {
+            this.vistaPanel.set('gi');
+            this.panelAbierto.set(true);
+          }
         }
         this.mensajes.update((l) => [...l, {
           tipo: 'sistema',
@@ -596,6 +796,8 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
       case 'RONDA_COMPLETADA': {
         const ronda = Number(payload['ronda'] ?? 0);
         this.totalRondas.set(ronda);
+        // Resetear chips activos al completar la ronda
+        this.subagentesActivos.set(new Set());
         this.mensajes.update((l) => [...l, {
           tipo: 'sistema',
           texto: `Ronda ${ronda} completada.`,
@@ -720,7 +922,12 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
         texto: `He revisado el contenido acumulado de las ${rondas || 'todas las'} rondas. Todos los ítems están cerrados. El Borrador ha sido consolidado. Puede confirmar el cierre para avanzar a la Definición Técnica.`,
         timestamp: new Date(),
       }]);
-      this.tabActivo.set('gi');
+      if (!this.panelAbierto() || this.vistaPanel() !== 'gi') {
+        this.badgeGI.set(true);
+      } else {
+        this.vistaPanel.set('gi');
+        this.panelAbierto.set(true);
+      }
       return;
     }
 
@@ -888,13 +1095,22 @@ export class ElicitandoComponent implements OnInit, OnDestroy {
     return this.interrupt()?.tipo === 'GI_BORRADOR_REVISION';
   }
 
-  currentStepIndex = computed(() => {
-    const estado = this.feature()?.estado_flujo_feature;
-    return STEPS.find((s) => s.estado === estado)?.index ?? 2;
-  });
-
   chipClase(subagente: string): string {
     return chipClasePor(subagente);
+  }
+
+  chipFamilia(subagente: string): string {
+    return chipFamiliaPor(subagente);
+  }
+
+  /** Nombre visible del subagente (sin jerga técnica) */
+  nombreSubagente(raw: string): string {
+    return nombreSubagentePor(raw);
+  }
+
+  /** Clase CSS de bubble según el subagente */
+  bubbleAgentClase(subagente: string): string {
+    return bubbleAgentClasePor(subagente);
   }
 
   /** Retorna los worker entries de preguntas_por_worker para iterar en el template */

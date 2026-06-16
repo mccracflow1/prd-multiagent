@@ -51,6 +51,7 @@ _DEFAULT_GRAFO4_URL: str = "http://localhost:8007"
 # CORS
 _DEFAULT_CORS_ORIGINS: list[str] = [
     "http://localhost:4200",
+    "http://localhost:4201",
     "http://localhost:3000",
     "http://localhost:8080",
 ]

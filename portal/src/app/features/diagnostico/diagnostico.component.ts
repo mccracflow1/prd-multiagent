@@ -1,8 +1,9 @@
-import { Component, OnInit, OnDestroy, signal, computed, ViewChild, ElementRef, effect, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, signal, computed, ViewChild, ElementRef, effect, inject, HostListener } from '@angular/core';
 import { CommonModule, JsonPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { AutoResizeDirective } from '../../shared/directives/auto-resize.directive';
 import { FeatureService } from '../../core/services/feature.service';
 import { HitlService } from '../../core/services/hitl.service';
 import { WebSocketService, WS_RECONECTADO } from '../../core/services/websocket.service';
@@ -11,8 +12,10 @@ import { EpicoDecomposerService } from '../../core/services/epico-decomposer.ser
 import { ThemeService } from '../../core/services/theme.service';
 import { ProyectoService } from '../../core/services/proyecto.service';
 import { UsuarioService } from '../../core/services/usuario.service';
+import { AuthService } from '../../core/services/auth.service';
 import { environment } from '../../../environments/environment';
-import { StepperComponent } from '../../shared/stepper/stepper.component';
+import { FeatureShellComponent } from '../../shared/feature-shell/feature-shell.component';
+import { LoadingScreenComponent } from '../../shared/loading-screen/loading-screen.component';
 import {
   Feature,
   InterruptHITL,
@@ -20,6 +23,8 @@ import {
   STEPS,
   Proyecto,
   Usuario,
+  BSS_ROLE_LABELS,
+  BssRole,
 } from '../../core/models/domain';
 
 // ── Interfaces de chat ────────────────────────────────────────────────────────
@@ -104,14 +109,22 @@ function parseComprension(payload: Record<string, unknown>): Fase1Card {
 @Component({
   selector: 'app-diagnostico',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, JsonPipe, StepperComponent],
+  imports: [CommonModule, FormsModule, RouterModule, JsonPipe, FeatureShellComponent, LoadingScreenComponent, AutoResizeDirective],
   templateUrl: './diagnostico.component.html',
   styleUrl: './diagnostico.component.css',
 })
 export class DiagnosticoComponent implements OnInit, OnDestroy {
   readonly themeSvc = inject(ThemeService);
+  private readonly authSvc = inject(AuthService);
+
+  readonly nombreUsuario   = this.authSvc.session;
+  readonly activeRoleLabel = computed(() => {
+    const role = this.authSvc.activeRole();
+    return BSS_ROLE_LABELS[role as BssRole] ?? role ?? 'Usuario';
+  });
 
   @ViewChild('chatEl') chatEl!: ElementRef<HTMLDivElement>;
+  @ViewChild('chatInputEl') chatInputEl?: ElementRef<HTMLTextAreaElement>;
 
   feature = signal<Feature | null>(null);
   interrupt = signal<InterruptHITL | null>(null);
@@ -121,13 +134,35 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
   mensajes = signal<MensajeChat[]>([]);
   cargando = signal(true);
   respondiendo = signal(false);
+  // true entre "Confirmar diagnóstico" y la llegada de COMPRENSION_LISTA
+  esperandoComprension = signal(false);
 
   // Corrección inline en el inputBox del pen
   correccionTexto = signal('');
   modoCorreccion = signal(false);   // true → muestra textarea expandida
 
-  // Panel derecho: tabs
-  tabActivo = signal<'idea' | 'artefacto' | 'comprension'>('idea');
+  // Paneles laterales colapsables
+  panelDerAbierto = signal(true);   // abierto por defecto
+  vistaPanel      = signal<'idea' | 'artefacto' | 'comprension'>('idea');
+
+  // Computed: controla visibilidad de tabs hasta que llegue el artefacto
+  hayArtefacto  = computed(() => this.diagnostico() !== null);
+  hayComprension = computed(() => this.comprension() !== null);
+
+  // Ancho del panel (resize con mouse)
+  readonly PANEL_WIDTH_IDEA      = 420;
+  readonly PANEL_WIDTH_ARTEFACTO = 420;
+  readonly PANEL_MIN_WIDTH       = 200;
+  readonly PANEL_MAX_WIDTH       = 640;
+  panelWidth = signal(this.PANEL_WIDTH_ARTEFACTO);
+
+  private resizing = false;
+  private resizeStartX = 0;
+  private resizeStartW = 0;
+
+  // Badge de notificación en el toggle Artefacto cuando el panel está cerrado
+  badgeArtefacto   = signal(false);
+  badgeComprension = signal(false);
 
   // Fase del grafo (para phaseIndicator)
   faseActiva = signal<'fase0' | 'fase1'>('fase0');
@@ -165,8 +200,90 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
     });
   }
 
-  ngOnInit(): void {
-    this.featureId = this.route.snapshot.paramMap.get('id') ?? '';
+  // ── Paneles laterales ─────────────────────────────────────────────────────
+
+  /**
+   * Alterna entre vistas del panel lateral.
+   * - Panel colapsado → expande y activa la vista
+   * - Panel expandido + misma vista → colapsa
+   * - Panel expandido + vista distinta → solo cambia la vista
+   */
+  toggleVista(vista: 'idea' | 'artefacto' | 'comprension'): void {
+    if (!this.panelDerAbierto()) {
+      // Colapsado → expandir con la vista solicitada
+      this.vistaPanel.set(vista);
+      this.panelDerAbierto.set(true);
+      this.panelWidth.set(this.PANEL_WIDTH_ARTEFACTO);
+    } else if (this.vistaPanel() === vista) {
+      // Expandido + misma vista → colapsar
+      this.panelDerAbierto.set(false);
+    } else {
+      // Expandido + vista distinta → solo cambiar vista
+      this.vistaPanel.set(vista);
+      this.panelWidth.set(this.PANEL_WIDTH_ARTEFACTO);
+    }
+    if (vista === 'artefacto')    this.badgeArtefacto.set(false);
+    if (vista === 'comprension')  this.badgeComprension.set(false);
+  }
+
+  // ── Resize del panel ──────────────────────────────────────────────────────
+
+  onResizeStart(event: MouseEvent): void {
+    this.resizing = true;
+    this.resizeStartX = event.clientX;
+    this.resizeStartW = this.panelWidth();
+    event.preventDefault();
+  }
+
+  @HostListener('document:mousemove', ['$event'])
+  onResizeMove(event: MouseEvent): void {
+    if (!this.resizing) return;
+    // Panel a la derecha: arrastrar el handle hacia la izquierda lo agranda
+    const delta = this.resizeStartX - event.clientX;
+    const newW = Math.min(this.PANEL_MAX_WIDTH, Math.max(this.PANEL_MIN_WIDTH, this.resizeStartW + delta));
+    this.panelWidth.set(newW);
+  }
+
+  @HostListener('document:mouseup')
+  onResizeEnd(): void {
+    this.resizing = false;
+  }
+
+  // ── Keyboard shortcuts ────────────────────────────────────────────────────
+
+  @HostListener('document:keydown', ['$event'])
+  onKeyDown(event: KeyboardEvent): void {
+    const tag = (event.target as HTMLElement).tagName;
+    const isEditing = tag === 'TEXTAREA' || tag === 'INPUT';
+
+    const metaOrCtrl = event.metaKey || event.ctrlKey;
+
+    if (metaOrCtrl && event.key === '1') {
+      event.preventDefault();
+      this.toggleVista('idea');
+      return;
+    }
+    if (metaOrCtrl && event.key === '2') {
+      event.preventDefault();
+      this.toggleVista('artefacto');
+      return;
+    }
+    if (metaOrCtrl && event.key === '3') {
+      event.preventDefault();
+      if (this.faseActiva() === 'fase1') this.toggleVista('comprension');
+      return;
+    }
+    if (metaOrCtrl && event.key === 'k') {
+      event.preventDefault();
+      this.chatInputEl?.nativeElement.focus();
+      return;
+    }
+    if (event.key === 'Escape' && !isEditing) {
+      if (this.panelDerAbierto()) { this.panelDerAbierto.set(false); return; }
+    }
+  }
+
+  ngOnInit(): void {    this.featureId = this.route.snapshot.paramMap.get('id') ?? '';
     // Suscripción reactiva — Angular reutiliza la instancia en navegación mismo-componente
     this.queryParamSub = this.route.queryParamMap.subscribe(params => {
       const historial = params.get('historial') === 'true';
@@ -336,7 +453,8 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
         // Actualizar signal con el último diagnóstico
         const ultimo = diagnosticos[diagnosticos.length - 1];
         this.diagnostico.set(ultimo);
-        this.tabActivo.set('artefacto');
+        // Auto-abrir panel derecho cuando hay diagnóstico
+        if (!this.panelDerAbierto()) this.panelDerAbierto.set(true);
 
         // ── Detección automática de ÉPICO al cargar historial ─────────────────
         // Solo en modo activo (no historial) y si no hay comprensión todavía
@@ -385,7 +503,11 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
         if (comprensiones.length) {
           this.comprension.set(comprensiones[comprensiones.length - 1]);
           this.faseActiva.set('fase1');
-          this.tabActivo.set('comprension');
+          // Auto-abrir panel derecho en vista comprensión cuando hay comprensión
+          if (!this.panelDerAbierto()) {
+            this.panelDerAbierto.set(true);
+          }
+          this.vistaPanel.set('comprension');
         }
 
         this.mensajes.set(msgs);
@@ -433,8 +555,6 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
             diagCard: parseDiagnostico(seDiag),
             timestamp: new Date() },
         ]);
-        this.tabActivo.set('artefacto');
-
         // ── Detección automática de ÉPICO ─────────────────────────────────────
         const alcance = seDiag['evaluacionAlcance'] as Record<string, string> | undefined;
         if (alcance?.['tipo'] === 'EPICO') {
@@ -443,6 +563,8 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
         }
 
         this.toast.info('Diagnóstico generado', 'El análisis inicial está listo para revisión.');
+        // Auto-abrir panel con el artefacto
+        this.toggleVista('artefacto');
         if (interruptId) this.cargarInterruptPorId(interruptId);
         break;
       }
@@ -460,7 +582,7 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
             diagCard: parseDiagnostico(seDiag),
             timestamp: new Date() },
         ]);
-        this.tabActivo.set('artefacto');
+if (!this.panelDerAbierto() || this.vistaPanel() !== 'artefacto') { this.badgeArtefacto.set(true); }
         if (interruptId) this.cargarInterruptPorId(interruptId);
         break;
       }
@@ -472,7 +594,7 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
         if (!seComp) break;
         this.comprension.set({ contenido: seComp } as any);
         this.faseActiva.set('fase1');
-        this.tabActivo.set('comprension');
+        this.esperandoComprension.set(false);
         this.toast.info('Comprensión generada', 'El artefacto de comprensión está listo para revisión.');
         this.mensajes.update((l) => [
           ...l,
@@ -480,6 +602,8 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
             fase1Card: parseComprension(seComp),
             timestamp: new Date() },
         ]);
+        // Auto-abrir panel con la comprensión
+        this.toggleVista('comprension');
         if (interruptId) this.cargarInterruptPorId(interruptId);
         break;
       }
@@ -491,7 +615,6 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
         if (!seComp) break;
         this.comprension.set({ contenido: seComp } as any);
         this.faseActiva.set('fase1');
-        this.tabActivo.set('comprension');
         this.toast.success('Corrección aplicada', 'Comprensión actualizada.');
         this.mensajes.update((l) => [
           ...l,
@@ -499,6 +622,7 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
             fase1Card: parseComprension(seComp),
             timestamp: new Date() },
         ]);
+if (!this.panelDerAbierto() || this.vistaPanel() !== 'comprension') { this.badgeComprension.set(true); }
         if (interruptId) this.cargarInterruptPorId(interruptId);
         break;
       }
@@ -549,6 +673,7 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
       // ── Error del grafo ────────────────────────────────────────────────────
       case 'GRAFO_ERROR': {
         const error = payload['error'] as string | undefined;
+        this.esperandoComprension.set(false);
         this.toast.error('Error en el agente', error ?? 'sin detalle');
         break;
       }
@@ -596,7 +721,6 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
         contenido: seDiag,
         creado_en: String(seDiag['creado_en'] ?? new Date().toISOString()),
       } as any);
-      this.tabActivo.set('artefacto');
     }
 
     if (interrupt.tipo === 'COMPRENSION_REVISION' && payload['se_comp']) {
@@ -609,7 +733,6 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
         contenido: seComp,
         creado_en: String(seComp['creado_en'] ?? new Date().toISOString()),
       } as any);
-      this.tabActivo.set('comprension');
     }
 
     this.mensajes.update((l) => [...l, {
@@ -629,10 +752,15 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
 
   // ── Acciones HITL — matching exacto con Bruno ──────────────────────────────
 
-  /** Botón "Confirmar →" — envía CONFIRMACION o APROBACION según la fase */
+  /** Botón "Confirmar" — si hay texto en el textarea lo trata como corrección, si no confirma */
   confirmar(): void {
     const interrupt = this.interrupt();
     if (!interrupt) return;
+    // Si el PO escribió algo en el campo, tratar como solicitud de ajuste
+    if (this.correccionTexto().trim()) {
+      this.solicitarAjuste();
+      return;
+    }
     this.respondiendo.set(true);
     const tipo = interrupt.tipo === 'COMPRENSION_REVISION' ? 'APROBACION' : 'CONFIRMACION';
     this.hitlSvc.responder(this.featureId, { interrupt_id: interrupt.id, tipo, payload: {} })
@@ -646,6 +774,9 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
           this.toast.info('Aprobación enviada', 'Esperando confirmación del agente.');
           this.interrupt.set(null);
           this.respondiendo.set(false);
+          // Si es confirmación de diagnóstico (no aprobación de comprensión),
+          // mostrar preloader mientras llega COMPRENSION_LISTA
+          if (tipo === 'CONFIRMACION') this.esperandoComprension.set(true);
         },
         error: (e) => { this.toast.fromHttpError(e, 'Error al confirmar'); this.respondiendo.set(false); },
       });
@@ -813,11 +944,6 @@ export class DiagnosticoComponent implements OnInit, OnDestroy {
     if (this.diagnostico() || this.comprension()) return false;
     return true;
   }
-
-  currentStepIndex = computed(() => {
-    const estado = this.feature()?.estado_flujo_feature;
-    return STEPS.find((s) => s.estado === estado)?.index ?? 0;
-  });
 
   diagnosticoParsed(): {
     version: number;
